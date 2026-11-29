@@ -5,7 +5,7 @@
 > Статус `deferred` означає, що власник відклав картку. Такі картки в «Готовність карток» не потрапляють.
 > **Два репозиторії (рішення 003):** «Область» `backend` і `content` — це `Prepround` (`/Users/dmitryspain/RiderProjects/Prepround`), `frontend` — це `PreproundWeb` (`/Users/dmitryspain/RiderProjects/PreproundWeb`). Шляхи в картці відносно кореня свого репо. Якщо картка зачіпає обидва, шляхи мають префікс `Prepround/` або `PreproundWeb/`.
 
-## Готовність карток (2026-11-28)
+## Готовність карток (2026-11-29)
 
 - **Процес головної сесії** — `backend/.claude/pm/process.md` (з 2026-11-26; там і правила економії токенів). Виконані картки й історія хвиль — `backlog-archive.md`.
 - **Етап 5 «Англійська версія» завершено 2026-11-26:** сайт двомовний у проді, 47 тем / 564 питання англійською, правило 12 у `validate`.
@@ -14,10 +14,11 @@
   - картка фактчеку української (список — «Хвилі контенту», «Хвости фактчеку української»);
   - ~~хвилі Frontend~~ — виконано й у проді 2026-11-28 (732 питання, 9 стеків × 120);
   - ~~PRP-012~~ — історія і «вже бачені» на пристрої, у проді 2026-11-28.
+- **Готово для content-author зараз: PRP-038** (глибина React, 10 тем × +12, tester групами A/B/C; перед хвилею головна сесія тягне `node:24-alpine`).
 - **Готово для coder зараз:** — (етап 2b закрито PRP-012).
 - **PRP-036 (2026-11-28):** .NET — 10 тем по 24 питання, PASS, **у проді 2026-11-28** (+120 питань, каталог 852 uk/en). Тести іконок полагоджено 2026-11-28 (507 / failed 0). Далі — глибина інших стеків.
-- **PRP-037 (2026-11-28):** глибина Java — 6 тем × 24 uk+en, PASS, у проді; каталог 924. Наступна в черзі — React (картку дає PM).
-- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → React 10 (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → Node.js 6 → Python 7 → Angular 6 → Go 5 → Vue 5 → PHP 6. Разом 51 тема / +612.
+- **PRP-037 (2026-11-28):** глибина Java — 6 тем × 24 uk+en, PASS, у проді; каталог 924. Наступна в черзі — React: PRP-038.
+- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → React 10 (PRP-038) (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → Node.js 6 → Python 7 → Angular 6 → Go 5 → Vue 5 → PHP 6. Разом 51 тема / +612.
 - **PRP-035 у проді (2026-11-26):** логотип під час тесту веде на `/` з підтвердженням виходу; клітинки таблиці без номера й легенди, «N питань».
 - **PRP-034 у проді (2026-11-26):** головна `/` і налаштування `/setup` на окремих сторінках, вибір стеку кліком, перемикач мови з макета, за замовчуванням Aurora + акцент 350.
 - **PRP-033 у проді (2026-11-26):** міграцію `CatalogIcons` і значення icon/symbol застосовано в Neon через SQL Editor (без прод-імпорту — інших змін контенту не було), обидва репо запушено, сайт перевірено.
@@ -417,6 +418,38 @@
 - **Поза скоупом:** правки наявних питань (хвости фактчеку української — окрема картка), теми інших стеків, глибина 30.
 - **Результат (2026-11-28):** PASS; 6 тем × 24 (8/8/8) uk+en, +72, каталог 924. Фактчек tester (Sonnet) групи A і B: A — PASS з правками (jvm-015 дублював java-concurrency-010 → замінено на `-Xlog:gc`; java-core-022 беззмістовний дистрактор); B — FAIL коло 1: spring-boot-021 critical (Spring Security ≥ 6.4 не стартує з ланцюгом без matcher перед іншим — переписано), spring-boot-018 minor (теза про URL без обробника → `afterCompletion`); правки tester застосовано без нового кола автора. dotnet test 507 / failed 0.
 - **Хвости:** (`reports/PRP-037-group{A,B}-tester.md`) jvm-017 — додати `SoftReference` у sources; jvm-013 частково перетинається з jvm-009; java-concurrency-021 формулювання про блокуючий I/O сильніше за документацію; spring-boot нові питання без запуску (у maven-контейнері автора не було мережі) — звірено з docs.spring.io.
+
+### PRP-038 · Глибина React: 24 питання на тему
+- **Статус:** todo
+- **Виконавець:** content-author (одна тема на запуск, `model: sonnet`), tester (фактчек, `sonnet`, 3–4 теми на запуск)
+- **Пріоритет:** P1
+- **Область:** content
+- **Залежить від:** — (PRP-037 done)
+- **Навіщо:** React — найпопулярніший фронтенд-стек на співбесідах, а з 10 його тем жодна ще не має 24 питань: повтори вже з другого тесту. П'ять спільних тем (javascript, typescript, html-css, frontend-testing, web-performance) заразом поглиблюють Angular, Vue і Node.js, тож одна картка покращує чотири стеки.
+- **Теми (10, +120 питань):** react-core, react-hooks, react-state, react-data-routing, nextjs, javascript★, typescript★, html-css★, frontend-testing★, web-performance★ (★ — спільні з Angular / Vue / Node.js). Зараз кожна 12 (4/4/4) uk+en → стане 24 (8/8/8). Каталог 924 → 1044.
+- **Що зробити в кожній темі** (як у PRP-036/037, хвилі за `process.md`, «Хвилі контенту й перекладу»):
+  1. Додати **12 нових** питань у кінець файлу, id `<тема>-013` … `<тема>-024`, одразу uk+en (бриф, «Дві мови»).
+  2. Баланс нових 12: рівні 4/4/4, `multiple` 3–4, блок `code` ≥ 3 у кожній темі (у web-performance — HTML/CSS/JS без фреймворку). Версії — з брифу: React 19.3, Next.js 16.4 (App Router), TanStack Query 5, React Router 8.5, Redux Toolkit 2.14, Zustand 5.1, TypeScript 7.0, Vitest 5, Testing Library, Playwright 1.65.
+  3. Нові питання перевіряють **інші** факти, ніж наявні 12: спершу прочитай `text` наявних, не дублюй ні суть, ні пастку.
+  4. **Межі між темами** (уроки PRP-036/037: головний FAIL — дубль із сусідньою темою). Перед написанням автор переглядає `text` сусідніх тем:
+     - **react-core ↔ react-hooks:** react-core — модель рендеру, JSX, пропси, `key` і збереження стану за позицією, події, форми, `StrictMode`, error boundaries, портали; react-hooks — API конкретних хуків (`useState`/`useReducer`/`useEffect`/`useRef`/`useMemo`/`useCallback`/`useTransition`/`useDeferredValue`/`useOptimistic`/`useActionState`/`use`), правила хуків, власні хуки, React Compiler. Питання «що робить хук X» — лише в react-hooks. `memo` і зайві перерендери вже є (react-core-012, react-state-005) — нових про `memo` не писати ніде.
+     - **react-hooks ↔ react-state:** `useReducer`/`useState` як API — react-hooks; де живе стан (підняття, похідний стан, Context, Redux Toolkit, Zustand, селектори) — react-state. Серверний стан (кеш, перезапити) у react-state не писати — це react-data-routing.
+     - **react-state ↔ react-data-routing:** react-data-routing — TanStack Query, React Router 8 (data mode: loader/action, `ErrorBoundary` маршруту), `Suspense` для даних (є react-data-routing-004/008); react-state — клієнтський стан і стори.
+     - **react-data-routing ↔ nextjs:** маршрутизація й дані Next.js (App Router, Server Components, `'use client'`, Server Actions, кешування, `proxy`/middleware, `next/image`) — лише nextjs; React Router — лише react-data-routing. Server Components і `'use client'` в react-core не писати. Zustand у Next.js уже є (react-state-012).
+     - **javascript ↔ typescript:** javascript — семантика рантайму (приведення типів, замикання, `this`, прототипи, класи, event loop і порядок промісів, ітератори/генератори, модулі), **нейтрально до середовища** (тема спільна з Node.js: без DOM і без `process`/libuv — це nodejs-runtime); typescript — лише система типів і компілятор, відповідь не має залежати від поведінки JS у рантаймі.
+     - **web-performance ↔ react-*/html-css:** web-performance нейтральна до фреймворку (спільна з Vue): Core Web Vitals, кешування HTTP, збірка й бандли, зображення/шрифти, завантаження ресурсів, layout thrashing, compositing; React-оптимізації (`memo`, React Compiler, `useMemo`, code splitting через `lazy`) — у react-*. Каскад, верстка, доступність — html-css; анімації й compositing уже є (web-performance-012).
+     - **frontend-testing ↔ react-*:** тема спільна з Angular / Vue — код через `@testing-library/dom`, Vitest, Playwright, без API конкретного фреймворку.
+  5. Наявні 12 питань не змінювати; рядок `draft` не додавати (теми опубліковані; прод-імпорт — лише після PASS усіх 10).
+  6. **Запуск коду:** образ `node:24-alpine` з таблиці брифу (рядки «JS / TS / Node» і «Frontend»): JS — `node main.mjs`; TS-помилки компіляції — `tsc` з `typescript@7` у контейнері (Node лише стирає типи, не перевіряє); React — `react-dom/server` або Testing Library + `jsdom` у Vitest; Next.js і Playwright (браузерів в alpine немає) — за джерелом, у звіті так і написати. Для `npm i` контейнеру потрібна мережа (урок PRP-037: у maven-контейнері її не було). `node_modules` після теми видалити.
+- **Дозволені пакети:** нових немає (у репо; npm-пакети лише всередині тимчасового контейнера)
+- **Критерії приймання:**
+  - [ ] `validate ../content` → код 0; `content-lint <тема> --base <знімок до картки>` без `✗` (наявні питання не змінились)
+  - [ ] у кожній з 10 тем 24 активні питання, `grep -c '^    level: junior|middle|senior'` → 8/8/8, `text_en` = 24
+  - [ ] dev-імпорт: `Питання: додано 120, оновлено 0`
+  - [ ] фактчек tester: PASS (кожне нове питання підтверджено офіційним джерелом — react.dev / nextjs.org / tanstack.com / reactrouter.com / redux-toolkit.js.org / zustand.docs.pmnd.rs / developer.mozilla.org / tc39.es / typescriptlang.org / web.dev / w3.org / vitest.dev / testing-library.com / playwright.dev — або запуском)
+- **Для tester:** групи A (react-core, react-hooks, react-state), B (react-data-routing, nextjs, web-performance), C (javascript, typescript, html-css, frontend-testing). Особливо: дублі за межами з п. 4 (і з наявними 12 сусідніх тем); у спільних темах — жодного React/Angular/Vue API, у javascript — жодного DOM чи Node-специфіки; версійні факти (React 19 vs 18, Next.js 16 vs 15 — async `params`, `proxy`, Cache Components; TypeScript 7) — відповідь не має залежати від версії, або версія названа в тексті.
+- **Контракт API:** без змін
+- **Поза скоупом:** правки наявних питань (хвости фактчеку української, зокрема react-core-008, typescript-010 — окрема картка), теми Angular/Vue/Node, глибина 30.
 
 ## Відкладено: iOS
 
