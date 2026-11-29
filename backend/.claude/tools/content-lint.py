@@ -18,11 +18,20 @@ Errors (exit 1):
             multiple - average correct / average wrong length within 1/MAX_RATIO..MAX_RATIO;
   options   no "all of the above" / "none of the above" style options;
   sources   every question has `sources` (except the 36 seed questions, LEGACY_NO_SOURCES);
-  urls      (--urls only) every source URL answers HTTP 2xx after redirects, checked with curl like authors do.
+  service   no service phrase like "перевірено запуском" / "verified by running" in `explanation` (brief, checklist 6);
+  hint      `text` does not end with a "(позначте всі)" / "(select all)" hint: the interface shows it for `multiple`;
+  urls      (--urls only) every source URL answers HTTP 2xx after redirects, checked with curl like authors do;
+  anchors   (--urls only) the `#fragment` of a source URL (except an empty one and `#:~:text=...`) is an `id` or
+            `name` of the final page (after redirects; on github.com also `user-content-<fragment>`), compared
+            after percent-decoding; a page is fetched once per run, however many fragments point into it.
+            A host of ANCHOR_SKIP_HOSTS renders its anchors with JS: its fragments are a warning, not checked;
+            on a host of HEADING_SLUG_HOSTS a heading without `id` also counts by the slug of its text.
+            The summary is `URL перевірено: N, якорів: M, не перевірено (JS): K`, N being the pages requested.
 Translation into LANGUAGE (ADR 006, 5), lines tagged `[en]`; a topic without translations lints as before:
   lengths   the same rules over the `text_en` of options, for the fully translated questions only
             (the shares count the translated `single` questions);
   options   no "all of the above" style `text_en` of options;
+  service, hint  the same over `explanation_en` and `text_en`;
   complete  if any question has a translation, every question has a full one (`text_en`, `explanation_en`,
             `text_en` of every option); the summary line then ends with ` · en N/M`;
   cyrillic  no Cyrillic outside backticks in `text_en`, `explanation_en`, `text_en` of options, `title_en`,
@@ -44,6 +53,7 @@ Exit 0 - no errors, 1 - errors, 2 - bad arguments (also `--base` without an exis
 any <field>/topics/<topic>.yaml in it, `--translation-only` without `--base`).
 """
 import argparse
+import html
 import math
 import re
 import subprocess
@@ -51,6 +61,7 @@ import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import unquote, urldefrag, urlparse
 
 import yaml
 
@@ -74,6 +85,23 @@ WORD = re.compile(r"[\w']{3,}", re.UNICODE)
 # Same pattern as the frontend's content-text pipe, so the lint sees exactly the fragments a user sees as code.
 CODE_SPAN = re.compile(r"`[^`\n]+`")
 CYRILLIC = re.compile(r"[\u0400-\u04FF][\u0400-\u04FF'\u2019-]*")
+# Authors' notes to the tester (brief, checklist 6) that leaked into what a user reads.
+SERVICE_PHRASE = re.compile(r"(?i)(перевірено|підтверджено)\s+запуском|(verified|confirmed)\s+by\s+running")
+# The interface itself tells a `multiple` question apart, so a hint in the stem is noise (and a giveaway on `single`).
+COUNT_HINT = re.compile(r"\((позначте всі|select all|select all that apply)\)$", re.IGNORECASE)
+# An `id` / `name` attribute, quoted or not; the lookbehind keeps `data-id=` and `aria-name=` out.
+ANCHOR_ATTR = re.compile(r"""(?<=[\s"'])(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", re.IGNORECASE)
+# GitHub prefixes the heading ids of rendered Markdown and maps `#frag` to them with JS.
+GITHUB_ID_PREFIX = "user-content-"
+# Hosts whose anchors only appear once JS renders the page, so the raw HTML has none of the section ids.
+# rxjs.dev: every page is the same Angular shell, the guide comes from /generated/docs/<path>.json (PRP-042).
+# ngrx.io: every path is the same shell, the guide comes in JS chunks (`/assets/<page>-*.js`) (PRP-042).
+ANCHOR_SKIP_HOSTS = {"rxjs.dev", "ngrx.io"}
+# Hosts whose JS gives an id to every heading without one (learn: class `heading-anchor`, `Remarks` -> `remarks`).
+HEADING_SLUG_HOSTS = {"learn.microsoft.com"}
+HEADING = re.compile(r"<h[1-6](\s[^>]*)?>(.*?)</h[1-6]\s*>", re.IGNORECASE | re.DOTALL)
+HAS_ID = re.compile(r"""(?<=[\s"'])id\s*=""", re.IGNORECASE)
+TAG_RE = re.compile(r"<[^>]+>")
 
 # ADR 006: mirrors ContentLanguages (Base, Translations) in Prepround.Application; the lint knows one translation.
 BASE_LANGUAGE = "uk"
@@ -291,15 +319,63 @@ def signature(q: dict) -> set[str]:
     return words(" ".join(parts))
 
 
-def check_url(url: str) -> tuple[str, str]:
+def anchor(url: str) -> str | None:
+    """The fragment a browser scrolls to by id; a text directive (`:~:text=`) alone is not one."""
+    frag = urldefrag(url).fragment.split(":~:", 1)[0]
+    return frag or None
+
+
+def heading_slug(inner: str) -> str:
+    """The id learn's JS gives a heading without one: its text, lower case, runs of other characters as `-`."""
+    text = html.unescape(TAG_RE.sub("", inner)).lower()
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+
+
+def check_page(page: str, with_body: bool) -> tuple[str, str, set[str] | None]:
+    """HTTP code of `page` and, if asked, the `id` / `name` values of the final page (after redirects)."""
+    cmd = ["curl", "-sL", "-o", "-" if with_body else "/dev/null", "-w", "\n%{http_code} %{url_effective}",
+           "-A", "Mozilla/5.0", "--max-time", "20", page]
     try:
-        out = subprocess.run(
-            ["curl", "-sL", "-o", "/dev/null", "-w", "%{http_code}", "-A", "Mozilla/5.0", "--max-time", "20", url],
-            capture_output=True, text=True, timeout=30,
-        ).stdout.strip()
+        out = subprocess.run(cmd, capture_output=True, timeout=30).stdout
     except subprocess.TimeoutExpired:
-        out = "timeout"
-    return url, out or "000"
+        return page, "timeout", None
+    body, _, tail = out.rpartition(b"\n")
+    code, _, effective = tail.decode("utf-8", "replace").strip().partition(" ")
+    if not with_body:
+        return page, code or "000", None
+    ids = {html.unescape(next(g for g in m.groups() if g is not None))
+           for m in ANCHOR_ATTR.finditer(body.decode("utf-8", "replace"))}
+    if any(urlparse(u).hostname in ("github.com", "www.github.com") for u in (page, effective)):
+        ids |= {i[len(GITHUB_ID_PREFIX):] for i in ids if i.startswith(GITHUB_ID_PREFIX)}
+    if any(urlparse(u).hostname in HEADING_SLUG_HOSTS for u in (page, effective)):
+        ids |= {heading_slug(m.group(2)) for m in HEADING.finditer(body.decode("utf-8", "replace"))
+                if not HAS_ID.search(" " + (m.group(1) or ""))}
+    return page, code or "000", ids
+
+
+def check_urls(todo: list[str]) -> tuple[dict[str, str], dict[str, str], int]:
+    """HTTP code of every URL and the anchor state (`ok`, `missing`, `js`) of those with a fragment; one request per page."""
+    pages: dict[str, bool] = {}
+    for u in todo:
+        page = urldefrag(u).url
+        needs_body = anchor(u) is not None and urlparse(u).hostname not in ANCHOR_SKIP_HOSTS
+        pages[page] = pages.get(page, False) or needs_body
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        fetched = {page: (code, ids) for page, code, ids in pool.map(lambda p: check_page(p, pages[p]), sorted(pages))}
+
+    urls, anchors = {}, {}
+    for u in todo:
+        code, ids = fetched[urldefrag(u).url]
+        urls[u] = code
+        frag = anchor(u)
+        if frag is None or not code.startswith("2"):
+            continue
+        if urlparse(u).hostname in ANCHOR_SKIP_HOSTS:
+            anchors[u] = "js"
+        else:
+            # A browser tries the fragment as written, then percent-decoded (HTML, "indicated part of the document").
+            anchors[u] = "ok" if ids and (frag in ids or unquote(frag) in ids) else "missing"
+    return urls, anchors, len(pages)
 
 
 def lint_base(path: Path, topic: str, data: dict, base_root: Path | None, only_translation: bool) -> tuple[list[str], list[str]]:
@@ -320,7 +396,8 @@ def lint_base(path: Path, topic: str, data: dict, base_root: Path | None, only_t
 
 
 def lint_topic(path: Path, levels: list[str], all_questions: list[tuple[str, str, set[str]]], urls: dict,
-               base_root: Path | None = None, only_translation: bool = False) -> tuple[list[str], list[str], str]:
+               base_root: Path | None = None, only_translation: bool = False,
+               anchors: dict | None = None) -> tuple[list[str], list[str], str]:
     data = load(path)
     topic = data.get("id") or path.stem
     qs = data.get("questions") or []
@@ -357,6 +434,13 @@ def lint_topic(path: Path, levels: list[str], all_questions: list[tuple[str, str
                 errors.append(f"{q['id']}: варіант на кшталт «усе з переліченого»: {str(o['text'])[:60]}")
 
     for q in qs:
+        for tag, suffix in (("", ""), (TAG, SUFFIX)):
+            if SERVICE_PHRASE.search(str(q.get("explanation" + suffix) or "")):
+                errors.append(f"{tag}{q['id']}: службова фраза в поясненні (бриф, чекліст 6)")
+            if COUNT_HINT.search(str(q.get("text" + suffix) or "").strip()):
+                errors.append(f"{tag}{q['id']}: підказку «кілька відповідей» показує інтерфейс")
+
+    for q in qs:
         m = re.search(r"-(\d+)$", str(q.get("id", "")))
         legacy = topic in LEGACY_NO_SOURCES and m and int(m.group(1)) <= LEGACY_NO_SOURCES[topic]
         if not q.get("sources") and not legacy:
@@ -365,6 +449,10 @@ def lint_topic(path: Path, levels: list[str], all_questions: list[tuple[str, str
             code_ = urls.get(u)
             if code_ is not None and not code_.startswith("2"):
                 errors.append(f"{q['id']}: {u} → HTTP {code_}")
+            elif (anchors or {}).get(u) == "missing":
+                errors.append(f"{q['id']}: {u} → якоря #{anchor(u)} немає на сторінці")
+            elif (anchors or {}).get(u) == "js":
+                warnings.append(f"{q['id']}: якір #{anchor(u)} не перевірено (сторінку рендерить JS)")
 
     errors += en_errors + base_errors
 
@@ -454,16 +542,17 @@ def main() -> int:
             all_questions.append((q.get("id"), d.get("id"), signature(q)))
 
     urls: dict[str, str] = {}
+    anchors: dict[str, str] = {}
+    requests = 0
     if args.urls:
         todo = sorted({u for p in paths for q in load(p).get("questions") or [] for u in q.get("sources") or []})
-        with ThreadPoolExecutor(max_workers=12) as pool:
-            urls = dict(pool.map(check_url, todo))
+        urls, anchors, requests = check_urls(todo)
 
     failed = False
     for p in paths:
         field = load(p.parent.parent / "field.yaml")
         levels = [lv["id"] for lv in field.get("levels") or []]
-        errors, warnings, summary = lint_topic(p, levels, all_questions, urls, base_root, args.translation_only)
+        errors, warnings, summary = lint_topic(p, levels, all_questions, urls, base_root, args.translation_only, anchors)
         print(("ПОМИЛКИ " if errors else "OK ") + summary)
         for e in errors:
             print(f"  ✗ {e}")
@@ -480,7 +569,9 @@ def main() -> int:
             print(f"OK {rel.stem}: тема зникла")
             print(f"  ! {rel.stem}: є в базі, але немає в контенті ({rel})")
     if args.urls:
-        print(f"URL перевірено: {len(urls)}")
+        checked = sum(state != "js" for state in anchors.values())
+        skipped = sum(state == "js" for state in anchors.values())
+        print(f"URL перевірено: {requests}, якорів: {checked}, не перевірено (JS): {skipped}")
     return 1 if failed else 0
 
 
