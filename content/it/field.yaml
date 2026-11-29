@@ -131,6 +131,6 @@ directions:
         topics: [aws]
       - id: azure
         title: Azure
-        icon: cloud
+        icon: microsoftazure
         symbol: Az
         topics: [azure]

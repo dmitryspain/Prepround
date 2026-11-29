@@ -28,7 +28,7 @@ public class CatalogIconsEndpointTests(PostgresFixture postgres)
         ["messaging"] = ("rabbitmq", "Mq"),         ["api-design"] = ("swagger", "Ap"),         ["javascript"] = ("javascript", "Js"),
         ["typescript"] = ("typescript", "Ts"),         ["html-css"] = ("html5", "Hc"),         ["web-performance"] = ("gauge", "Wp"),
         ["frontend-testing"] = ("jest", "Ft"),         ["docker-k8s"] = ("kubernetes", "K8"),         ["aws"] = ("amazonwebservices", "Aw"),
-        ["azure"] = ("cloud", "Az"),
+        ["azure"] = ("microsoftazure", "Az"),
     };
 
     /// <summary>Topic icons by content (brand logo or pictogram); since e124b97 every topic has one.</summary>
@@ -36,7 +36,7 @@ public class CatalogIconsEndpointTests(PostgresFixture postgres)
     {
         ["angular-change-detection"] = "angular", ["angular-components"] = "angular", ["angular-di"] = "angular",
         ["angular-routing-forms"] = "angular", ["api-design"] = "swagger", ["architecture"] = "boxes",
-        ["aspnet-core"] = "dotnet", ["aws"] = "amazonwebservices", ["azure"] = "cloud", ["celery"] = "celery",
+        ["aspnet-core"] = "dotnet", ["aws"] = "amazonwebservices", ["azure"] = "microsoftazure", ["celery"] = "celery",
         ["composer-psr"] = "composer", ["csharp"] = "hash", ["django"] = "django", ["docker-k8s"] = "kubernetes",
         ["dotnet-async"] = "zap", ["dotnet-clr"] = "cpu", ["ef-core"] = "database", ["express-fastify"] = "fastify",
         ["fastapi"] = "fastapi", ["frontend-testing"] = "jest", ["go-concurrency"] = "gitmerge",
