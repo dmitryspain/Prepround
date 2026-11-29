@@ -12,7 +12,7 @@ namespace Prepround.Application.TestGeneration;
 /// </summary>
 public sealed class GenerateTestHandler : IQueryHandler<GenerateTestQuery, GeneratedTestResponse>
 {
-    public const int MinTotalCount = 10;
+    public const int MinTotalCount = 1;
     public const int MaxTotalCount = 100;
     public const int MaxExcludedCount = 10_000;
 

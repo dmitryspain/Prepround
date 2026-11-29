@@ -52,8 +52,8 @@ directions:
         symbol: Ns
         topics: [nosql]
       - id: architecture
-        title: Архітектура
-        title_en: Architecture
+        title: Патерни
+        title_en: Patterns
         icon: boxes
         symbol: Ar
         topics: [architecture]
@@ -120,8 +120,7 @@ directions:
     title_en: DevOps & cloud
     stacks:
       - id: docker-k8s
-        title: Docker і K8s
-        title_en: Docker & K8s
+        title: Docker/K8s
         icon: kubernetes
         symbol: K8
         topics: [docker-k8s]
