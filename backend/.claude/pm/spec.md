@@ -99,7 +99,9 @@
 
 Шкала рівнів IT: `junior` (Junior) → `middle` (Middle) → `senior` (Senior).
 
-### 4.1 Напрями і стеки (по 10 тем; ★ — спільна тема)
+### 4.1 Напрями і стеки (стеки технологій — по 10 тем; ★ — спільна тема)
+
+Крім стеків технологій, кожна спільна тема має власний стек з однієї теми (рішення власника 2026-11-29): так спільну тему можна пройти окремо, без фреймворку, а в таблиці на головній вона стає окремою клітинкою. Id такого стеку дорівнює id теми, `icon` — як у теми. Стеки з однієї теми йдуть у напрямі після стеків технологій.
 
 **Backend**
 
@@ -111,6 +113,7 @@
 | Node.js — `nodejs` | ★`javascript`, ★`typescript`, `nodejs-runtime`, `express-fastify`, `nestjs`, `prisma-typeorm`, ★`sql`, ★`nosql`, ★`api-design`, ★`docker-k8s` |
 | Go — `go` | `go-lang`, `go-concurrency`, `go-runtime`, `go-http`, `go-db`, ★`api-design`, ★`sql`, ★`messaging`, ★`architecture`, ★`docker-k8s` |
 | PHP — `php` | `php-lang`, `laravel`, `symfony`, `php-orm`, `composer-psr`, `phpunit`, ★`sql`, ★`nosql`, ★`api-design`, ★`architecture` |
+| SQL — `sql`, NoSQL — `nosql`, Архітектура — `architecture`, Брокери — `messaging`, API-дизайн — `api-design` | по одній однойменній темі |
 
 **Frontend**
 
@@ -119,6 +122,13 @@
 | React — `react` | ★`javascript`, ★`typescript`, ★`html-css`, `react-core`, `react-hooks`, `react-state`, `nextjs`, `react-data-routing`, ★`frontend-testing`, ★`web-performance` |
 | Angular — `angular` | ★`javascript`, ★`typescript`, ★`html-css`, `angular-components`, `angular-di`, `angular-change-detection`, `rxjs`, `ngrx`, `angular-routing-forms`, ★`frontend-testing` |
 | Vue — `vue` | ★`javascript`, ★`typescript`, ★`html-css`, `vue-core`, `vue-composition-api`, `pinia`, `vue-router`, `nuxt`, ★`frontend-testing`, ★`web-performance` |
+| JavaScript — `javascript`, TypeScript — `typescript`, HTML і CSS — `html-css`, Швидкодія — `web-performance`, Тестування — `frontend-testing` | по одній однойменній темі |
+
+**DevOps і хмари** (`devops`, en «DevOps & cloud»)
+
+| Стек (id) | Теми (id) |
+|---|---|
+| Docker і K8s — `docker-k8s`, AWS — `aws`, Azure — `azure` | по одній однойменній темі |
 
 ### 4.2 Теми (61): id → назва → що покриває
 

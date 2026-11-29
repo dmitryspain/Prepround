@@ -81,7 +81,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(first.ExitCode == SuccessExitCode, first.Output);
         Assert.Empty(first.Stderr);
         Assert.Equal(
-            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (2, 0, 0), stacks: (9, 0, 0), topics: (61, 0, 0), questions: (RealQuestionCount(), 0, 0),
+            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (3, 0, 0), stacks: (22, 0, 0), topics: (61, 0, 0), questions: (RealQuestionCount(), 0, 0),
                 translations: (translations, 0, 0)),
             first.StdoutLines);
         Assert.Equal(translations, await CountAsync(db, context => context.QuestionTranslations));
@@ -108,7 +108,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         var first = await RunIsolatedAsync(db, null, "import", content);
         Assert.True(first.ExitCode == SuccessExitCode, first.Output);
         Assert.Equal(
-            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (2, 0, 0), stacks: (9, 0, 0), topics: (61, 0, 0), questions: (published, 0, 0),
+            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (3, 0, 0), stacks: (22, 0, 0), topics: (61, 0, 0), questions: (published, 0, 0),
                 translations: (publishedTranslations, 0, 0)),
             first.StdoutLines);
         Assert.Equal((published, published, 61), await QuestionAndTopicCountsAsync(db));
@@ -343,11 +343,11 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(baseRun.ExitCode == SuccessExitCode, baseRun.Output);
         Assert.True(translatedRun.ExitCode == SuccessExitCode, translatedRun.Output);
         Assert.Equal(
-            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (2, 0, 0), stacks: (9, 0, 0), topics: (61, 0, 0),
+            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (3, 0, 0), stacks: (22, 0, 0), topics: (61, 0, 0),
                 questions: (questionCount, 0, 0)),
             baseRun.StdoutLines);
         Assert.Equal(
-            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (2, 0, 0), stacks: (9, 0, 0), topics: (61, 0, 0),
+            Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (3, 0, 0), stacks: (22, 0, 0), topics: (61, 0, 0),
                 questions: (questionCount, 0, 0), translations: (translationCount, 0, 0)),
             translatedRun.StdoutLines);
         var baseRows = await PostgresFixture.SnapshotAsync(baseDb);
@@ -362,7 +362,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(over.ExitCode == SuccessExitCode, over.Output);
         // "Питання" all zeros next to the added translations: the mechanical proof of a translation wave (ADR 006).
         Assert.Equal(
-            Summary(fields: (0, 1, 0), levels: (0, 3, 0), directions: (0, 2, 0), stacks: (0, 9, 0), topics: (0, 61, 0),
+            Summary(fields: (0, 1, 0), levels: (0, 3, 0), directions: (0, 3, 0), stacks: (0, 22, 0), topics: (0, 61, 0),
                 translations: (translationCount, 0, 0)),
             over.StdoutLines);
         var afterOver = await PostgresFixture.SnapshotAsync(baseDb);

@@ -13,6 +13,11 @@ public partial class ImportCommandTests
         ("dotnet", "dotnet", "Nt"), ("java", "openjdk", "Jv"), ("python", "python", "Py"),
         ("nodejs", "nodedotjs", "Nd"), ("go", "go", "Go"), ("php", "php", "Ph"),
         ("react", "react", "Re"), ("angular", "angular", "Ng"), ("vue", "vuedotjs", "Vu"),
+        ("sql", "postgresql", "Sq"),         ("nosql", "redis", "Ns"),         ("architecture", "boxes", "Ar"),
+        ("messaging", "rabbitmq", "Mq"),         ("api-design", "swagger", "Ap"),         ("javascript", "javascript", "Js"),
+        ("typescript", "typescript", "Ts"),         ("html-css", "html5", "Hc"),         ("web-performance", "gauge", "Wp"),
+        ("frontend-testing", "jest", "Ft"),         ("docker-k8s", "kubernetes", "K8"),         ("aws", "amazonwebservices", "Aw"),
+        ("azure", "cloud", "Az"),
     ];
 
     [Fact]

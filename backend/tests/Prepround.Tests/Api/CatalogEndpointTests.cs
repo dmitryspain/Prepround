@@ -36,9 +36,22 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         ("backend", "nodejs", ["javascript", "typescript", "nodejs-runtime", "express-fastify", "nestjs", "prisma-typeorm", "sql", "nosql", "api-design", "docker-k8s"]),
         ("backend", "go", ["go-lang", "go-concurrency", "go-runtime", "go-http", "go-db", "api-design", "sql", "messaging", "architecture", "docker-k8s"]),
         ("backend", "php", ["php-lang", "laravel", "symfony", "php-orm", "composer-psr", "phpunit", "sql", "nosql", "api-design", "architecture"]),
+        ("backend", "sql", ["sql"]),
+        ("backend", "nosql", ["nosql"]),
+        ("backend", "architecture", ["architecture"]),
+        ("backend", "messaging", ["messaging"]),
+        ("backend", "api-design", ["api-design"]),
         ("frontend", "react", ["javascript", "typescript", "html-css", "react-core", "react-hooks", "react-state", "nextjs", "react-data-routing", "frontend-testing", "web-performance"]),
         ("frontend", "angular", ["javascript", "typescript", "html-css", "angular-components", "angular-di", "angular-change-detection", "rxjs", "ngrx", "angular-routing-forms", "frontend-testing"]),
         ("frontend", "vue", ["javascript", "typescript", "html-css", "vue-core", "vue-composition-api", "pinia", "vue-router", "nuxt", "frontend-testing", "web-performance"]),
+        ("frontend", "javascript", ["javascript"]),
+        ("frontend", "typescript", ["typescript"]),
+        ("frontend", "html-css", ["html-css"]),
+        ("frontend", "web-performance", ["web-performance"]),
+        ("frontend", "frontend-testing", ["frontend-testing"]),
+        ("devops", "docker-k8s", ["docker-k8s"]),
+        ("devops", "aws", ["aws"]),
+        ("devops", "azure", ["azure"]),
     ];
 
     [Fact]
@@ -64,7 +77,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
 
         var directions = field["directions"]!.AsArray().Select(direction => direction!.AsObject()).ToList();
         Assert.All(directions, direction => Assert.Equal(["id", "title", "stacks"], Names(direction)));
-        Assert.Equal([("backend", "Backend"), ("frontend", "Frontend")], directions.Select(d => (Str(d, "id"), Str(d, "title"))));
+        Assert.Equal([("backend", "Backend"), ("frontend", "Frontend"), ("devops", "DevOps і хмари")], directions.Select(d => (Str(d, "id"), Str(d, "title"))));
         var stacks = directions
             .SelectMany(direction => direction["stacks"]!.AsArray().Select(stack => (Direction: Str(direction, "id"), Stack: stack!.AsObject())))
             .ToList();

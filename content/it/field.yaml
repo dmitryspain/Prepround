@@ -41,6 +41,34 @@ directions:
         icon: php
         symbol: Ph
         topics: [php-lang, laravel, symfony, php-orm, composer-psr, phpunit, sql, nosql, api-design, architecture]
+      - id: sql
+        title: SQL
+        icon: postgresql
+        symbol: Sq
+        topics: [sql]
+      - id: nosql
+        title: NoSQL
+        icon: redis
+        symbol: Ns
+        topics: [nosql]
+      - id: architecture
+        title: Архітектура
+        title_en: Architecture
+        icon: boxes
+        symbol: Ar
+        topics: [architecture]
+      - id: messaging
+        title: Брокери
+        title_en: Messaging
+        icon: rabbitmq
+        symbol: Mq
+        topics: [messaging]
+      - id: api-design
+        title: API-дизайн
+        title_en: API design
+        icon: swagger
+        symbol: Ap
+        topics: [api-design]
   - id: frontend
     title: Frontend
     stacks:
@@ -59,3 +87,51 @@ directions:
         icon: vuedotjs
         symbol: Vu
         topics: [javascript, typescript, html-css, vue-core, vue-composition-api, pinia, vue-router, nuxt, frontend-testing, web-performance]
+      - id: javascript
+        title: JavaScript
+        icon: javascript
+        symbol: Js
+        topics: [javascript]
+      - id: typescript
+        title: TypeScript
+        icon: typescript
+        symbol: Ts
+        topics: [typescript]
+      - id: html-css
+        title: HTML і CSS
+        title_en: HTML & CSS
+        icon: html5
+        symbol: Hc
+        topics: [html-css]
+      - id: web-performance
+        title: Швидкодія
+        title_en: Web perf
+        icon: gauge
+        symbol: Wp
+        topics: [web-performance]
+      - id: frontend-testing
+        title: Тестування
+        title_en: Testing
+        icon: jest
+        symbol: Ft
+        topics: [frontend-testing]
+  - id: devops
+    title: DevOps і хмари
+    title_en: DevOps & cloud
+    stacks:
+      - id: docker-k8s
+        title: Docker і K8s
+        title_en: Docker & K8s
+        icon: kubernetes
+        symbol: K8
+        topics: [docker-k8s]
+      - id: aws
+        title: AWS
+        icon: amazonwebservices
+        symbol: Aw
+        topics: [aws]
+      - id: azure
+        title: Azure
+        icon: cloud
+        symbol: Az
+        topics: [azure]
