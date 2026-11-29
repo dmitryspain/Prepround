@@ -19,7 +19,7 @@
 - **Готово зараз (пакет власника 2026-11-29, порядок):**
   1. ~~**PRP-042**~~ — done 2026-11-29, PASS з 2 кола; 21 хибний якір для PRP-044 — `reports/PRP-042-tester.md`, «Коло 2».
   2. ~~**PRP-043**~~ — done 2026-11-29, PASS з 2 кола, 422 / failed 0.
-  3. **PRP-044** (content-author + tester, P0) — фактчек української: 16 хвостів, службові фрази, підказки, якорі. Після PRP-042.
+  3. ~~**PRP-044**~~ — done 2026-11-29, PASS з 1 кола, оновлено 70 питань.
   4. **PRP-045** (content-author + tester, P1) — глибина Node.js, 6 тем × 24, +72 (каталог 1116). Після PRP-044 (ті самі файли).
   - Далі в черзі глибини: Python 7 → Angular 6 → Go 5 → Vue 5 → PHP 6 (картки дає PM після PRP-045).
 - **PRP-036 (2026-11-28):** .NET — 10 тем по 24 питання, PASS, **у проді 2026-11-28** (+120 питань, каталог 852 uk/en). Тести іконок полагоджено 2026-11-28 (507 / failed 0). Далі — глибина інших стеків.
@@ -40,7 +40,7 @@
 - **(історія) Frontend — чернетки, пауза з 2026-11-18** (`critical` у `pinia-003`, ліміт API):
   - написано, чекають фактчеку або правок: `angular-change-detection`, `angular-di`, `nextjs`, `pinia` (FAIL коло 1: 003 critical, 006, 012), `react-data-routing`, `react-state`, `vue-router` — по 12 питань, лише українською; при відновленні додати англійську (бриф контенту, «Дві мови»);
   - не почато: `angular-routing-forms`, `frontend-testing`, `html-css`, `ngrx`, `nuxt`, `rxjs`, `web-performance`.
-- **Хвости фактчеку української** → **PRP-044** (повний список і групи там): api-design-011 (MUST 2xx лише коли `data` не `null`), api-design-009 (кирилиця в `code`), aws-010 («зазвичай до 6 годин»), architecture-005 (джерело — блог), architecture-007 (двозначний дистрактор), messaging-007 («Жодної зміни»), ef-core-006 (залежить від версії), laravel-003 («два останні твердження» при перемішуванні), php-orm-009 (`id > останній` → `id > $lastId`), pytest-011 («помилку» → «провал»), go-lang-005 (`err != nil` без `err`), express-fastify-010 («приватним полем»), typescript-010 («Типи `as`»), prisma-typeorm-012 («скинула»), react-core-008, spring-boot-007; службові «Перевірено/підтверджено запуском» у поясненнях (docker-k8s, jvm, java-core, express-fastify, nodejs-runtime); «(select all)» vs «(select all that apply)» між темами.
+- **Хвости фактчеку української** — ✅ закрито PRP-044 (2026-11-29); історія: api-design-011 (MUST 2xx лише коли `data` не `null`), api-design-009 (кирилиця в `code`), aws-010 («зазвичай до 6 годин»), architecture-005 (джерело — блог), architecture-007 (двозначний дистрактор), messaging-007 («Жодної зміни»), ef-core-006 (залежить від версії), laravel-003 («два останні твердження» при перемішуванні), php-orm-009 (`id > останній` → `id > $lastId`), pytest-011 («помилку» → «провал»), go-lang-005 (`err != nil` без `err`), express-fastify-010 («приватним полем»), typescript-010 («Типи `as`»), prisma-typeorm-012 («скинула»), react-core-008, spring-boot-007; службові «Перевірено/підтверджено запуском» у поясненнях (docker-k8s, jvm, java-core, express-fastify, nodejs-runtime); «(select all)» vs «(select all that apply)» між темами.
 - **Ідеї для `content-lint`:** ~~якорі `#…`~~ → PRP-042; ловити `*_en` у буквальних лапках; ширший англійський `FORBIDDEN_OPTION`.
 
 ## Дорожня карта
@@ -589,7 +589,9 @@
 - **Поза скоупом:** «Пройти ще раз» і «Нові налаштування» з `/history/:id` (історія не зберігає `stackId`); збереження останніх налаштувань у `prefs`; панель «Завершити тест» (вона не бере фокус); зміна текстів i18n.
 
 ### PRP-044 · Фактчек української: 16 хвостів, службові фрази, підказки «кілька відповідей», хибні якорі
-- **Статус:** todo
+- **Статус:** done
+- **Результат (2026-11-29):** PASS з 1 кола в усіх трьох групах (A, B — з готовими правками tester: ще 14 службових фраз, яких регекс не ловить, і якір messaging-024 → `#consumer-position`). 31 тема; validate 0, `content-lint --all --base` 0, dev-імпорт: додано 0, оновлено 70; dotnet test 512 / failed 0. Коміт 383afc8.
+- **Хвости:** розширити `SERVICE_PHRASE` у `content-lint.py` («Перевірено через», «Verified», «confirmed it», «Запуск показав», «Під час запуску», «When run»); лінт не ловить тихий редирект на головну з 200 (java-concurrency-010, замінено); vue-composition-api-001 — точніший підрозділ `#caveat-when-unwrapping-in-templates`; en пояснення laravel-003 незграбне (`reports/PRP-044-{A,B,C}-tester.md`).
 - **Виконавець:** content-author (`model: sonnet`, 3 запуски за групами), tester (фактчек, `sonnet`, 1 запуск на групу)
 - **Пріоритет:** P0 (неправильний або двозначний контент в опублікованих питаннях)
 - **Область:** content
