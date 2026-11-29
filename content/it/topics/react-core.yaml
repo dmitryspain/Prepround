@@ -113,7 +113,6 @@ questions:
       `null`, and `undefined` are not rendered, but `0` is. It is safer to write `count > 0 && …`.
     sources:
       - https://react.dev/learn/conditional-rendering#logical-and-operator-
-      - https://react.dev/learn/conditional-rendering#pitfall
 
   - id: react-core-005
     level: middle
@@ -241,8 +240,8 @@ questions:
         correct: true
       - text: "Керованому полю потрібен `ref`, інакше React не зможе прочитати введений користувачем текст"
         text_en: "A controlled field needs a `ref`, otherwise React cannot read the text the user typed"
-      - text: "Змінна `defaultValue` у некерованого поля працює як `value`: нове значення одразу потрапляє в поле"
-        text_en: "The `defaultValue` of an uncontrolled field works like `value`: the new value immediately appears in the field"
+      - text: "`defaultValue` робить поле керованим: без `onChange` воно стає недоступним для редагування"
+        text_en: "`defaultValue` makes the field controlled: without `onChange` it becomes non-editable"
     explanation: >
       `value` віддає контроль над полем React, тому без `onChange` ввід не змінює нічого. `defaultValue` задає лише початкове значення, а далі поле
       веде DOM. Читати значення керованого поля через `ref` не потрібно: воно вже лежить у стані.

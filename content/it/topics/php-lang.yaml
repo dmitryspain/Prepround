@@ -82,8 +82,8 @@ questions:
   - id: php-lang-004
     level: junior
     type: multiple
-    text: 'Який із викликів кидає `TypeError` у PHP 8.5? (позначте всі)'
-    text_en: 'Which calls throw `TypeError` in PHP 8.5? (select all)'
+    text: 'Які з викликів кидають `TypeError` у PHP 8.5?'
+    text_en: 'Which calls throw `TypeError` in PHP 8.5?'
     code:
       lang: php
       source: |
@@ -186,8 +186,8 @@ questions:
   - id: php-lang-007
     level: middle
     type: multiple
-    text: 'Які твердження про вираз `match` у PHP 8.5 правильні? (позначте всі)'
-    text_en: 'Which statements about the `match` expression in PHP 8.5 are true? (select all)'
+    text: 'Які твердження про вираз `match` у PHP 8.5 правильні?'
+    text_en: 'Which statements about the `match` expression in PHP 8.5 are true?'
     options:
       - text: Значення порівнюється суворо, як через `===`
         text_en: The value is compared strictly, as with `===`
@@ -244,8 +244,8 @@ questions:
   - id: php-lang-009
     level: senior
     type: multiple
-    text: 'Які твердження про property hooks (PHP 8.4+) правильні? (позначте всі)'
-    text_en: 'Which statements about property hooks (PHP 8.4+) are true? (select all)'
+    text: 'Які твердження про property hooks (PHP 8.4+) правильні?'
+    text_en: 'Which statements about property hooks (PHP 8.4+) are true?'
     options:
       - text: "Властивість з одним `get`-хуком, що не звертається до себе, віртуальна: сховища в об'єкті немає, а присвоєння кидає `Error`"
         text_en: "A property with a single `get` hook that does not reference itself is virtual: it has no backing value, and assignment throws `Error`"

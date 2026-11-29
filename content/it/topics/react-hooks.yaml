@@ -337,7 +337,7 @@ questions:
     explanation_en: >
       `use` is an exception to the Rules of Hooks: it works in conditions and loops, but only during rendering. Inside it, suspending is implemented with an exception, so `try`/`catch` breaks it. The Promise must be cached, otherwise a new instance appears on every render.
     sources:
-      - https://react.dev/reference/react/use#caveats
+      - https://react.dev/reference/react/use#promise-caveats
       - https://react.dev/reference/react/use#reading-context-with-use
 
   - id: react-hooks-012

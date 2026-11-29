@@ -25,7 +25,7 @@ questions:
     explanation_en: |
       Every record in a partition has a sequential number, and the consumer remembers (commits) the next position to read from. Offsets are counted separately in each partition, so they are not unique across the whole topic.
     sources:
-    - https://kafka.apache.org/44/design/design/#consumerposition
+    - https://kafka.apache.org/44/design/design/#consumer-position
   - id: messaging-002
     level: junior
     type: single
@@ -47,7 +47,7 @@ questions:
       Within a group, a partition is assigned to a single consumer, and this is how load scales. Every other consumer group separately receives all the messages.
     sources:
     - https://kafka.apache.org/intro/
-    - https://kafka.apache.org/44/design/design/#theconsumer
+    - https://kafka.apache.org/44/design/design/#the-consumer
   - id: messaging-003
     level: junior
     type: single
@@ -89,7 +89,7 @@ questions:
     explanation_en: |
       If the processing acknowledgement does not reach the broker, it sends the message again, so duplicates are possible. That is why consumers under at-least-once must be idempotent. The option "may be lost" describes at-most-once.
     sources:
-    - https://kafka.apache.org/44/design/design/#semantics
+    - https://kafka.apache.org/44/design/design/#message-delivery-semantics
   - id: messaging-005
     level: middle
     type: single
@@ -163,14 +163,14 @@ questions:
       text_en: At-least-once, because after a restart the consumer will read these records again from the beginning
     - text: Exactly-once, бо `commitSync` виконується синхронно й блокує потік до відповіді брокера
       text_en: Exactly-once, because `commitSync` runs synchronously and blocks the thread until the broker responds
-    - text: Жодної зміни, бо Kafka сама повторить доставку записів при збої всередині `process`
-      text_en: No change, because Kafka itself will redeliver the records if a failure occurs inside `process`
+    - text: Гарантія залежить від брокера, бо Kafka сама повторить доставку записів при збої всередині `process`
+      text_en: The guarantee depends on the broker, because Kafka itself will redeliver the records if a failure occurs inside `process`
     explanation: |
       Коміт офсету перед обробкою означає «записи прочитано», тож після збою споживач продовжить із закоміченої позиції. Щоб отримати at-least-once, коміт виконують після успішної обробки (ціною можливих дублікатів).
     explanation_en: |
       Committing the offset before processing means "the records have been read", so after a crash the consumer continues from the committed position. To get at-least-once, commit after successful processing (at the cost of possible duplicates).
     sources:
-    - https://kafka.apache.org/44/design/design/#semantics
+    - https://kafka.apache.org/44/design/design/#message-delivery-semantics
   - id: messaging-008
     level: middle
     type: multiple
@@ -259,7 +259,7 @@ questions:
     explanation_en: |
       Exactly-once in Kafka applies to the "read from Kafka, write to Kafka" scheme. An external system must be coordinated separately (for example, by storing the offset together with the result in the DB itself or by making the write idempotent).
     sources:
-    - https://kafka.apache.org/44/design/design/#semantics
+    - https://kafka.apache.org/44/design/design/#message-delivery-semantics
   - id: messaging-012
     level: senior
     type: single
@@ -499,7 +499,7 @@ questions:
     explanation_en: |
       Compaction removes obsolete values of the same keys but neither reorders records nor changes offsets, so gaps appear in the log. The tombstone itself is eventually removed from the log after a configured time.
     sources:
-    - https://kafka.apache.org/44/design/design/#compaction
+    - https://kafka.apache.org/44/design/design/#log-compaction
   - id: messaging-023
     level: senior
     type: single
@@ -541,4 +541,4 @@ questions:
     explanation_en: |
       Within a group, only one consumer reads a partition, so more than 12 consumers will not speed it up. Lag on a single partition points to uneven key distribution: change the keying or speed up processing of that partition specifically.
     sources:
-    - https://kafka.apache.org/44/design/design/#semantics
+    - https://kafka.apache.org/44/design/design/#consumer-position

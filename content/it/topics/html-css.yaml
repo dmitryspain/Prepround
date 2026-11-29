@@ -235,7 +235,7 @@ questions:
     explanation_en: >
       Three 200px tracks fit into 700px, but `auto-fit` collapses empty tracks to zero, so 1fr splits 700px between two: 350px each. 233.33px would be the result of `auto-fill`, which keeps the empty track.
     sources:
-      - https://developer.mozilla.org/en-US/docs/Web/CSS/repeat#auto-fill_and_auto-fit
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/repeat#auto-fit_versus_auto-fill
       - https://www.w3.org/TR/css-grid-1/#auto-repeat
 
   - id: html-css-009

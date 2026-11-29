@@ -31,9 +31,9 @@ questions:
         text_en: "`in main` twice"
     explanation: >
       `run()` — звичайний виклик методу в поточному потоці (тут `main`), а новий потік створює лише `start()`.
-      Тому перший рядок друкує `main`, а другий — `worker`; порядок підтверджено запуском.
+      Тому перший рядок друкує `main`, а другий — `worker`.
     explanation_en: >
-      `run()` is an ordinary method call on the current thread (here `main`); only `start()` creates a new thread. So the first line prints `main` and the second prints `worker`; the order was confirmed by running it.
+      `run()` is an ordinary method call on the current thread (here `main`); only `start()` creates a new thread. So the first line prints `main` and the second prints `worker`.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Thread.html#start()
   - id: java-concurrency-002
@@ -83,9 +83,8 @@ questions:
         text_en: "The program throws `RejectedExecutionException`"
     explanation: >
       Потоки з фабрики за замовчуванням — не демони, тому живий пул тримає JVM, доки не буде викликано `shutdown()`. Неактивний `ExecutorService` слід закривати.
-      Під час запуску з обмеженням у 4 секунди програма надрукувала обидва рядки й була зупинена таймером.
     explanation_en: >
-      Threads from the default factory are not daemons, so a live pool keeps the JVM running until `shutdown()` is called. An unused `ExecutorService` should be closed. When run with a 4-second limit, the program printed both lines and was stopped by the timer.
+      Threads from the default factory are not daemons, so a live pool keeps the JVM running until `shutdown()` is called. An unused `ExecutorService` should be closed.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ExecutorService.html
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Executors.html#defaultThreadFactory()
@@ -115,9 +114,8 @@ questions:
         text_en: "Each thread's loop runs fewer than 100000 times because of scheduler decisions"
     explanation: >
       `c++` не атомарна, тому два потоки можуть прочитати те саме значення й записати однакове нове. Лічильник слід захистити `synchronized` або замінити на `AtomicInteger`.
-      У запуску вийшло 149253.
     explanation_en: >
-      `c++` is not atomic, so two threads can read the same value and write back the same new one. The counter should be protected with `synchronized` or replaced with `AtomicInteger`. The run printed 149253.
+      `c++` is not atomic, so two threads can read the same value and write back the same new one. The counter should be protected with `synchronized` or replaced with `AtomicInteger`.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/atomic/package-summary.html
   - id: java-concurrency-005
@@ -150,9 +148,8 @@ questions:
         text_en: "`CompletionException / CompletionException`"
     explanation: >
       Виняток із залежної стадії передається далі, загорнутий у `CompletionException`, тож в `exceptionally` приходить обгортка, а справжня причина лежить у `getCause()`. `ExecutionException` кидає `get()`, а не стадія.
-      Поведінку підтверджено запуском еквівалентного коду.
     explanation_en: >
-      An exception from a dependent stage is propagated wrapped in a `CompletionException`, so `exceptionally` receives the wrapper and the real cause is in `getCause()`. `ExecutionException` is thrown by `get()`, not by the stage. The behavior was confirmed by running equivalent code.
+      An exception from a dependent stage is propagated wrapped in a `CompletionException`, so `exceptionally` receives the wrapper and the real cause is in `getCause()`. `ExecutionException` is thrown by `get()`, not by the stage.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletionStage.html#exceptionally(java.util.function.Function)
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html
@@ -186,9 +183,8 @@ questions:
         text_en: "Calling `Thread.sleep` flushes the thread's cache, so the change will always be noticed"
     explanation: >
       Без `volatile` чи синхронізації між записом і читанням немає відношення happens-before, і JIT має право винести читання `stop` з циклу. Достатньо оголосити `volatile boolean stop`.
-      Під час запуску потік після 2 секунд очікування `join` ще працював.
     explanation_en: >
-      Without `volatile` or synchronization there is no happens-before relationship between the write and the read, and the JIT may hoist the read of `stop` out of the loop. Declaring `volatile boolean stop` is enough. In the run, the thread was still running after waiting 2 seconds for `join`.
+      Without `volatile` or synchronization there is no happens-before relationship between the write and the read, and the JIT may hoist the read of `stop` out of the loop. Declaring `volatile boolean stop` is enough.
     sources:
       - https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html#jls-17.4.5
       - https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.3.1.4
@@ -238,9 +234,8 @@ questions:
         text_en: "The `get()` method throws the task's original exception directly, with no `ExecutionException` wrapper"
     explanation: >
       `submit` повертає `Future`, який «поглинає» виняток, тож без `get()` про збій нічого не видно. `execute` жодного `Future` не має, тому виняток доходить до `UncaughtExceptionHandler`, а у виводі видно стек із потоку `pool-1-thread-1`.
-      Це підтверджено запуском.
     explanation_en: >
-      `submit` returns a `Future` that "swallows" the exception, so without `get()` nothing shows the failure. `execute` has no `Future`, so the exception reaches the `UncaughtExceptionHandler`, and the output shows the stack trace from thread `pool-1-thread-1`. This was confirmed by running it.
+      `submit` returns a `Future` that "swallows" the exception, so without `get()` nothing shows the failure. `execute` has no `Future`, so the exception reaches the `UncaughtExceptionHandler`, and the output shows the stack trace from thread `pool-1-thread-1`.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Future.html#get()
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html
@@ -290,11 +285,11 @@ questions:
         text_en: "Replace `synchronized` with `volatile` on the fields `A` and `B`"
     explanation: >
       Дамп потоків показує, хто який монітор тримає й чекає, а JVM прямо повідомляє про цикл очікування. Цикл розривається єдиним порядком захоплення замків (або одним замком).
-      `interrupt()` не виводить потік з очікування монітора. У запуску `jcmd` вивів `Found one Java-level deadlock` для `t1` і `t2`.
+      `interrupt()` не виводить потік з очікування монітора. Для цього коду дамп містить блок `Found one Java-level deadlock` із потоками `t1` і `t2`.
     explanation_en: >
-      A thread dump shows who holds which monitor and who is waiting, and the JVM reports the wait cycle directly. The cycle is broken by a single lock acquisition order (or one lock). `interrupt()` does not pull a thread out of a monitor wait. In the run, `jcmd` printed `Found one Java-level deadlock` for `t1` and `t2`.
+      A thread dump shows who holds which monitor and who is waiting, and the JVM reports the wait cycle directly. The cycle is broken by a single lock acquisition order (or one lock). `interrupt()` does not pull a thread out of a monitor wait. For this code, the dump contains a `Found one Java-level deadlock` block listing threads `t1` and `t2`.
     sources:
-      - https://docs.oracle.com/en/java/javase/25/troubleshoot/troubleshooting-hanging-or-looping-process.html
+      - https://docs.oracle.com/en/java/javase/25/troubleshoot/troubleshoot-process-hangs-loops.html
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Thread.html#interrupt()
   - id: java-concurrency-011
     level: senior
@@ -356,9 +351,9 @@ questions:
         text_en: "Four, because the pool first fills the queue and then grows until `keepAliveTime` runs out"
     explanation: >
       Спершу пул створює потоки до `corePoolSize`, далі віддає перевагу черзі, а новий потік понад ядро додає лише тоді, коли чергу неможливо поповнити. Необмежена `LinkedBlockingQueue` не заповнюється, тож пул не виходить за 2 потоки.
-      Запуск показав `threads=2`, а з `ArrayBlockingQueue(2)` — чотири потоки й відмови після переповнення.
+      З обмеженою `ArrayBlockingQueue(2)` ті самі 10 завдань розширили б пул до чотирьох потоків, а решту пул відхилив би після переповнення черги.
     explanation_en: >
-      The pool first creates threads up to `corePoolSize`, then prefers queuing, and adds a thread beyond the core only when the queue cannot accept the task. An unbounded `LinkedBlockingQueue` never fills up, so the pool never goes beyond 2 threads. The run showed `threads=2`, and with `ArrayBlockingQueue(2)` it showed four threads and rejections after overflow.
+      The pool first creates threads up to `corePoolSize`, then prefers queuing, and adds a thread beyond the core only when the queue cannot accept the task. An unbounded `LinkedBlockingQueue` never fills up, so the pool never goes beyond 2 threads. With a bounded `ArrayBlockingQueue(2)`, the same 10 tasks would grow the pool to four threads, and the pool would reject the rest once the queue is full.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html
   - id: java-concurrency-013

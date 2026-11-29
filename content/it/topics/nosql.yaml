@@ -179,9 +179,9 @@ questions:
         text_en: "`SET session new KEEPTTL`"
     explanation: >
       Перезапис ключа командою `SET` стирає термін життя, якщо не вказати `KEEPTTL`, а `PERSIST` робить це явно. Команди, що лише змінюють значення
-      (`APPEND`, `SETRANGE`), термін життя зберігають. Це перевірено запуском на Redis 8.
+      (`APPEND`, `SETRANGE`), термін життя зберігають. Так поводиться Redis 8.
     explanation_en: >
-      Overwriting a key with `SET` clears its TTL unless `KEEPTTL` is given, and `PERSIST` does it explicitly. Commands that only modify the value (`APPEND`, `SETRANGE`) preserve the TTL. This was verified by running it on Redis 8.
+      Overwriting a key with `SET` clears its TTL unless `KEEPTTL` is given, and `PERSIST` does it explicitly. Commands that only modify the value (`APPEND`, `SETRANGE`) preserve the TTL. This is how Redis 8 behaves.
     sources:
       - https://redis.io/docs/latest/commands/expire/
       - https://redis.io/docs/latest/commands/persist/
@@ -211,9 +211,9 @@ questions:
         text_en: "`EXEC` does not run at all, because `LPUSH` failed validation while being queued"
     explanation: >
       Помилка типу виникає лише під час виконання, коли команди вже в черзі. Redis не відкочує транзакцію: усі решта команд виконуються,
-      і `a` та `b` отримують значення. Перевірено запуском: `GET a` повернуло `1`, `GET b` — `2`.
+      і `a` та `b` отримують значення. Тож `GET a` повертає `1`, `GET b` — `2`.
     explanation_en: >
-      The type error occurs only at execution time, when the commands are already queued. Redis does not roll back the transaction: all the remaining commands run, and `a` and `b` get their values. Verified by running it: `GET a` returned `1`, `GET b` returned `2`.
+      The type error occurs only at execution time, when the commands are already queued. Redis does not roll back the transaction: all the remaining commands run, and `a` and `b` get their values. So `GET a` returns `1` and `GET b` returns `2`.
     sources:
       - https://redis.io/docs/latest/develop/using-commands/transactions/
   - id: nosql-009

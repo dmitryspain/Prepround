@@ -131,7 +131,7 @@ questions:
     explanation_en: |
       Code that works with `Bird` must work with any subtype, but here `migrate` fails on a penguin. Flying is moved into a separate interface or subclass (`FlyingBird`) instead of overriding the method with an exception.
     sources:
-    - https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html
+    - https://www.cs.cmu.edu/~wing/publications/LiskovWing94.pdf
   - id: architecture-006
     level: middle
     type: single
@@ -168,12 +168,12 @@ questions:
     - text: Агрегати проєктують малими, лише з даних для однієї транзакції
       text_en: Aggregates are kept small, holding only the data for one transaction
       correct: true
-    - text: Кожна таблиця бази даних має відповідати одному агрегату
-      text_en: Each table in the database schema should correspond to one aggregate
+    - text: Внутрішні сутності агрегата шукають і завантажують напряму, повз корінь
+      text_en: Inner entities of an aggregate are looked up and loaded directly, bypassing the root
     explanation: |
-      Агрегат визначає транзакційну межу, а не схему таблиць. Зведення в один агрегат незалежних сутностей змушує їхні оновлення змагатися за ті самі блокування. Між агрегатами достатньо кінцевої узгодженості.
+      Агрегат визначає межу узгодженості, а внутрішні сутності досяжні лише через корінь: пошук виконують за ідентифікатором кореня. Зведення в один агрегат незалежних сутностей змушує їхні оновлення змагатися за ті самі блокування. Між агрегатами достатньо кінцевої узгодженості.
     explanation_en: |
-      An aggregate defines a transactional boundary, not a table schema. Merging independent entities into one aggregate makes their updates compete for the same locks. Eventual consistency is enough between aggregates.
+      An aggregate defines a consistency boundary, and its inner entities are reachable only through the root: lookup goes by the root's identifier. Merging independent entities into one aggregate makes their updates compete for the same locks. Eventual consistency is enough between aggregates.
     sources:
     - https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-ddd
   - id: architecture-008

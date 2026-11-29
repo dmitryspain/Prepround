@@ -316,8 +316,8 @@ questions:
         correct: true
       - text: "`as T` перевіряє значення під час виконання й кидає виняток, якщо воно не відповідає `T`"
         text_en: "`as T` checks the value at run time and throws if it does not match `T`"
-      - text: "Типи `as` дозволяють довільне приведення: `5 as string` компілюється без помилок"
-        text_en: "Type assertions with `as` allow arbitrary casts: `5 as string` compiles without errors"
+      - text: "Твердження типу `as` дозволяє довільне приведення: `5 as string` компілюється без помилок"
+        text_en: "The `as` type assertion allows arbitrary casts: `5 as string` compiles without errors"
     explanation: >
       Усі ці конструкції діють лише на рівні типів і перевірок не генерують. `satisfies` на відміну від `as` зберігає точніший вивідний тип
       (наприклад, `number[]` замість об'єднання). `as` не пропускає типи без перетину: `5 as string` дає помилку, потрібен проміжний `unknown`.

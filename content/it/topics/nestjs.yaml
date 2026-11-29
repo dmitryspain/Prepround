@@ -91,9 +91,9 @@ questions:
         text_en: 'A 500 response, because the pipe throws an unhandled `TypeError`'
     explanation: >
       `ParseIntPipe` виконується перед викликом методу й для нечислового рядка кидає `BadRequestException`
-      з повідомленням «Validation failed (numeric string is expected)». Метод не викликається взагалі. Це підтверджено запуском `ParseIntPipe.transform('abc', ...)`.
+      з повідомленням «Validation failed (numeric string is expected)». Метод не викликається взагалі.
     explanation_en: >
-      `ParseIntPipe` runs before the method is called and throws a `BadRequestException` for a non-numeric string, with the message "Validation failed (numeric string is expected)". The method is not called at all. This was confirmed by running `ParseIntPipe.transform('abc', ...)`.
+      `ParseIntPipe` runs before the method is called and throws a `BadRequestException` for a non-numeric string, with the message "Validation failed (numeric string is expected)". The method is not called at all.
     sources:
       - https://docs.nestjs.com/pipes#transformation-use-case
   - id: nestjs-004
@@ -285,9 +285,9 @@ questions:
         text_en: 'The resolved object, but Nest creates `UsersService` right away and passes `conn` later'
     explanation: >
       Для асинхронних провайдерів Nest чекає на проміс і лише потім створює залежні класи, тож у конструктор потрапляє значення,
-      а не проміс. Це затримує старт застосунку, що зручно для підключення до БД. Запуск із фабрикою на 300 мс це підтвердив.
+      а не проміс. Це затримує старт застосунку, що зручно для підключення до БД.
     explanation_en: >
-      For asynchronous providers Nest waits for the promise and only then creates the dependent classes, so the constructor gets the value, not a promise. This delays application startup, which is handy for a database connection. A run with a 300 ms factory confirmed it.
+      For asynchronous providers Nest waits for the promise and only then creates the dependent classes, so the constructor gets the value, not a promise. This delays application startup, which is handy for a database connection.
     sources:
       - https://docs.nestjs.com/fundamentals/async-providers
   - id: nestjs-011
@@ -342,8 +342,7 @@ questions:
         text_en: 'in G, in C, in R, out R, out C, out G, handler'
     explanation: >
       Вхід іде в порядку глобальний, контролер, маршрут, а відповідь повертається у зворотному, бо Observable розв'язуються за принципом «перший увійшов, останній вийшов».
-      Порядок підтверджено запуском застосунку з трьома interceptors.
     explanation_en: >
-      Entry goes in the order global, controller, route, and the response comes back in reverse, because the Observables are resolved in a first-in, last-out manner. The order was confirmed by running an application with three interceptors.
+      Entry goes in the order global, controller, route, and the response comes back in reverse, because the Observables are resolved in a first-in, last-out manner.
     sources:
       - https://docs.nestjs.com/faq/request-lifecycle#interceptors

@@ -155,9 +155,9 @@ questions:
       - text: Код не скомпілюється, бо `*MyErr` не можна повернути як `error`
         text_en: The code does not compile, because `*MyErr` cannot be returned as `error`
     explanation: >
-      Інтерфейсне значення дорівнює `nil` лише тоді, коли порожні і динамічний тип, і значення. Тут тип `*MyErr` відомий, хоч вказівник `nil`, тож `err != nil` істинне. Тому функції, що повертають `error`, мають повертати літерал `nil`, а не типізований `nil`-вказівник.
+      Інтерфейсне значення дорівнює `nil` лише тоді, коли порожні і динамічний тип, і значення. Тут тип `*MyErr` відомий, хоч вказівник `nil`, тож `find() == nil` хибне, а результат `find() != nil` істинний. Тому функції, що повертають `error`, мають повертати літерал `nil`, а не типізований `nil`-вказівник.
     explanation_en: >
-      An interface value equals `nil` only when both the dynamic type and the value are empty. Here the type `*MyErr` is known even though the pointer is `nil`, so `err != nil` is true. Therefore functions that return `error` should return the literal `nil`, not a typed `nil` pointer.
+      An interface value equals `nil` only when both the dynamic type and the value are empty. Here the type `*MyErr` is known even though the pointer is `nil`, so `find() == nil` is false and `find() != nil` is true. Therefore functions that return `error` should return the literal `nil`, not a typed `nil` pointer.
     sources:
       - https://go.dev/ref/spec#Comparison_operators
       - https://go.dev/doc/faq#nil_error

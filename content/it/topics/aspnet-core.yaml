@@ -683,7 +683,6 @@ questions:
       `ValidateOnStart()` forces the check to run at startup, and the app fails fast with the same exception.
     sources:
       - https://learn.microsoft.com/en-us/dotnet/core/extensions/options#options-validation
-      - https://learn.microsoft.com/en-us/dotnet/core/extensions/options#validateonstart
 
   - id: aspnet-core-019
     level: middle

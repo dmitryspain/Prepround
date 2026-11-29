@@ -68,8 +68,8 @@ questions:
   - id: laravel-003
     level: junior
     type: multiple
-    text: 'Які твердження про middleware у Laravel 13 правильні? (позначте всі)'
-    text_en: Which statements about middleware in Laravel 13 are true? (select all that apply)
+    text: 'Які твердження про middleware у Laravel 13 правильні?'
+    text_en: Which statements about middleware in Laravel 13 are true?
     options:
       - text: Middleware може повернути відповідь, не викликаючи `$next($request)`, і тоді запит не дійде до контролера
         text_en: Middleware can return a response without calling `$next($request)`, and then the request never reaches the controller
@@ -85,9 +85,9 @@ questions:
       - text: Middleware можна підключати лише глобально, для окремих маршрутів і груп це неможливо
         text_en: Middleware can only be attached globally; for individual routes and groups it is impossible
     explanation: >
-      Middleware схожий на шар, крізь який проходить запит: він може відхилити його або доповнити відповідь після `$next`. Призначення на рівні маршруту й групи теж підтримується, тому два останні твердження хибні.
+      Middleware схожий на шар, крізь який проходить запит: він може відхилити його або доповнити відповідь після `$next`. Призначення на рівні маршруту й групи теж підтримується, тому твердження про відсутність доступу до відповіді й про лише глобальне підключення хибні.
     explanation_en: >
-      Middleware works like a layer the request passes through: it can reject the request or adjust the response after `$next`. Assignment at the route and group level is also supported, so the last two statements are false.
+      Middleware works like a layer the request passes through: it can reject the request or adjust the response after `$next`. Assignment at the route and group level is also supported, so the statements that deny the response access and per-route assignment are false.
     sources:
       - https://laravel.com/docs/13.x/middleware#introduction
       - https://laravel.com/docs/13.x/middleware#assigning-middleware-to-routes
@@ -143,9 +143,9 @@ questions:
       - text: Виняток під час реєстрації, бо шаблони перекриваються
         text_en: An exception during registration, because the patterns overlap
     explanation: >
-      Маршрути перевіряються в порядку реєстрації, тому `{id}` збігається з рядком `create` першим. Запуск на `illuminate/routing` 13.x підтвердив результат `show create`. Саме тому додаткові маршрути ресурсного контролера описують до `Route::resource`.
+      Маршрути перевіряються в порядку реєстрації, тому `{id}` збігається з рядком `create` першим. У результаті виводиться `show create`. Саме тому додаткові маршрути ресурсного контролера описують до `Route::resource`.
     explanation_en: >
-      Routes are checked in registration order, so `{id}` matches the string `create` first. A run on `illuminate/routing` 13.x confirmed the result `show create`. That is why additional resource controller routes are defined before `Route::resource`.
+      Routes are checked in registration order, so `{id}` matches the string `create` first. The result is `show create`. That is why additional resource controller routes are defined before `Route::resource`.
     sources:
       - https://laravel.com/docs/13.x/controllers#restful-supplementing-resource-controllers
   - id: laravel-006
@@ -177,9 +177,9 @@ questions:
       - text: '`A>B>H<B<A`: обробник усе одно викликається, а пропускається лише C'
         text_en: '`A>B>H<B<A`: the handler is still called, and only C is skipped'
     explanation: >
-      Кожен шар сам вирішує, чи передавати запит далі. B повертає результат без `$next`, тому C і `H` не виконуються, але код B після цього рядка й весь код A після `$next` працюють, як і в луковій моделі. Вивід підтверджено запуском на `illuminate/pipeline` 13.x.
+      Кожен шар сам вирішує, чи передавати запит далі. B повертає результат без `$next`, тому C і `H` не виконуються, але код B після цього рядка й весь код A після `$next` працюють, як і в луковій моделі.
     explanation_en: >
-      Each layer decides itself whether to pass the request on. B returns a result without `$next`, so C and `H` do not run, but B's code after that line and all of A's code after `$next` do, as in the onion model. The output was confirmed by running on `illuminate/pipeline` 13.x.
+      Each layer decides itself whether to pass the request on. B returns a result without `$next`, so C and `H` do not run, but B's code after that line and all of A's code after `$next` do, as in the onion model.
     sources:
       - https://laravel.com/docs/13.x/middleware#introduction
       - https://laravel.com/docs/13.x/routing#route-group-middleware
@@ -213,9 +213,9 @@ questions:
       - text: '`BindingResolutionException`: два способи розв''язання одного інтерфейсу не поєднуються'
         text_en: '`BindingResolutionException`: two ways of resolving the same interface cannot be combined'
     explanation: >
-      Контекстна прив'язка `when()->needs()->give()` переозначає залежність тільки для вказаного класу. Для решти працює звичайний `bind`. Результат `FileLogger NullLogger` отримано запуском на `illuminate/container` 13.x.
+      Контекстна прив'язка `when()->needs()->give()` переозначає залежність тільки для вказаного класу. Для решти працює звичайний `bind`. Тому результат — `FileLogger NullLogger`.
     explanation_en: >
-      The contextual binding `when()->needs()->give()` overrides the dependency only for the specified class. Everything else uses the regular `bind`. The result `FileLogger NullLogger` was obtained by running on `illuminate/container` 13.x.
+      The contextual binding `when()->needs()->give()` overrides the dependency only for the specified class. Everything else uses the regular `bind`. So the result is `FileLogger NullLogger`.
     sources:
       - https://laravel.com/docs/13.x/container#contextual-binding
   - id: laravel-008
@@ -242,8 +242,8 @@ questions:
   - id: laravel-009
     level: senior
     type: multiple
-    text: 'Контролер Laravel 13 відкриває `DB::transaction`, оновлює запис і всередині диспетчеризує завдання, яке читає цей запис. Що з цього правильно? (позначте всі)'
-    text_en: A Laravel 13 controller opens `DB::transaction`, updates a record, and dispatches a job inside it that reads this record. Which of these are true? (select all that apply)
+    text: 'Контролер Laravel 13 відкриває `DB::transaction`, оновлює запис і всередині диспетчеризує завдання, яке читає цей запис. Що з цього правильно?'
+    text_en: A Laravel 13 controller opens `DB::transaction`, updates a record, and dispatches a job inside it that reads this record. Which of these are true?
     options:
       - text: Воркер може підхопити завдання раніше за коміт, і тоді воно побачить старі дані або не знайде запис
         text_en: A worker may pick up the job before the commit, and then it sees old data or does not find the record
@@ -319,16 +319,16 @@ questions:
       - text: Час останнього запиту, бо стан middleware спільний між усіма запитами воркера
         text_en: The time of the last request, because middleware state is shared across all requests of the worker
     explanation: >
-      Документація каже, що перед викликом `terminate` Laravel дістає свіжий екземпляр middleware з контейнера. Щоб `handle` і `terminate` працювали з одним об'єктом, middleware реєструють через `singleton`, наприклад у `AppServiceProvider`. Різницю між двома екземплярами перевірено запуском на `illuminate/container`.
+      Документація каже, що перед викликом `terminate` Laravel дістає свіжий екземпляр middleware з контейнера. Щоб `handle` і `terminate` працювали з одним об'єктом, middleware реєструють через `singleton`, наприклад у `AppServiceProvider`.
     explanation_en: >
-      The documentation says that before calling `terminate`, Laravel resolves a fresh middleware instance from the container. For `handle` and `terminate` to work with the same object, register the middleware as a `singleton`, for example in `AppServiceProvider`. The difference between the two instances was verified by running on `illuminate/container`.
+      The documentation says that before calling `terminate`, Laravel resolves a fresh middleware instance from the container. For `handle` and `terminate` to work with the same object, register the middleware as a `singleton`, for example in `AppServiceProvider`.
     sources:
       - https://laravel.com/docs/13.x/middleware#terminable-middleware
   - id: laravel-012
     level: senior
     type: multiple
-    text: 'Застосунок Laravel 13 переводять на Octane. Які з цих ризиків реальні? (позначте всі)'
-    text_en: A Laravel 13 application is being moved to Octane. Which of these risks are real? (select all that apply)
+    text: 'Застосунок Laravel 13 переводять на Octane. Які з цих ризиків реальні?'
+    text_en: A Laravel 13 application is being moved to Octane. Which of these risks are real?
     options:
       - text: Методи `register` і `boot` провайдерів виконуються один раз на воркер, а не на кожен запит
         text_en: The providers' `register` and `boot` methods run once per worker, not on every request

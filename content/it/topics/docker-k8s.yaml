@@ -223,9 +223,9 @@ questions:
     - text: SIGTERM надсилається лише контейнерам із `CMD`, а контейнери з `ENTRYPOINT` його не отримують
       text_en: SIGTERM is sent only to containers with `CMD`, and containers with `ENTRYPOINT` do not receive it
     explanation: |
-      У контейнері PID 1 стає `sh`, а `node` отримує інший PID, тож SIGTERM лишається в оболонці. Після таймауту (10 с) Docker шле SIGKILL. Перевірено запуском: з `ENTRYPOINT ["node", "server.js"]` процес стає PID 1 і обробник спрацьовує.
+      У контейнері PID 1 стає `sh`, а `node` отримує інший PID, тож SIGTERM лишається в оболонці. Після таймауту (10 с) Docker шле SIGKILL. З `ENTRYPOINT ["node", "server.js"]` процес стає PID 1 і обробник спрацьовує.
     explanation_en: |
-      In the container, PID 1 is `sh`, while `node` gets a different PID, so SIGTERM stays in the shell. After the timeout (10 s), Docker sends SIGKILL. Verified by running: with `ENTRYPOINT ["node", "server.js"]` the process becomes PID 1 and the handler fires.
+      In the container, PID 1 is `sh`, while `node` gets a different PID, so SIGTERM stays in the shell. After the timeout (10 s), Docker sends SIGKILL. With `ENTRYPOINT ["node", "server.js"]` the process becomes PID 1 and the handler fires.
     sources:
     - https://docs.docker.com/reference/dockerfile/#entrypoint
   - id: docker-k8s-010

@@ -234,7 +234,7 @@ questions:
       RFC 9457 defines the members `type`, `status`, `title`, `detail`, and `instance`. Extra fields such as `errorCode` are allowed as extensions but are
       not defined by the standard, and `detail` exists to describe the specific occurrence instead of `message`.
     sources:
-      - https://www.rfc-editor.org/rfc/rfc9457.html#name-members-of-a-problem-details
+      - https://www.rfc-editor.org/rfc/rfc9457.html#name-members-of-a-problem-detail
   - id: api-design-009
     level: senior
     type: single
@@ -248,7 +248,7 @@ questions:
         If-Match: "v7"
         Content-Type: application/json
 
-        {"text": "Правка клієнта B"}
+        {"text": "Edit from client B"}
         # current ETag of the document on the server: "v8"
     options:
       - text: "`412 Precondition Failed`: умова `If-Match` не збіглась, тож зміну не виконано"
@@ -302,8 +302,8 @@ questions:
     level: senior
     type: single
     text: >
-      GraphQL-запит коректний, але resolver одного поля кинув виняток, а решта полів обчислилась. Що за специфікацією GraphQL over HTTP (чернетка) для `application/graphql-response+json` має повернути сервер?
-    text_en: A GraphQL request is valid, but one field's resolver threw an exception while the other fields resolved. What should the server return for `application/graphql-response+json` according to the GraphQL over HTTP specification (draft)?
+      GraphQL-запит коректний, але resolver одного nullable-поля кинув виняток, а решта полів обчислилась, тож `data` не `null`. Що за специфікацією GraphQL over HTTP (чернетка) для `application/graphql-response+json` має повернути сервер?
+    text_en: A GraphQL request is valid, but the resolver of one nullable field threw an exception while the other fields resolved, so `data` is not `null`. What should the server return for `application/graphql-response+json` according to the GraphQL over HTTP specification (draft)?
     options:
       - text: "Статус 2xx (чернетка радить `294 Partial Success`) із частковим `data` і масивом `errors`"
         text_en: A 2xx status (the draft recommends `294 Partial Success`) with partial `data` and an `errors` array
@@ -315,10 +315,10 @@ questions:
       - text: "`502 Bad Gateway` із частковим `data` і масивом `errors`, бо поле не обчислилось"
         text_en: '`502 Bad Gateway` with partial `data` and an `errors` array, because the field did not resolve'
     explanation: >
-      Коли є і `data`, і `errors`, чернетка вимагає статус 2xx і радить `294`, який клієнти без його підтримки трактують як `200`. Статуси 4xx і 5xx тут недоречні:
+      Якщо `data` є і не `null`, а поруч є `errors`, чернетка вимагає статус 2xx і радить `294`, який клієнти без його підтримки трактують як `200`. Статуси 4xx і 5xx тут недоречні:
       помилки самого запиту немає, а часткова відповідь вважається успішним виконанням. Тому клієнти GraphQL мають перевіряти `errors`, а не лише код статусу.
     explanation_en: >
-      When both `data` and `errors` are present, the draft requires a 2xx status and recommends `294`, which clients that do not support it treat as `200`.
+      When `data` is present and not `null` alongside `errors`, the draft requires a 2xx status and recommends `294`, which clients that do not support it treat as `200`.
       4xx and 5xx statuses are inappropriate here: there is no error in the request itself, and a partial response counts as successful execution. So
       GraphQL clients must check `errors`, not just the status code.
     sources:

@@ -200,10 +200,10 @@ questions:
       - text: Запит, під час обробки якого метод контролера кинув необроблений `IllegalStateException`
         text_en: "A request during which the controller method threw an unhandled `IllegalStateException`"
     explanation: >
-      Відсутній параметр, нечитабельне тіло й помилки перевірки привласнюють стандартні резолвери винятків, і клієнт отримує 400. Невідомий URL дає 404, а необроблений виняток із коду — 500.
+      Відсутній параметр, нечитабельне тіло й помилки перевірки стандартні резолвери винятків перетворюють на відповідь 400. Невідомий URL дає 404, а необроблений виняток із коду — 500.
       Цю поведінку можна змінити власним `@ExceptionHandler` чи `@ControllerAdvice`.
     explanation_en: >
-      A missing parameter, an unreadable body, and validation errors are mapped by the standard exception resolvers, and the client gets 400. An unknown URL gives 404, and an unhandled exception from the code gives 500. This behavior can be changed with your own `@ExceptionHandler` or `@ControllerAdvice`.
+      A missing parameter, an unreadable body, and validation errors are turned into a 400 response by the standard exception resolvers. An unknown URL gives 404, and an unhandled exception from the code gives 500. This behavior can be changed with your own `@ExceptionHandler` or `@ControllerAdvice`.
     sources:
       - https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/servlet/mvc/support/DefaultHandlerExceptionResolver.html
   - id: spring-boot-008

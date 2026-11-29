@@ -53,10 +53,10 @@ questions:
         text_en: 'A `NullPointerException` is thrown after a few thousand calls'
     explanation: >
       Кожен виклик додає кадр у стек потоку, і коли його розмір вичерпується, JVM кидає `StackOverflowError`. Купа тут не росте, тому `OutOfMemoryError` неправильна відповідь.
-      Оптимізації хвостової рекурсії в HotSpot немає. Під час запуску помилка була зловлена, а `depth` перевищив тисячу.
+      Оптимізації хвостової рекурсії в HotSpot немає.
     explanation_en: >
       Each call adds a frame to the thread stack, and when its size is exhausted the JVM throws `StackOverflowError`. The heap does not grow here, so `OutOfMemoryError` is the wrong answer.
-      HotSpot has no tail-call optimization. When run, the error was caught and `depth` exceeded a thousand.
+      HotSpot has no tail-call optimization.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/StackOverflowError.html
   - id: jvm-003
@@ -133,10 +133,10 @@ questions:
         text_en: 'The program catches nothing, because `OutOfMemoryError` cannot be caught'
     explanation: >
       Масиви залишаються досяжними зі списку, тож збирач їх не звільняє, і купа з обмеженням `-Xmx` вичерпується. `OutOfMemoryError` є звичайним `Throwable`, і його можна зловити, хоч відновлюватися після цього зазвичай не варто.
-      Metaspace зберігає метадані класів, а не масиви. Вивід підтверджено запуском.
+      Metaspace зберігає метадані класів, а не масиви.
     explanation_en: >
       The arrays stay reachable from the list, so the collector does not free them, and the heap limited by `-Xmx` runs out. `OutOfMemoryError` is an ordinary `Throwable` and can be caught, although recovering afterwards is usually not advisable.
-      Metaspace stores class metadata, not arrays. The output was confirmed by running the code.
+      Metaspace stores class metadata, not arrays.
     sources:
       - https://docs.oracle.com/en/java/javase/25/troubleshoot/troubleshooting-memory-leaks.html
   - id: jvm-006
@@ -161,10 +161,8 @@ questions:
         text_en: '`BootstrapClassLoader` and `AppClassLoader`'
     explanation: >
       Класи модуля `java.base` завантажує завантажувач початкового рівня, який не представлений об'єктом `ClassLoader`, тож `getClassLoader()` повертає `null`. Клас застосунку з класового шляху завантажує системний завантажувач, у реалізації це `AppClassLoader`.
-      Результат підтверджено запуском.
     explanation_en: >
       Classes of the `java.base` module are loaded by the bootstrap class loader, which is not represented by a `ClassLoader` object, so `getClassLoader()` returns `null`. An application class from the class path is loaded by the system class loader, which in the implementation is `AppClassLoader`.
-      The result was confirmed by running the code.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Class.html#getClassLoader()
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/ClassLoader.html
@@ -237,10 +235,10 @@ questions:
         text_en: 'About 512 MiB, and the process cannot exceed the limit, because everything that is not the heap is limited together with it'
     explanation: >
       HotSpot враховує ліміт контейнера і за замовчуванням бере 25 % від нього під максимальну купу (`MaxRAMPercentage`). Але RSS процесу складається не лише з купи: Metaspace, стеки потоків, кеш коду й direct-буфери не входять до `-Xmx`.
-      У запуску було `MaxHeapSize = 536870912`.
+      Для ліміту 2 GiB це `MaxHeapSize = 536870912`, тобто 512 MiB.
     explanation_en: >
       HotSpot takes the container limit into account and by default uses 25% of it for the maximum heap (`MaxRAMPercentage`). But the process RSS consists of more than the heap: Metaspace, thread stacks, the code cache, and direct buffers are not part of `-Xmx`.
-      In the run, `MaxHeapSize = 536870912`.
+      For a 2 GiB limit, this is `MaxHeapSize = 536870912`, that is, 512 MiB.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html#extra-options-for-java
   - id: jvm-010

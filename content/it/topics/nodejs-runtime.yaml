@@ -261,10 +261,10 @@ questions:
         text_en: "The thread pool is separate for each module, so `crypto` and `fs` do not affect each other, and the problem is in `setImmediate`"
     explanation: >
       Файлові операції й частина `crypto` ділять один пул із чотирьох потоків, тому чотири довгі хешування займають його повністю, а `readFile` стоїть
-      у черзі. Збільшити пул можна через `UV_THREADPOOL_SIZE` до старту процесу. Перевірено: 8 викликів `pbkdf2` завершуються двома хвилями по 4.
+      у черзі. Збільшити пул можна через `UV_THREADPOOL_SIZE` до старту процесу. Тому 8 одночасних викликів `pbkdf2` завершуються двома хвилями по 4.
     explanation_en: >
       File operations and part of `crypto` share one pool of four threads, so four long hashes occupy it completely and `readFile` waits in the
-      queue. The pool can be enlarged via `UV_THREADPOOL_SIZE` before the process starts. Verified: 8 `pbkdf2` calls finish in two waves of 4.
+      queue. The pool can be enlarged via `UV_THREADPOOL_SIZE` before the process starts. So 8 concurrent `pbkdf2` calls finish in two waves of 4.
     sources:
       - https://nodejs.org/api/cli.html#uv_threadpool_sizesize
       - https://nodejs.org/en/learn/asynchronous-work/dont-block-the-event-loop
@@ -347,9 +347,9 @@ questions:
         text_en: "Works only with the `--experimental-require-module` flag; without it the behavior is the same as in Node.js 20.0"
     explanation: >
       Починаючи з Node.js 22.12 `require()` може синхронно завантажувати ES-модулі без прапорця. Синхронний `require` не вміє чекати, тому модульний граф
-      із top-level `await` відхиляється з `ERR_REQUIRE_ASYNC_MODULE`. Перевірено запуском на Node 24.
+      із top-level `await` відхиляється з `ERR_REQUIRE_ASYNC_MODULE`.
     explanation_en: >
       Starting with Node.js 22.12, `require()` can load ES modules synchronously without a flag. A synchronous `require` cannot wait, so a module
-      graph with top-level `await` is rejected with `ERR_REQUIRE_ASYNC_MODULE`. Verified by running on Node 24.
+      graph with top-level `await` is rejected with `ERR_REQUIRE_ASYNC_MODULE`.
     sources:
       - https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require

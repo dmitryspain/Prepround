@@ -627,7 +627,7 @@ questions:
       The generated equality compares each property through its own `Equals`, and `List<T>` compares by reference, so contents are not considered. `with` copies fields shallowly. Equality also compares `EqualityContract`, i.e. the exact type, so `B` and `D` are not equal.
     sources:
       - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record#value-equality
-      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/with-expression#nondestructive-mutation
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/with-expression
 
   - id: csharp-023
     level: senior
@@ -657,7 +657,7 @@ questions:
     explanation_en: >
       Arrays of reference types have been covariant since C# 1, so the assignment compiles. The object remains a `string[]`, and the runtime checks the type on each store, while generic collections were made invariant to avoid this trap.
     sources:
-      - https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/concepts/covariance-contravariance/#covariance-for-arrays
+      - https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/concepts/covariance-contravariance/
       - https://learn.microsoft.com/en-us/dotnet/api/system.arraytypemismatchexception?view=net-10.0
 
   - id: csharp-024
@@ -694,4 +694,4 @@ questions:
       Each closed constructed type, such as `Box<int>` or `Box<string>`, has its own set of static fields. So the counters are independent, and static fields in generic classes are perfectly allowed.
     sources:
       - https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/generics-and-attributes
-      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/classes#1558-static-and-instance-members
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/classes#1538-static-and-instance-members

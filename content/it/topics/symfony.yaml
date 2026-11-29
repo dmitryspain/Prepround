@@ -45,8 +45,8 @@ questions:
   - id: symfony-002
     level: junior
     type: multiple
-    text: 'Які твердження про бандли в Symfony 8.1 правильні? (позначте всі)'
-    text_en: 'Which statements about bundles in Symfony 8.1 are true? (select all)'
+    text: 'Які твердження про бандли в Symfony 8.1 правильні?'
+    text_en: 'Which statements about bundles in Symfony 8.1 are true?'
     options:
       - text: Потрібні застосунку бандли вмикають у `config/bundles.php`, зокрема окремо для кожного оточення
         text_en: The bundles an application needs are enabled in `config/bundles.php`, including per environment
@@ -191,8 +191,8 @@ questions:
   - id: symfony-008
     level: middle
     type: multiple
-    text: 'Є файли `.env`, `.env.local`, `.env.test`, `.env.test.local`, а також реальна змінна оточення ОС `DB=real`. Застосунок Symfony 8.1 стартує з `APP_ENV=test`. Які твердження правильні? (позначте всі)'
-    text_en: 'There are files `.env`, `.env.local`, `.env.test`, `.env.test.local`, and also a real OS environment variable `DB=real`. A Symfony 8.1 application starts with `APP_ENV=test`. Which statements are true? (select all)'
+    text: 'Є файли `.env`, `.env.local`, `.env.test`, `.env.test.local`, а також реальна змінна оточення ОС `DB=real`. Застосунок Symfony 8.1 стартує з `APP_ENV=test`. Які твердження правильні?'
+    text_en: 'There are files `.env`, `.env.local`, `.env.test`, `.env.test.local`, and also a real OS environment variable `DB=real`. A Symfony 8.1 application starts with `APP_ENV=test`. Which statements are true?'
     options:
       - text: Значення з `.env.test` перекривають значення з `.env`
         text_en: Values from `.env.test` override values from `.env`
@@ -237,8 +237,8 @@ questions:
   - id: symfony-010
     level: senior
     type: multiple
-    text: 'Які твердження про скомпільований контейнер Symfony 8.1 правильні? (позначте всі)'
-    text_en: 'Which statements about the compiled Symfony 8.1 container are true? (select all)'
+    text: 'Які твердження про скомпільований контейнер Symfony 8.1 правильні?'
+    text_en: 'Which statements about the compiled Symfony 8.1 container are true?'
     options:
       - text: Приватний сервіс, на який ніхто не посилається, видаляється під час компіляції
         text_en: A private service that nothing references is removed during compilation

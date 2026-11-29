@@ -132,9 +132,9 @@ questions:
       - text: '`[''inside'', ''global'']`: `transaction` лише обгортає код у `try`, а відкат вмикається окремо'
         text_en: '`[''inside'', ''global'']`: `transaction` only wraps the code in `try`, and rollback is enabled separately'
     explanation: >
-      Транзакцією керує тільки `manager`, який TypeORM передає в колбек: він працює на виділеному з'єднанні. Репозиторій від `dataSource` бере інше з'єднання з пулу й комітить одразу, тож `global` лишається, а `inside` відкочується. Документація прямо радить не користуватися глобальним менеджером усередині транзакції. Перевірено запуском на Postgres.
+      Транзакцією керує тільки `manager`, який TypeORM передає в колбек: він працює на виділеному з'єднанні. Репозиторій від `dataSource` бере інше з'єднання з пулу й комітить одразу, тож `global` лишається, а `inside` відкочується. Документація прямо радить не користуватися глобальним менеджером усередині транзакції.
     explanation_en: >
-      Only the `manager` that TypeORM passes into the callback controls the transaction: it works on a dedicated connection. A repository from `dataSource` takes a different connection from the pool and commits immediately, so `global` stays and `inside` is rolled back. The documentation explicitly advises against using the global manager inside a transaction. Verified by running on Postgres.
+      Only the `manager` that TypeORM passes into the callback controls the transaction: it works on a dedicated connection. A repository from `dataSource` takes a different connection from the pool and commits immediately, so `global` stays and `inside` is rolled back. The documentation explicitly advises against using the global manager inside a transaction.
     sources:
       - https://typeorm.io/docs/transactions
   - id: prisma-typeorm-006
@@ -222,9 +222,9 @@ questions:
       - text: '`Promise`, який виконає запит за постами при першому `await user.posts`'
         text_en: A `Promise` that runs a query for the posts on the first `await user.posts`
     explanation: >
-      Зв'язки в TypeORM не завантажуються самі: треба `relations: { posts: true }`, `leftJoinAndSelect` у QueryBuilder або позначити зв'язок `eager: true`. Проміс-значення повертає лише ліниве відношення, оголошене як `Promise<Post[]>`. Перевірено запуском: без `relations` поле `undefined`, із ним масив із постом.
+      Зв'язки в TypeORM не завантажуються самі: треба `relations: { posts: true }`, `leftJoinAndSelect` у QueryBuilder або позначити зв'язок `eager: true`. Проміс-значення повертає лише ліниве відношення, оголошене як `Promise<Post[]>`. Без `relations` поле `undefined`, із ним — масив із постом.
     explanation_en: >
-      Relations in TypeORM are not loaded on their own: you need `relations: { posts: true }`, `leftJoinAndSelect` in QueryBuilder, or mark the relation `eager: true`. Only a lazy relation declared as `Promise<Post[]>` returns a promise value. Verified by running: without `relations` the field is `undefined`, with it an array with the post.
+      Relations in TypeORM are not loaded on their own: you need `relations: { posts: true }`, `leftJoinAndSelect` in QueryBuilder, or mark the relation `eager: true`. Only a lazy relation declared as `Promise<Post[]>` returns a promise value. Without `relations` the field is `undefined`; with it, it is an array with the post.
     sources:
       - https://typeorm.io/docs/relations/eager-and-lazy-relations
   - id: prisma-typeorm-009
@@ -316,8 +316,8 @@ questions:
         correct: true
       - text: Запустити `prisma migrate deploy` на production, і початкова міграція створить таблиці, пропустивши наявні
         text_en: Run `prisma migrate deploy` in production, and the initial migration will create the tables, skipping existing ones
-      - text: Запустити `prisma migrate dev` на production, щоб Prisma сама виявила наявну схему й скинула лише різницю
-        text_en: Run `prisma migrate dev` in production so Prisma itself detects the existing schema and resets only the difference
+      - text: Запустити `prisma migrate dev` на production, щоб Prisma сама виявила наявну схему й застосувала лише різницю
+        text_en: Run `prisma migrate dev` in production so Prisma itself detects the existing schema and applies only the difference
       - text: Видалити таблиці в production і виконати початкову міграцію, а дані повернути з резервної копії
         text_en: Delete the tables in production and run the initial migration, then restore the data from a backup
     explanation: >

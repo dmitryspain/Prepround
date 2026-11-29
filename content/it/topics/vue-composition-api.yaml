@@ -39,7 +39,7 @@ questions:
     explanation_en: >
       `ref` returns an object with a `.value` property, so in JavaScript you access it through that. In the template a top-level ref is unwrapped automatically, so `.value` is not needed. The `count++` option is wrong: it tries to reassign the `const` variable itself (`TypeError`) instead of changing `.value`.
     sources:
-      - https://vuejs.org/guide/essentials/reactivity-fundamentals.html#ref-unwrapping-in-templates
+      - https://vuejs.org/guide/essentials/reactivity-fundamentals.html#additional-ref-unwrapping-details
 
   - id: vue-composition-api-002
     level: junior

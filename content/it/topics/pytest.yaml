@@ -329,10 +329,10 @@ questions:
         text_en: The expected failure of such a test is counted in the summary as `failed`
     explanation: >
       `xfail` запускає тест і порівнює результат із очікуванням: падіння дає `xfailed`, проходження дає `xpassed`.
-      Строгий режим перетворює `xpassed` на помилку, щоб виправлену помилку не забули зняти з позначки.
+      Строгий режим перетворює `xpassed` на провал, щоб виправлену помилку не забули зняти з позначки.
       Починаючи з pytest 9.0 опція називається `strict_xfail`, а `xfail_strict` лишається її аліасом.
     explanation_en: >
-      `xfail` runs the test and compares the result with the expectation: a failure gives `xfailed`, a pass gives `xpassed`. Strict mode turns `xpassed` into a failure so that nobody forgets to remove the marker once the bug is fixed. Starting with pytest 9.0 the option is called `strict_xfail`, and `xfail_strict` remains its alias.
+      `xfail` runs the test and compares the result with the expectation: a failure gives `xfailed`, a pass gives `xpassed`. Strict mode makes `xpassed` a failed test so that nobody forgets to remove the marker once the bug is fixed. Starting with pytest 9.0 the option is called `strict_xfail`, and `xfail_strict` remains its alias.
     sources:
       - https://docs.pytest.org/en/stable/how-to/skipping.html#strict-parameter
   - id: pytest-012

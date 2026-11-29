@@ -205,8 +205,8 @@ questions:
   - id: composer-psr-008
     level: middle
     type: multiple
-    text: 'Які твердження про `composer install --no-dev` для проєкту з `composer.lock` правильні? (позначте всі)'
-    text_en: 'Which statements about `composer install --no-dev` for a project with `composer.lock` are true? (select all that apply)'
+    text: 'Які твердження про `composer install --no-dev` для проєкту з `composer.lock` правильні?'
+    text_en: 'Which statements about `composer install --no-dev` for a project with `composer.lock` are true?'
     options:
       - text: Пакети з розділу `require-dev` не потрапляють у `vendor/`
         text_en: Packages from the `require-dev` section do not end up in the `vendor/` directory
@@ -279,9 +279,9 @@ questions:
     level: senior
     type: multiple
     text: >
-      Middleware логування читає тіло запиту, а потім передає запит далі. Нижче наведено його фрагмент, у якому `$request` має тип PSR-7 `ServerRequestInterface`. Які твердження про поведінку правильні? (позначте всі)
+      Middleware логування читає тіло запиту, а потім передає запит далі. Нижче наведено його фрагмент, у якому `$request` має тип PSR-7 `ServerRequestInterface`. Які твердження про поведінку правильні?
     text_en: >
-      A logging middleware reads the request body and then passes the request on. Its fragment is shown below, where `$request` is of the PSR-7 type `ServerRequestInterface`. Which statements about the behavior are true? (select all that apply)
+      A logging middleware reads the request body and then passes the request on. Its fragment is shown below, where `$request` is of the PSR-7 type `ServerRequestInterface`. Which statements about the behavior are true?
     code:
       lang: php
       source: |
@@ -315,8 +315,8 @@ questions:
   - id: composer-psr-012
     level: senior
     type: multiple
-    text: 'Які твердження про middleware за стандартом PSR-15 правильні? (позначте всі)'
-    text_en: 'Which statements about middleware under the PSR-15 standard are true? (select all that apply)'
+    text: 'Які твердження про middleware за стандартом PSR-15 правильні?'
+    text_en: 'Which statements about middleware under the PSR-15 standard are true?'
     options:
       - text: Middleware може повернути відповідь, не викликаючи `$handler->handle()`, і тоді решта ланцюжка не виконається
         text_en: A middleware can return a response without calling `$handler->handle()`, and then the rest of the chain does not run

@@ -196,7 +196,7 @@ questions:
     explanation_en: >
       An Immer reducer must either modify the draft or return a new value, but not both at once, and Immer throws an error about it. That is why the option where the returned value takes priority is wrong: the violation is detected, not silently resolved.
     sources:
-      - https://redux-toolkit.js.org/usage/immer-reducers#returning-new-state-from-reducers
+      - https://redux-toolkit.js.org/usage/immer-reducers#mutating-and-returning-state
 
   - id: react-state-007
     level: middle

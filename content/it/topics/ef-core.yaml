@@ -149,20 +149,23 @@ questions:
       - text: "Вибрати в запиті лише потрібне: `.Select(o => new { o.Id, CustomerName = o.Customer.Name })`"
         text_en: "Select only what is needed in the query: `.Select(o => new { o.Id, CustomerName = o.Customer.Name })`"
         correct: true
-      - text: "Додати `.AsNoTracking()`: без відстеження lazy loading не робитиме окремих запитів"
-        text_en: "Add `.AsNoTracking()`: without tracking, lazy loading will not issue separate queries"
+      - text: "Збільшити `CommandTimeout` контексту: тоді кожен окремий запит за клієнтом виконається швидше"
+        text_en: "Increase the context's `CommandTimeout`: then each separate query for the customer will run faster"
       - text: "Замінити `ToListAsync()` на синхронний `ToList()`, щоб запити виконувалися швидше"
         text_en: "Replace `ToListAsync()` with the synchronous `ToList()` so the queries run faster"
       - text: Обгорнути весь цикл в одну явну транзакцію, щоб звернення до бази об'єдналися
         text_en: Wrap the whole loop in one explicit transaction so the database calls are merged
     explanation: >
       Тут один запит отримує замовлення, а потім lazy loading для кожного замовлення робить ще один запит за клієнтом.
-      `Include` і проєкція з `o.Customer.Name` дають `JOIN` в одному SQL-запиті, а відстеження,
+      `Include` і проєкція з `o.Customer.Name` дають `JOIN` в одному SQL-запиті, а тайм-аут команди,
       синхронний виклик і транзакція кількість запитів не змінюють.
     explanation_en: >
       Here one query gets the orders, and then lazy loading issues one more query for the customer of each order.
-      `Include` and the projection with `o.Customer.Name` produce a `JOIN` in a single SQL query, while tracking,
+      `Include` and the projection with `o.Customer.Name` produce a `JOIN` in a single SQL query, while the command timeout,
       a synchronous call, and a transaction do not change the number of queries.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/querying/related-data/lazy
+      - https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying#project-only-properties-you-need
 
   - id: ef-core-007
     level: middle

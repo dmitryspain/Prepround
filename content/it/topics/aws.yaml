@@ -260,10 +260,10 @@ questions:
         text_en: "S3 requires regenerating the presigned URL after every change to the object"
     explanation: >
       URL успадковує дозволи й час життя облікових даних, якими його підписано. Семиденний термін можливий лише для довгострокових ключів IAM-користувача,
-      а для ролі посилання діє не довше за сесію (зазвичай кілька годин).
+      а для ролі посилання діє не довше за облікові дані ролі (для EC2 за документацією AWS це типово 6 годин).
     explanation_en: >
       A URL inherits the permissions and lifetime of the credentials that signed it. A seven-day expiry is possible only with an IAM
-      user's long-term keys, while for a role the link is valid no longer than the session (usually a few hours).
+      user's long-term keys, while for a role the link is valid no longer than the role's credentials (for EC2, AWS documentation says typically 6 hours).
     sources:
       - https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html
   - id: aws-011

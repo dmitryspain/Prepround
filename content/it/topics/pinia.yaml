@@ -36,7 +36,7 @@ questions:
       In a setup store, `ref()` becomes state, `computed()` becomes a getter, and a function becomes an action. `items` stays
       state, and `add` is an action whether or not it returns anything.
     sources:
-      - https://pinia.vuejs.org/core-concepts/#setup-stores
+      - https://pinia.vuejs.org/core-concepts/#Setup-Stores
 
   - id: pinia-002
     level: junior
@@ -67,7 +67,7 @@ questions:
       A store is a `reactive` object, so destructuring primitives produces plain copies. To keep reactivity, use
       `storeToRefs(store)`; actions can be destructured directly.
     sources:
-      - https://pinia.vuejs.org/core-concepts/#destructuring-from-a-store
+      - https://pinia.vuejs.org/core-concepts/#Destructuring-from-a-Store
 
   - id: pinia-003
     level: junior
@@ -281,7 +281,7 @@ questions:
       without an argument outside `setup` may pick the wrong active pinia. The documentation advises passing the pinia of the
       current app, and a fresh instance per request removes the cause of the leak.
     sources:
-      - https://pinia.vuejs.org/ssr/#Using-the-store-outside-of-setup()
+      - https://pinia.vuejs.org/ssr/#Using-the-store-outside-of-setup-
       - https://vuejs.org/guide/scaling-up/ssr.html#cross-request-state-pollution
 
   - id: pinia-010
@@ -352,7 +352,7 @@ questions:
       Pinia collects state from what the setup function returns, so an unreturned `ref` stays an ordinary local variable. As a
       result SSR hydration, devtools, and plugins do not work with it, and setup stores have no private state.
     sources:
-      - https://pinia.vuejs.org/core-concepts/#setup-stores
+      - https://pinia.vuejs.org/core-concepts/#Setup-Stores
 
   - id: pinia-012
     level: senior

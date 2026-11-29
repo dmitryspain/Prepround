@@ -94,10 +94,10 @@ questions:
         text_en: 'An error at startup: Fastify requires an async handler to accept `request` and `reply`'
     explanation: >
       В async-обробнику Fastify використовує значення, яким виконався проміс, як тіло відповіді, а об'єкти сам серіалізує в JSON. Явний `reply.send()`
-      потрібен лише тоді, коли відправляєте відповідь іншим способом. Перевірено через `fastify.inject`: `200 application/json; charset=utf-8`.
+      потрібен лише тоді, коли відправляєте відповідь іншим способом. Заголовок відповіді: `Content-Type: application/json; charset=utf-8`.
     explanation_en: >
       In an async handler, Fastify uses the value the promise resolved with as the response body and serializes objects to JSON itself. An
-      explicit `reply.send()` is needed only when you send the response some other way. Verified with `fastify.inject`: `200 application/json;
+      explicit `reply.send()` is needed only when you send the response some other way. The response header is `Content-Type: application/json;
       charset=utf-8`.
     sources:
       - https://fastify.dev/docs/latest/Reference/Routes/
@@ -132,10 +132,10 @@ questions:
         text_en: '`422 Unprocessable Entity`: Fastify always returns this code for schema errors'
     explanation: >
       Схема `body` перевіряється до обробника, і при порушенні Fastify сам відповідає `400` з кодом `FST_ERR_VALIDATION`. Обробник узагалі не викликається.
-      Перевірено через `inject`: повідомлення `body must have required property 'name'`.
+      Повідомлення в тілі відповіді: `body must have required property 'name'`.
     explanation_en: >
       The `body` schema is checked before the handler, and on a violation Fastify itself responds with `400` and the code `FST_ERR_VALIDATION`.
-      The handler is not called at all. Verified with `inject`: the message `body must have required property 'name'`.
+      The handler is not called at all. The response body carries the message `body must have required property 'name'`.
     sources:
       - https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/
 
@@ -167,10 +167,10 @@ questions:
         text_en: 'A `500` response: a middleware without `next` in its parameter list is considered invalid'
     explanation: >
       Middleware має або завершити відповідь, або передати керування викликом `next()`. Express не викликає його за вас, а таймаут за замовчуванням відсутній,
-      тому з'єднання лишається відкритим. Перевірено: у консолі з'явився `log`, а відповіді не було.
+      тому з'єднання лишається відкритим. Тож `log` у консолі з'явиться, а відповіді не буде.
     explanation_en: >
       A middleware must either end the response or pass control by calling `next()`. Express does not call it for you, and there is no timeout by
-      default, so the connection stays open. Verified: `log` appeared in the console, and there was no response.
+      default, so the connection stays open. So `log` appears in the console, but no response is sent.
     sources:
       - https://expressjs.com/en/guide/writing-middleware.html
       - https://expressjs.com/en/guide/using-middleware.html
@@ -202,10 +202,10 @@ questions:
         text_en: '`500` with the default HTML page: the custom handler is called only for synchronous errors'
     explanation: >
       В Express 5 відхилений проміс із обробника чи middleware автоматично викликає `next(err)`. В Express 4 це треба було робити вручну через `try/catch`
-      або обгортку. Перевірено запуском на Express 5.3.0.
+      або обгортку.
     explanation_en: >
       In Express 5, a rejected promise from a handler or middleware automatically calls `next(err)`. In Express 4 this had to be done manually
-      with `try/catch` or a wrapper. Verified by running on Express 5.3.0.
+      with `try/catch` or a wrapper.
     sources:
       - https://expressjs.com/en/guide/error-handling.html
       - https://expressjs.com/en/guide/migrating-5.html
@@ -231,10 +231,10 @@ questions:
         text_en: 'A handler registered before the routes catches their errors just like one registered after them'
     explanation: >
       Express розпізнає обробник помилок за кількістю параметрів, а не за назвами, і шукає його далі за ланцюжком від місця, де сталась помилка.
-      Перевірено запуском: обробник із трьома параметрами і обробник перед маршрутом не спрацьовують, відповідає стандартний HTML-обробник.
+      Обробник із трьома параметрами і обробник перед маршрутом не спрацьовують, відповідає стандартний HTML-обробник.
     explanation_en: >
       Express recognizes an error handler by the number of parameters, not by their names, and looks for it further along the chain from where the
-      error occurred. Verified by running: a handler with three parameters and a handler placed before the route do not fire, and the default HTML
+      error occurred. A handler with three parameters and a handler placed before the route do not fire, and the default HTML
       handler responds.
     sources:
       - https://expressjs.com/en/guide/error-handling.html
@@ -260,10 +260,10 @@ questions:
         text_en: 'A hook from `addHook` in a plugin is global by default and affects all routes of the app, including sibling plugins'
     explanation: >
       Кожен `register` створює новий контекст, а декоратори й хуки діють лише в ньому та в нащадках. Щоб поділитися, плагін обгортають у `fastify-plugin`,
-      який ламає інкапсуляцію лише для цього плагіна. Перевірено запуском: декоратор із дочірнього контексту в батьківському недоступний.
+      який ламає інкапсуляцію лише для цього плагіна. Декоратор із дочірнього контексту в батьківському недоступний.
     explanation_en: >
       Each `register` creates a new context, and decorators and hooks apply only in it and its descendants. To share them, the plugin is wrapped
-      in `fastify-plugin`, which breaks encapsulation only for that plugin. Verified by running: a decorator from a child context is not available
+      in `fastify-plugin`, which breaks encapsulation only for that plugin. A decorator from a child context is not available
       in the parent.
     sources:
       - https://fastify.dev/docs/latest/Reference/Encapsulation/
@@ -294,10 +294,10 @@ questions:
         text_en: 'The request hangs until the client drops the connection: Fastify waits for a `reply.send` call with no time limit'
     explanation: >
       Для async-обробника Fastify вважає відповіддю значення, яким виконався проміс, тож `undefined` одразу закриває запит порожнім `200`. Щоб відправити
-      відповідь пізніше, треба `return reply` або `await reply`. Перевірено запуском через `inject`: `200`, порожнє тіло й попередження в журналі.
+      відповідь пізніше, треба `return reply` або `await reply`. Через `inject` це дає `200`, порожнє тіло й попередження в журналі.
     explanation_en: >
       For an async handler, Fastify treats the value the promise resolved with as the response, so `undefined` immediately closes the request with
-      an empty `200`. To send the response later, you need `return reply` or `await reply`. Verified by running with `inject`: `200`, an empty
+      an empty `200`. To send the response later, you need `return reply` or `await reply`. With `inject` this gives `200`, an empty
       body, and a warning in the log.
     sources:
       - https://fastify.dev/docs/latest/Reference/Routes/
@@ -307,8 +307,8 @@ questions:
     level: senior
     type: single
     text: >
-      Fastify 5. Обробник повертає об'єкт із приватним полем, а для маршруту задано схему відповіді. Що отримає клієнт?
-    text_en: 'Fastify 5. The handler returns an object with a private field, and a response schema is set for the route. What does the client get?'
+      Fastify 5. Обробник повертає об'єкт із чутливим полем `password`, якого немає в схемі відповіді маршруту. Що отримає клієнт?
+    text_en: 'Fastify 5. The handler returns an object with a sensitive field `password` that the response schema of the route does not describe. What does the client get?'
     code:
       lang: javascript
       source: |
@@ -331,10 +331,10 @@ questions:
         text_en: '`{"id":1,"password":null}`: fields unknown to the schema are replaced with `null`'
     explanation: >
       Схема відповіді використовується для швидкої серіалізації, і поля, яких у ній немає, просто не потрапляють у вихідний JSON. Це додатковий захист від витоку
-      даних, але не заміна явному мапінгу DTO. Перевірено через `inject`: тіло `{"id":1}`.
+      даних, але не заміна явному мапінгу DTO.
     explanation_en: >
       The response schema is used for fast serialization, and fields that are not in it simply do not make it into the output JSON. This is an
-      extra safeguard against data leaks, but not a replacement for explicit DTO mapping. Verified with `inject`: the body is `{"id":1}`.
+      extra safeguard against data leaks, but not a replacement for explicit DTO mapping.
     sources:
       - https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/
 
@@ -359,10 +359,10 @@ questions:
         text_en: 'The `trust proxy` setting changes only `req.protocol`, while `req.ip` is always taken from the socket'
     explanation: >
       Коли проксі довіряють без обмежень, клієнт сам може дописати в `X-Forwarded-For` довільну адресу, тому `true` безпечне лише тоді, коли крайній проксі перезаписує заголовок.
-      Число хопів або список підмереж точніші. Перевірено запуском із заголовком `1.1.1.1, 5.6.7.8`: без налаштування адреса сокета (`::1` або `127.0.0.1`), з `true` — `1.1.1.1`, з `1` — `5.6.7.8`.
+      Число хопів або список підмереж точніші. Із заголовком `1.1.1.1, 5.6.7.8`: без налаштування адреса сокета (`::1` або `127.0.0.1`), з `true` — `1.1.1.1`, з `1` — `5.6.7.8`.
     explanation_en: >
       When the proxy is trusted without limits, the client can append any address to `X-Forwarded-For` itself, so `true` is safe only when the
-      outermost proxy overwrites the header. A hop count or a list of subnets is more precise. Verified by running with the header `1.1.1.1,
+      outermost proxy overwrites the header. A hop count or a list of subnets is more precise. With the header `1.1.1.1,
       5.6.7.8`: without the setting, the socket address (`::1` or `127.0.0.1`); with `true`, `1.1.1.1`; with `1`, `5.6.7.8`.
     sources:
       - https://expressjs.com/en/guide/behind-proxies.html
@@ -386,10 +386,10 @@ questions:
         text_en: '`onSend`: before the response is sent, you can replace it with `401` if the user is unauthorized'
     explanation: >
       Порядок такий: `onRequest`, `preParsing`, розбір тіла, `preValidation`, валідація, `preHandler`. Лише в `onRequest` і `preParsing` тіло ще не прочитано,
-      тож відмова там не витрачає ресурси на велике тіло. Перевірено запуском: `request.body` в `onRequest` — `undefined`, у `preHandler` — об'єкт.
+      тож відмова там не витрачає ресурси на велике тіло. `request.body` в `onRequest` — `undefined`, у `preHandler` — об'єкт.
     explanation_en: >
       The order is: `onRequest`, `preParsing`, body parsing, `preValidation`, validation, `preHandler`. Only in `onRequest` and `preParsing` has
-      the body not yet been read, so rejecting there does not spend resources on a large body. Verified by running: `request.body` in `onRequest`
+      the body not yet been read, so rejecting there does not spend resources on a large body. `request.body` in `onRequest`
       is `undefined`, and in `preHandler` it is an object.
     sources:
       - https://fastify.dev/docs/latest/Reference/Lifecycle/

@@ -144,10 +144,10 @@ questions:
       - text: "`add` викине виняток, бо контракт `equals` порушено"
         text_en: "`add` throws an exception because the `equals` contract is violated"
     explanation: >
-      Контракт вимагає, щоб рівні за `equals` об'єкти мали однаковий `hashCode`. Тут використовується ідентичний хеш-код за замовчуванням, тож `HashSet` шукає в іншому кошику і на практиці повертає `false` (під час запуску вийшло саме так).
+      Контракт вимагає, щоб рівні за `equals` об'єкти мали однаковий `hashCode`. Тут використовується ідентичний хеш-код за замовчуванням, тож `HashSet` шукає в іншому кошику і на практиці повертає `false`.
       Компілятор такого порушення не помічає.
     explanation_en: >
-      The contract requires objects that are equal by `equals` to have the same `hashCode`. Here the default identity hash code is used, so `HashSet` looks in a different bucket and in practice returns `false` (this is what happened when run).
+      The contract requires objects that are equal by `equals` to have the same `hashCode`. Here the default identity hash code is used, so `HashSet` looks in a different bucket and in practice returns `false`.
       The compiler does not notice such a violation.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Object.html#hashCode()
@@ -240,10 +240,10 @@ questions:
         text_en: "`open A`, `open B`, `body`, `catch`, `finally`, `close B`, `close A`"
     explanation: >
       Ресурси закриваються в порядку, оберненому до відкриття, і до виконання `catch` та `finally`, бо вони належать до розширеної форми `try`, яка спершу звільняє ресурси.
-      Тому `close B` і `close A` друкуються перед `catch`; результат підтверджено запуском.
+      Тому `close B` і `close A` друкуються перед `catch`.
     explanation_en: >
       Resources are closed in the reverse order of opening, and before `catch` and `finally` run, because those belong to the extended form of `try`, which releases resources first.
-      So `close B` and `close A` are printed before `catch`; the result was confirmed by running the code.
+      So `close B` and `close A` are printed before `catch`.
     sources:
       - https://docs.oracle.com/javase/specs/jls/se25/html/jls-14.html#jls-14.20.3
   - id: java-core-009
@@ -278,10 +278,10 @@ questions:
         text_en: "`size()` becomes 0 because `HashMap` removes entries with modified keys"
     explanation: >
       `HashMap` обчислює кошик у момент `put` і не стежить за ключем далі: запис лежить у кошику для хеша 1, а `get(k)` шукає в кошику для 2.
-      Запис «губиться» для пошуку, але залишається в мапі, тому видно його лише під час перебору. Через це ключами роблять незмінні об'єкти; результат підтверджено запуском.
+      Запис «губиться» для пошуку, але залишається в мапі, тому видно його лише під час перебору. Через це ключами роблять незмінні об'єкти.
     explanation_en: >
       `HashMap` computes the bucket at `put` time and does not track the key afterward: the entry sits in the bucket for hash 1, while `get(k)` looks in the bucket for 2.
-      The entry becomes "lost" for lookup but stays in the map, so it is visible only during iteration. This is why immutable objects are used as keys; the result was confirmed by running the code.
+      The entry becomes "lost" for lookup but stays in the map, so it is visible only during iteration. This is why immutable objects are used as keys.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Map.html
   - id: java-core-010
@@ -310,10 +310,8 @@ questions:
         text_en: "No exception occurs at all, because after type erasure everything is `Object`"
     explanation: >
       Через стирання типів дженерики не існують під час виконання, тому `add(42)` і присвоєння проходять (компілятор лише попереджає про unchecked). Приведення до `String` вставляється в місці використання, тому збій виникає далеко від справжньої причини, і це називають heap pollution.
-      Те, що виняток у рядку (4), підтверджено запуском.
     explanation_en: >
       Because of type erasure, generics do not exist at run time, so `add(42)` and the assignment succeed (the compiler only warns about unchecked). The cast to `String` is inserted at the point of use, so the failure appears far from the real cause, which is called heap pollution.
-      That the exception occurs on line (4) was confirmed by running the code.
     sources:
       - https://docs.oracle.com/javase/specs/jls/se25/html/jls-4.html#jls-4.12.2
       - https://dev.java/learn/generics/type-erasure/
@@ -342,10 +340,10 @@ questions:
         text_en: "`hash` is 1, `tree` is 2"
     explanation: >
       У `BigDecimal` метод `equals` враховує масштаб (`1.0` і `1.00` різні), а `compareTo` ні. `HashSet` спирається на `equals`/`hashCode`, а `TreeSet` лише на порівняння, тож вважає значення однаковим і лишає один елемент.
-      Це приклад порядку, неузгодженого з `equals`; результат підтверджено запуском.
+      Це приклад порядку, неузгодженого з `equals`.
     explanation_en: >
       In `BigDecimal`, `equals` takes scale into account (`1.0` and `1.00` differ), while `compareTo` does not. `HashSet` relies on `equals`/`hashCode`, while `TreeSet` relies only on comparison, so it treats the values as the same and keeps one element.
-      This is an example of ordering inconsistent with `equals`; the result was confirmed by running the code.
+      This is an example of ordering inconsistent with `equals`.
     sources:
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/math/BigDecimal.html#equals(java.lang.Object)
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/SortedSet.html
@@ -368,10 +366,10 @@ questions:
         text_en: "The compiler does not allow passing a mutable collection to a record component"
     explanation: >
       `final` фіксує лише посилання на список, а не його вміст, тому record захищає від перепризначення полів, але не від зміни вкладених змінних об'єктів.
-      Захисну копію роблять у компактному конструкторі: `List.copyOf` створює незмінну копію. Поведінку підтверджено запуском.
+      Захисну копію роблять у компактному конструкторі: `List.copyOf` створює незмінну копію.
     explanation_en: >
       `final` fixes only the reference to the list, not its contents, so a record protects against reassigning fields but not against changes to nested mutable objects.
-      The defensive copy is made in the compact constructor: `List.copyOf` creates an unmodifiable copy. The behavior was confirmed by running the code.
+      The defensive copy is made in the compact constructor: `List.copyOf` creates an unmodifiable copy.
     sources:
       - https://openjdk.org/jeps/395
       - https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/List.html#copyOf(java.util.Collection)

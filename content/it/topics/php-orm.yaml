@@ -38,8 +38,8 @@ questions:
   - id: php-orm-002
     level: junior
     type: multiple
-    text: 'Які твердження про Eloquent (Laravel 13) і Doctrine ORM 3.8 правильні? (позначте всі)'
-    text_en: Which statements about Eloquent (Laravel 13) and Doctrine ORM 3.8 are true? (select all)
+    text: 'Які твердження про Eloquent (Laravel 13) і Doctrine ORM 3.8 правильні?'
+    text_en: Which statements about Eloquent (Laravel 13) and Doctrine ORM 3.8 are true?
     options:
       - text: Модель Eloquent реалізує Active Record, тож сама вміє зберегти себе викликом `$model->save()`
         text_en: An Eloquent model implements Active Record, so it can save itself by calling `$model->save()`
@@ -211,8 +211,8 @@ questions:
   - id: php-orm-008
     level: middle
     type: multiple
-    text: 'Які твердження про `EntityManager` у Doctrine ORM 3.8 правильні? (позначте всі)'
-    text_en: Which statements about `EntityManager` in Doctrine ORM 3.8 are true? (select all)
+    text: 'Які твердження про `EntityManager` у Doctrine ORM 3.8 правильні?'
+    text_en: Which statements about `EntityManager` in Doctrine ORM 3.8 are true?
     options:
       - text: Змінену властивість уже керованої сутності `flush()` збереже й без повторного `persist()`
         text_en: '`flush()` saves a changed property of an already managed entity without another `persist()`'
@@ -255,9 +255,9 @@ questions:
       - text: Розмір чанка завеликий, тож достатньо зменшити його до 100 і лишити `chunk` як є
         text_en: The chunk size is too large, so reducing it to 100 and keeping `chunk` is enough
     explanation: >
-      Кожен наступний чанк береться через `offset`, а вже оновлені рядки перестали відповідати `where('read', false)`. Вибірка скорочується, і offset перестрибує через непрочитані записи. `chunkById` рухається за `id > останній` і від цього не залежить.
+      Кожен наступний чанк береться через `offset`, а вже оновлені рядки перестали відповідати `where('read', false)`. Вибірка скорочується, і offset перестрибує через непрочитані записи. `chunkById` рухається за `id > $lastId` і від цього не залежить.
     explanation_en: >
-      Each next chunk is fetched using `offset`, but the already updated rows no longer match `where('read', false)`. The result set shrinks, and the offset skips over unread records. `chunkById` moves by `id > last` and does not depend on this.
+      Each next chunk is fetched using `offset`, but the already updated rows no longer match `where('read', false)`. The result set shrinks, and the offset skips over unread records. `chunkById` moves by `id > $lastId` and does not depend on this.
     sources:
       - https://laravel.com/docs/13.x/eloquent#chunking-results
   - id: php-orm-010
@@ -305,8 +305,8 @@ questions:
   - id: php-orm-012
     level: senior
     type: multiple
-    text: 'У Laravel 13 два запити паралельно додають голос до одного допису (PostgreSQL). Які підходи не губитимуть оновлень? (позначте всі)'
-    text_en: In Laravel 13, two requests concurrently add a vote to the same post (PostgreSQL). Which approaches will not lose updates? (select all)
+    text: 'У Laravel 13 два запити паралельно додають голос до одного допису (PostgreSQL). Які підходи не губитимуть оновлень?'
+    text_en: In Laravel 13, two requests concurrently add a vote to the same post (PostgreSQL). Which approaches will not lose updates?
     options:
       - text: '`$post->increment(''votes'')`, що виконує атомарний `UPDATE … SET votes = votes + 1`'
         text_en: '`$post->increment(''votes'')`, an atomic `UPDATE … SET votes = votes + 1`'
