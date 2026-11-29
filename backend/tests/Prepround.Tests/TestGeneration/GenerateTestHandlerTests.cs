@@ -108,13 +108,36 @@ public class GenerateTestHandlerTests
     }
 
     [Theory]
-    [InlineData(9)]
     [InlineData(101)]
-    public async Task Total_outside_10_to_100_fails_with_total_out_of_range(int total)
+    [InlineData(150)]
+    public async Task Total_above_100_fails_with_total_out_of_range(int total)
     {
         var result = await Handle(Query(topics: [("alpha", total - 1), ("beta", 1)]));
 
         Assert.Equal(GenerateTestErrors.TotalOutOfRangeCode, result.Error.Code);
+        Assert.Contains("від 1 до 100", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task Total_of_zero_never_reaches_the_range_check_and_fails_on_its_counts()
+    {
+        // Each count is at least 1 and topics are required, so a sum of 0 is rejected by the rules before the range.
+        Assert.Equal(GenerateTestErrors.CountTooSmallCode, (await Handle(Query(topics: [("alpha", 0)]))).Error.Code);
+        Assert.Equal(GenerateTestErrors.TopicsRequiredCode, (await Handle(Query(topics: []))).Error.Code);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(9)]
+    public async Task A_single_topic_test_below_10_questions_is_accepted(int total)
+    {
+        var result = await Handle(Query(levels: [Low], topics: [("alpha", total)]));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+        Assert.Equal(total, result.Value.Questions.Count);
+        Assert.Equal(total, result.Value.Questions.Select(question => question.Id).Distinct().Count());
+        Assert.All(result.Value.Questions, question => Assert.Equal(Low, question.LevelId));
     }
 
     [Fact]

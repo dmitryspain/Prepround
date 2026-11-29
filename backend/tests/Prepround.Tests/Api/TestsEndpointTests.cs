@@ -181,6 +181,30 @@ public class TestsEndpointTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task A_single_topic_with_8_or_1_questions_gives_a_test_of_that_size()
+    {
+        // PRP-039: the total goes down to 1, so a single-topic stack on one level can be taken.
+        var db = await SeededDatabaseAsync();
+        await using var factory = Factory(db, seed: 1);
+        using var client = factory.CreateClient();
+
+        var (eightStatus, eight) = await PostAsync(client, Request(["middle"], ("sql", 8)));
+        var (oneStatus, one) = await PostAsync(client, Request(AllLevels, ("sql", 1)));
+
+        Assert.Equal(HttpStatusCode.OK, eightStatus);
+        var questions = Questions(eight);
+        Assert.Equal(8, questions.Count);
+        Assert.Equal(8, questions.Select(question => Str(question, "id")).Distinct().Count());
+        Assert.All(questions, question =>
+        {
+            Assert.Equal("sql", Str(question, "topicId"));
+            Assert.Equal("middle", Str(question, "levelId"));
+        });
+        Assert.Equal(HttpStatusCode.OK, oneStatus);
+        Assert.Single(Questions(one));
+    }
+
+    [Fact]
     public async Task Invalid_requests_get_400_with_their_own_code_in_the_error_shape_of_spec_5()
     {
         var db = await SeededDatabaseAsync();
@@ -204,7 +228,8 @@ public class TestsEndpointTests(PostgresFixture postgres)
             ("Test.DuplicateTopic", Request(AllLevels, ("sql", 5), ("sql", 5))),
             ("Test.CountTooSmall", Request(AllLevels, ("sql", 10), ("ef-core", 0))),
             ("Test.CountTooSmall", missingCount),
-            ("Test.TotalOutOfRange", Request(AllLevels, ("sql", 5), ("ef-core", 4))),
+            // A sum of 0: a count of 0 is rejected by its own rule before the range of 1–100.
+            ("Test.CountTooSmall", Request(AllLevels, ("sql", 0))),
             ("Test.TotalOutOfRange", Request(AllLevels, ("sql", 12), ("ef-core", 12), ("csharp", 12), ("azure", 65))),
             ("Test.NotEnoughQuestions", Request(AllLevels, ("sql", sqlCount + 1))),
             ("Test.NotEnoughQuestions", Request(["junior"], ("sql", sqlJunior + 1), ("ef-core", Math.Max(1, 9 - sqlJunior)))),

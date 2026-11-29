@@ -199,7 +199,7 @@ public class ContentLanguageEndpointTests(PostgresFixture postgres)
 
         var catalog = Field(JsonNode.Parse(await GetTextAsync(client, "/api/catalog?lang=en"))!.AsObject());
         var ten = await PostAsync(client, "/api/tests?lang=en", Request(("alpha", 10)));
-        // The total must stay within 10–100, so one gamma question fills it up.
+        // Two topics on purpose: one alpha question short, one gamma question makes up the ten.
         var nine = await PostAsync(client, "/api/tests?lang=en", Request(("alpha", 9), ("gamma", 1)));
 
         Assert.Equal("""{"junior":3,"middle":4,"senior":2}""", Topic(catalog, "alpha")["questionCounts"]!.ToJsonString());
