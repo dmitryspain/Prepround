@@ -367,3 +367,422 @@ questions:
       A module-level singleton on the server outlives individual requests, so state leaks between users. The Zustand documentation recommends creating the store per request with `createStore` and passing it to components via context.
     sources:
       - https://zustand.docs.pmnd.rs/learn/guides/nextjs
+
+  - id: react-state-013
+    level: junior
+    type: single
+    text: "Компонент (React 19) тримає в стані і рядок пошуку, і відфільтрований список. Яка тут проблема і як її виправити?"
+    text_en: "A component (React 19) keeps both the search string and the filtered list in state. What is the problem and how do you fix it?"
+    code:
+      lang: jsx
+      source: |
+        function Catalog({ products }) {
+          const [query, setQuery] = useState('');
+          const [visible, setVisible] = useState(products);
+
+          function handleChange(e) {
+            setQuery(e.target.value);
+            setVisible(products.filter((p) => p.name.includes(e.target.value)));
+          }
+
+          return (
+            <>
+              <input value={query} onChange={handleChange} />
+              <List items={visible} />
+            </>
+          );
+        }
+    options:
+      - text: "`visible` похідний від `products` і `query`: його не зберігають, а рахують під час рендеру"
+        text_en: "`visible` is derived from `products` and `query`: do not store it, calculate it during render"
+        correct: true
+      - text: "Проблеми немає: два `set` в одному обробнику React обʼєднує в один рендер, тож `visible` завжди збігається з даними"
+        text_en: "There is no problem: React batches two `set` calls in one handler into a single render, so `visible` always matches the data"
+      - text: "`visible` слід перераховувати в `useEffect` із залежностями `[products, query]` і записувати в стан"
+        text_en: "`visible` should be recalculated in a `useEffect` with dependencies `[products, query]` and written into state"
+      - text: "Відфільтрований список треба тримати в `useRef`, бо він не показується напряму в розмітці поля"
+        text_en: "The filtered list should be kept in a `useRef`, because it is not shown directly in the input's markup"
+    explanation: >
+      Якщо значення можна обчислити з пропів чи наявного стану, його не кладуть у стан: інакше при зміні `products` без введення в поле `visible` залишиться застарілим. Ефект, що копіює похідне значення в стан, додає зайвий рендер і не краще за обчислення в тілі компонента.
+    explanation_en: >
+      If a value can be calculated from props or existing state, it does not belong in state: otherwise, when `products` changes without typing in the field, `visible` stays stale. An effect that copies a derived value into state adds an extra render and is no better than computing it in the component body.
+    sources:
+      - https://react.dev/learn/choosing-the-state-structure#avoid-redundant-state
+      - https://react.dev/learn/you-might-not-need-an-effect#updating-state-based-on-props-or-state
+
+  - id: react-state-014
+    level: junior
+    type: multiple
+    text: "Які твердження про базове налаштування Redux Toolkit 2.14 із react-redux 9 правильні?"
+    text_en: "Which statements about a basic Redux Toolkit 2.14 setup with react-redux 9 are true?"
+    options:
+      - text: "Редʼюсер слайса `todosSlice.reducer` передають у `configureStore({ reducer: { todos: todosSlice.reducer } })`, а ключ `todos` задає назву частини стану"
+        text_en: "The slice reducer `todosSlice.reducer` is passed to `configureStore({ reducer: { todos: todosSlice.reducer } })`, and the `todos` key sets the name of that part of the state"
+        correct: true
+      - text: "`<Provider store={store}>` робить стор доступним для `useSelector` і `useDispatch` в усьому піддереві"
+        text_en: "`<Provider store={store}>` makes the store available to `useSelector` and `useDispatch` throughout the subtree"
+        correct: true
+      - text: "`configureStore` вже підключає thunk middleware, тож `createAsyncThunk` працює без додаткового налаштування"
+        text_en: "`configureStore` already includes the thunk middleware, so `createAsyncThunk` works without extra setup"
+        correct: true
+      - text: "Вираз `store.getState().todos.push(x)` оновить інтерфейс, бо `useSelector` стежить за змінами масиву"
+        text_en: "The expression `store.getState().todos.push(x)` will update the UI, because `useSelector` watches the array for changes"
+    explanation: >
+      Redux змінює стан лише через `dispatch` дії та редʼюсер. Пряма мутація результату `getState()` не повідомляє підписників, тож `useSelector` нічого не помітить, а в режимі розробки стан заморожено, тож така мутація ще й кине помилку.
+    explanation_en: >
+      Redux changes state only through an action sent with `dispatch` and a reducer. Directly mutating the result of `getState()` does not notify subscribers, so `useSelector` notices nothing, and in development the state is frozen, so such a mutation even throws an error.
+    sources:
+      - https://redux-toolkit.js.org/tutorials/quick-start
+      - https://redux-toolkit.js.org/api/configureStore
+
+  - id: react-state-015
+    level: junior
+    type: single
+    text: "Компонент `Counter` читає з Zustand 5.1 сховища лише `count`. Чи перерендериться він після `useStore.getState().rename('Bob')`?"
+    text_en: "The `Counter` component reads only `count` from a Zustand 5.1 store. Will it re-render after `useStore.getState().rename('Bob')`?"
+    code:
+      lang: jsx
+      source: |
+        const useStore = create((set) => ({
+          count: 0,
+          name: 'Ann',
+          rename: (name) => set({ name }),
+        }));
+
+        function Counter() {
+          const count = useStore((s) => s.count);
+          return <p>{count}</p>;
+        }
+    options:
+      - text: "Ні: результат селектора `s.count` не змінився за `Object.is`, тож Zustand не оновлює компонент"
+        text_en: "No: the result of the `s.count` selector did not change by `Object.is`, so Zustand does not update the component"
+        correct: true
+      - text: "Так: `set` сповіщає всіх підписників, і кожен компонент із хуком сховища рендериться знову"
+        text_en: "Yes: `set` notifies all subscribers, and every component that uses the store hook renders again"
+      - text: "Так, але лише коли `Counter` не обгорнуто в `memo`, бо `memo` блокує оновлення зі сховища"
+        text_en: "Yes, but only when `Counter` is not wrapped in `memo`, because `memo` blocks updates coming from the store"
+      - text: "Ні, але лише тому, що `rename` викликано поза Reactом; з обробника кліку рендер був би"
+        text_en: "No, but only because `rename` was called outside React; from a click handler there would be a render"
+    explanation: >
+      Хук сховища викликає селектор після кожної зміни й перерендерює компонент, лише якщо його результат відрізняється від попереднього. Звідки викликано `set`, значення не має, а завдяки селектору `Counter` не залежить від `name`.
+    explanation_en: >
+      The store hook runs the selector after every change and re-renders the component only if its result differs from the previous one. Where `set` is called from does not matter, and thanks to the selector `Counter` does not depend on `name`.
+    sources:
+      - https://zustand.docs.pmnd.rs/learn/getting-started/introduction#then-bind-your-components-and-thats-it
+      - https://zustand.docs.pmnd.rs/reference/apis/create
+
+  - id: react-state-016
+    level: junior
+    type: single
+    text: "Що виведе цей код (Redux Toolkit 2.14)?"
+    text_en: "What does this code print (Redux Toolkit 2.14)?"
+    code:
+      lang: js
+      source: |
+        const todosSlice = createSlice({
+          name: 'todos',
+          initialState: [],
+          reducers: {
+            added(state, action) {
+              state.push(action.payload);
+            },
+          },
+        });
+
+        console.log(todosSlice.actions.added('milk'));
+    options:
+      - text: "`{ type: 'todos/added', payload: 'milk' }`: тип складається з імені слайса й ключа редʼюсера"
+        text_en: "`{ type: 'todos/added', payload: 'milk' }`: the type is built from the slice name and the reducer key"
+        correct: true
+      - text: "`{ type: 'added', payload: 'milk' }`: тип дорівнює ключу редʼюсера, ім'я слайса в нього не входить"
+        text_en: "`{ type: 'added', payload: 'milk' }`: the type equals the reducer key, and the slice name is not part of it"
+      - text: "`{ type: 'todos/added', args: ['milk'] }`: аргументи створювача дії лягають у поле `args`"
+        text_en: "`{ type: 'todos/added', args: ['milk'] }`: the action creator's arguments go into the `args` field"
+      - text: "`'todos/added'`: створювач дії повертає рядок із типом, а дані передаються окремо у `dispatch`"
+        text_en: "`'todos/added'`: the action creator returns a string with the type, and the data is passed separately to `dispatch`"
+    explanation: >
+      `createSlice` будує тип дії як `name/key`, а перший аргумент створювача стає полем `payload`. Створювач лише повертає обʼєкт дії й нічого не відправляє: відправляє його `dispatch`.
+    explanation_en: >
+      `createSlice` builds the action type as `name/key`, and the first argument of the creator becomes the `payload` field. The creator only returns the action object and sends nothing: that is done by `dispatch`.
+    sources:
+      - https://redux-toolkit.js.org/api/createSlice#reducers
+      - https://redux-toolkit.js.org/tutorials/quick-start#create-a-redux-state-slice
+
+  - id: react-state-017
+    level: middle
+    type: multiple
+    text: "Сховище Zustand 5.1 створено через `persist` з `name`, `version: 2` і `partialize`, який повертає лише `token` та `prefs`. Які твердження правильні?"
+    text_en: "A Zustand 5.1 store is created with `persist` using a `name`, `version: 2` and a `partialize` that returns only `token` and `prefs`. Which statements are true?"
+    code:
+      lang: js
+      source: |
+        const useStore = create(
+          persist(
+            (set) => ({
+              token: null,
+              prefs: { theme: 'dark', lang: 'uk' },
+              busy: false,
+              setBusy: (busy) => set({ busy }),
+            }),
+            {
+              name: 'app',
+              version: 2,
+              partialize: (s) => ({ token: s.token, prefs: s.prefs }),
+            }
+          )
+        );
+    options:
+      - text: "У сховище записуються лише `token` і `prefs`; `busy` і функції в збережений обʼєкт не потрапляють"
+        text_en: "Only `token` and `prefs` are written to storage; `busy` and the functions do not end up in the saved object"
+        correct: true
+      - text: "Для даних, збережених з іншою `version`, можна задати `migrate`, що приведе їх до нової форми"
+        text_en: "For data saved with a different `version`, you can provide `migrate` to convert it to the new shape"
+        correct: true
+      - text: "Якщо у сховищі лежить `prefs: { theme: 'light' }`, після відновлення `prefs.lang` зникне: злиття поверхневе"
+        text_en: "If storage holds `prefs: { theme: 'light' }`, then after rehydration `prefs.lang` is gone: the merge is shallow"
+        correct: true
+      - text: "Після відновлення `prefs` зливається глибоко, тож `prefs.lang` лишається зі значенням із початкового стану"
+        text_en: "After rehydration `prefs` is merged deeply, so `prefs.lang` stays with the value from the initial state"
+    explanation: >
+      `partialize` вибирає, що записати, а `version` разом із `migrate` дає змогу перетворити старі дані. За замовчуванням збережений стан зливається з поточним поверхнево: вкладений обʼєкт `prefs` замінюється цілком. Для глибшого злиття потрібен власний `merge`.
+    explanation_en: >
+      `partialize` chooses what to write, and `version` together with `migrate` lets you convert old data. By default the persisted state is merged into the current one shallowly: the nested `prefs` object is replaced as a whole. Deeper merging needs a custom `merge`.
+    sources:
+      - https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data#partialize
+      - https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data#merge
+
+  - id: react-state-018
+    level: middle
+    type: single
+    text: "Що буде в `state.entities[1]` після цих викликів `createEntityAdapter` (Redux Toolkit 2.14)?"
+    text_en: "What will `state.entities[1]` hold after these `createEntityAdapter` calls (Redux Toolkit 2.14)?"
+    code:
+      lang: js
+      source: |
+        const adapter = createEntityAdapter();
+        let state = adapter.getInitialState();
+
+        state = adapter.addOne(state, { id: 1, title: 'a' });
+        state = adapter.addOne(state, { id: 1, title: 'b' });
+        state = adapter.upsertOne(state, { id: 1, done: true });
+    options:
+      - text: "`{ id: 1, title: 'a', done: true }`: другий `addOne` проігноровано, `upsertOne` злив поля в наявну сутність"
+        text_en: "`{ id: 1, title: 'a', done: true }`: the second `addOne` was ignored, and `upsertOne` merged fields into the existing entity"
+        correct: true
+      - text: "`{ id: 1, title: 'b', done: true }`: другий `addOne` перезаписав сутність, а `upsertOne` додав поле"
+        text_en: "`{ id: 1, title: 'b', done: true }`: the second `addOne` overwrote the entity, and `upsertOne` added a field"
+      - text: "`{ id: 1, done: true }`: `upsertOne` замінює сутність цілком, так само як `setOne`"
+        text_en: "`{ id: 1, done: true }`: `upsertOne` replaces the entity entirely, just like `setOne`"
+      - text: "Виняток: `addOne` кидає помилку, коли сутність із таким `id` уже є в стані"
+        text_en: "An exception: `addOne` throws an error when an entity with that `id` already exists in the state"
+    explanation: >
+      `addOne` додає сутність лише тоді, коли такого `id` ще немає, і мовчки пропускає дубль. `upsertOne` для наявного `id` робить поверхневе злиття, а повну заміну виконує саме `setOne`.
+    explanation_en: >
+      `addOne` adds an entity only when that `id` does not exist yet, and silently skips a duplicate. For an existing `id`, `upsertOne` performs a shallow merge, while full replacement is what `setOne` does.
+    sources:
+      - https://redux-toolkit.js.org/api/createEntityAdapter#crud-functions
+
+  - id: react-state-019
+    level: middle
+    type: single
+    text: "Кнопка в `Toolbar` викликає `setTheme('dark')`. Які компоненти перерендеряться (React 19)? `Footer` контекст не читає і не обгорнутий у `memo`."
+    text_en: "The button in `Toolbar` calls `setTheme('dark')`. Which components re-render (React 19)? `Footer` does not read the context and is not wrapped in `memo`."
+    code:
+      lang: jsx
+      source: |
+        const ThemeContext = createContext(null);
+
+        function ThemeProvider({ children }) {
+          const [theme, setTheme] = useState('light');
+          return (
+            <ThemeContext value={{ theme, setTheme }}>{children}</ThemeContext>
+          );
+        }
+
+        function Toolbar() {
+          const { theme, setTheme } = useContext(ThemeContext);
+          return <button onClick={() => setTheme('dark')}>{theme}</button>;
+        }
+
+        function App() {
+          return (
+            <ThemeProvider>
+              <Toolbar />
+              <Footer />
+            </ThemeProvider>
+          );
+        }
+    options:
+      - text: "Лише `ThemeProvider` і `Toolbar`: `Footer` приходить у `children` готовим елементом, який `App` не перестворював"
+        text_en: "Only `ThemeProvider` and `Toolbar`: `Footer` arrives in `children` as a ready-made element that `App` did not recreate"
+        correct: true
+      - text: "`ThemeProvider`, `Toolbar` і `Footer`: оновлений провайдер завжди перерендерює всіх своїх нащадків"
+        text_en: "`ThemeProvider`, `Toolbar` and `Footer`: an updated provider always re-renders all of its descendants"
+      - text: "Лише `ThemeProvider` і `Toolbar`, але тільки тому, що `value` мемоізовано; без цього перерендерився б і `Footer`"
+        text_en: "Only `ThemeProvider` and `Toolbar`, but only because `value` is memoized; otherwise `Footer` would re-render too"
+      - text: "Лише `Toolbar`: стан живе в `ThemeProvider`, а його власний рендер контекст не запускає"
+        text_en: "Only `Toolbar`: the state lives in `ThemeProvider`, and a context does not trigger its own render"
+    explanation: >
+      Зміна стану перерендерює `ThemeProvider`, але `children` він отримав від `App`, який не рендерився, тож елементи `Toolbar` і `Footer` лишилися тими самими об'єктами й React пропускає `Footer`. `Toolbar` оновлюється, бо читає контекст, а мемоізація `value` на це не впливає.
+    explanation_en: >
+      The state change re-renders `ThemeProvider`, but it received `children` from `App`, which did not render, so the `Toolbar` and `Footer` elements stayed the same objects and React skips `Footer`. `Toolbar` updates because it reads the context, and memoizing `value` does not change that.
+    sources:
+      - https://react.dev/reference/react/memo#minimizing-props-changes
+      - https://react.dev/reference/react/useContext#updating-data-passed-via-context
+
+  - id: react-state-020
+    level: middle
+    type: single
+    text: "Редʼюсер `reset` має повернути лічильник до початкового стану. Що буде зі станом `{ n: 1 }` після `dispatch(reset())` (Redux Toolkit 2.14)?"
+    text_en: "The `reset` reducer is supposed to return the counter to its initial state. What happens to the state `{ n: 1 }` after `dispatch(reset())` (Redux Toolkit 2.14)?"
+    code:
+      lang: js
+      source: |
+        const initialState = { n: 0 };
+
+        const counterSlice = createSlice({
+          name: 'counter',
+          initialState,
+          reducers: {
+            reset(state) {
+              state = initialState;
+            },
+          },
+        });
+    options:
+      - text: "Стан лишиться `{ n: 1 }`: присвоєння параметру не змінює чернетку, потрібен `return initialState`"
+        text_en: "The state stays `{ n: 1 }`: assigning to the parameter does not change the draft; `return initialState` is needed"
+        correct: true
+      - text: "Стан стане `{ n: 0 }`: Immer відстежує й присвоєння самому параметру `state` у тілі редʼюсера"
+        text_en: "The state becomes `{ n: 0 }`: Immer tracks assignment to the `state` parameter itself in the reducer body as well"
+      - text: "Immer кине виняток під час виконання, бо присвоєння параметру редʼюсера заборонене в `createSlice`"
+        text_en: "Immer throws an exception at run time, because assigning to a reducer parameter is forbidden in `createSlice`"
+      - text: "Стан стане `undefined`: редʼюсер нічого не повернув, тож Redux скидає значення"
+        text_en: "The state becomes `undefined`: the reducer returned nothing, so Redux resets the value"
+    explanation: >
+      Чернетка Immer є обʼєктом-проксі, а `state = initialState` лише перепризначає локальну змінну, не торкаючись проксі, тому змін немає. Щоб замінити стан цілком, редʼюсер повертає нове значення. Повернення `undefined` без мутацій означає «стан не змінено», а не скидання.
+    explanation_en: >
+      The Immer draft is a proxy object, and `state = initialState` merely reassigns a local variable without touching the proxy, so there are no changes. To replace the state entirely, the reducer returns a new value. Returning `undefined` with no mutations means "state unchanged", not a reset.
+    sources:
+      - https://redux-toolkit.js.org/usage/immer-reducers#resetting-and-replacing-state
+
+  - id: react-state-021
+    level: senior
+    type: multiple
+    text: "Власний стор підключають до React 19 через `useSyncExternalStore(subscribe, getSnapshot)`. Які твердження правильні?"
+    text_en: "A custom store is connected to React 19 through `useSyncExternalStore(subscribe, getSnapshot)`. Which statements are true?"
+    options:
+      - text: "`getServerSnapshot` потрібен для серверного рендеру й гідратації, а його результат має збігатися з тим, що сервер віддав у HTML"
+        text_en: "`getServerSnapshot` is needed for server rendering and hydration, and its result must match what the server put into the HTML"
+        correct: true
+      - text: "Якщо стор змінився під час оновлення в transition, React перезапускає його як блокувальне, щоб усі компоненти бачили одну версію стору"
+        text_en: "If the store changes during a transition update, React restarts it as a blocking one so that all components see the same store version"
+        correct: true
+      - text: "`subscribe` має викликати переданий React колбек при кожній зміні стору й повернути функцію відписки"
+        text_en: "`subscribe` must call the callback React passes in on every store change and return an unsubscribe function"
+        correct: true
+      - text: "Нова функція `subscribe` у кожному рендері нічого не коштує: React порівнює її за вмістом і не перепідписується"
+        text_en: "A fresh `subscribe` function on every render costs nothing: React compares it by content and does not resubscribe"
+    explanation: >
+      `getServerSnapshot` використовується лише під час серверного рендеру й гідратації, а без нього рендер на сервері кидає помилку. Якщо передати інший `subscribe` під час повторного рендеру, React відпишеться й підпишеться знову, тож функцію виносять за компонент або мемоізують.
+    explanation_en: >
+      `getServerSnapshot` is used only during server rendering and hydration, and without it server rendering throws an error. If a different `subscribe` is passed on re-render, React unsubscribes and resubscribes, so the function is moved out of the component or memoized.
+    sources:
+      - https://react.dev/reference/react/useSyncExternalStore#adding-support-for-server-rendering
+      - https://react.dev/reference/react/useSyncExternalStore#my-subscribe-function-gets-called-after-every-re-render
+
+  - id: react-state-022
+    level: senior
+    type: single
+    text: "Редʼюсер `createSlice` (Redux Toolkit 2.14) додає задачі й сам генерує `id`. Після того як у проєкті ввімкнули повторне програвання дій для налагодження, стани розходяться. Чому і що робити?"
+    text_en: "A `createSlice` reducer (Redux Toolkit 2.14) adds todos and generates the `id` itself. After action replay was enabled in the project for debugging, the states diverge. Why, and what should you do?"
+    code:
+      lang: js
+      source: |
+        const todosSlice = createSlice({
+          name: 'todos',
+          initialState: [],
+          reducers: {
+            added(state, action) {
+              state.push({ id: nanoid(), text: action.payload });
+            },
+          },
+        });
+    options:
+      - text: "Редʼюсер нечистий: той самий вхід дає різні `id`; `id` генерують у `prepare`"
+        text_en: "The reducer is impure: the same input gives different `id`s; generate the `id` in `prepare`"
+        correct: true
+      - text: "Immer фіксує результат `nanoid()` у чернетці, тож повторне програвання дає однакові `id`, а причина в іншому"
+        text_en: "Immer records the result of `nanoid()` in the draft, so replay yields identical `id`s and the cause lies elsewhere"
+      - text: "`immutableCheck` забороняє виклик сторонніх функцій у редʼюсері й кидає виняток, тож `id` беруть із `Date.now()`"
+        text_en: "`immutableCheck` forbids calling outside functions in a reducer and throws, so the `id` is taken from `Date.now()`"
+      - text: "Причина в колізіях `nanoid`, а `createEntityAdapter` усуває їх, бо сам придумує унікальні `id`"
+        text_en: "The cause is `nanoid` collisions, and `createEntityAdapter` eliminates them because it invents unique `id`s itself"
+    explanation: >
+      Редʼюсер має залежати лише від `state` та `action`, а випадкові й часові значення порушують це правило: повторне програвання дає інший стан. Колбек `prepare` виконується до створення дії, тож `id` потрапляє в її `payload` і редʼюсер лишається чистим. `Date.now()` ту саму проблему лише повторює.
+    explanation_en: >
+      A reducer must depend only on `state` and `action`, and random or time-based values break that rule: replaying gives a different state. The `prepare` callback runs before the action is created, so the `id` lands in its `payload` and the reducer stays pure. `Date.now()` only repeats the same problem.
+    sources:
+      - https://redux.js.org/style-guide/#reducers-must-not-have-side-effects
+      - https://redux-toolkit.js.org/api/createSlice#customizing-generated-action-creators
+
+  - id: react-state-023
+    level: senior
+    type: single
+    text: "Застосунок на Next.js (App Router) з SSR клієнтських компонентів тримає в Zustand 5.1 сховищі `persist` із `localStorage`. У браузері зʼявляється попередження про розбіжність гідратації. Чому і що робити?"
+    text_en: "A Next.js (App Router) app with SSR of client components keeps a Zustand 5.1 store with `persist` over `localStorage`. The browser shows a hydration mismatch warning. Why, and what should you do?"
+    options:
+      - text: "Клієнт бере збережений стан, сервер віддав початковий; увімкнути `skipHydration` і викликати `rehydrate()` в ефекті"
+        text_en: "The client uses the saved state, the server sent the initial one; enable `skipHydration` and call `rehydrate()` in an effect"
+        correct: true
+      - text: "Сервер рендерить `null`, бо `localStorage` на ньому порожній; обгорнути компонент у `Suspense`, щоб розбіжність зникла"
+        text_en: "The server renders `null` because `localStorage` is empty there; wrap the component in `Suspense` so the mismatch disappears"
+      - text: "`persist` несумісний з App Router; зберігати цей стан у cookies через `partialize` замість `localStorage`"
+        text_en: "`persist` is incompatible with the App Router; store this state in cookies via `partialize` instead of `localStorage`"
+      - text: "Розбіжність спричиняє `version`; підвищення його номера змушує клієнта перерахувати розмітку під сервер"
+        text_en: "The mismatch is caused by `version`; raising its number makes the client recompute the markup to match the server"
+    explanation: >
+      Синхронний `localStorage` відновлює стан ще при створенні сховища, тож перший рендер у браузері відрізняється від серверного HTML. З `skipHydration: true` початкове відновлення не виконується, а `useStore.persist.rehydrate()` у `useEffect` застосовує збережений стан уже після гідратації.
+    explanation_en: >
+      Synchronous `localStorage` restores the state as soon as the store is created, so the first render in the browser differs from the server HTML. With `skipHydration: true` the initial restore is not performed, and `useStore.persist.rehydrate()` in a `useEffect` applies the saved state after hydration.
+    sources:
+      - https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data#skiphydration
+      - https://react.dev/reference/react-dom/client/hydrateRoot#handling-different-client-and-server-content
+
+  - id: react-state-024
+    level: senior
+    type: single
+    text: "Два компоненти використовують один селектор з параметром (Redux Toolkit 2.14, reselect 5, стан не змінюється). Скільки разів виконається результатна функція?"
+    text_en: "Two components use one parameterized selector (Redux Toolkit 2.14, reselect 5, the state does not change). How many times will the result function run?"
+    code:
+      lang: js
+      source: |
+        let calls = 0;
+        const selectByUser = createSelector(
+          [(state) => state.todos, (state, userId) => userId],
+          (todos, userId) => {
+            calls++;
+            return todos.filter((t) => t.user === userId);
+          }
+        );
+
+        selectByUser(state, 1); // component A
+        selectByUser(state, 2); // component B
+        selectByUser(state, 1); // component A, next render
+        selectByUser(state, 2); // component B, next render
+    options:
+      - text: "2 рази: кеш за замовчуванням зберігає результати для обох значень `userId`, повторні виклики його використовують"
+        text_en: "2 times: the default cache keeps results for both `userId` values, and repeated calls reuse it"
+        correct: true
+      - text: "4 рази: селектор запамʼятовує лише останній виклик, тож чергування аргументів щоразу скидає кеш"
+        text_en: "4 times: the selector remembers only the last call, so alternating arguments resets the cache every time"
+      - text: "1 раз: кеш прив'язаний лише до `state`, а другий аргумент `userId` на нього не впливає"
+        text_en: "1 time: the cache is tied only to `state`, and the second argument `userId` does not affect it"
+      - text: "3 рази: перший виклик кешується, а наступні перераховуються через різні значення `userId`"
+        text_en: "3 times: the first call is cached, and later ones are recomputed because the `userId` values differ"
+    explanation: >
+      З reselect 5 типовим мемоїзатором є `weakMapMemoize` із фактично необмеженим кешем за аргументами, тож чергування `userId` не витісняє результати. У reselect 4 кеш мав розмір 1, і така пара компонентів перераховувала б результат щоразу, тому раніше для цього створювали селектор на кожен компонент.
+    explanation_en: >
+      In reselect 5 the default memoizer is `weakMapMemoize` with an effectively unbounded cache keyed by arguments, so alternating `userId` values does not evict results. In reselect 4 the cache size was 1, and such a pair of components would recompute every time, which is why a selector instance per component used to be created.
+    sources:
+      - https://reselect.js.org/api/weakMapMemoize

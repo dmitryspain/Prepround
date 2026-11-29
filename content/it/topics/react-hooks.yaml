@@ -370,3 +370,373 @@ questions:
       An Effect Event reads the latest props and state but isn't a reactive value, so it isn't in the dependencies. Simply omitting `theme` would leave the old theme in the closure, and `useCallback([theme])` would still change along with it. An Effect Event can only be called from Effects or other Effect Events, not from handlers or child components.
     sources:
       - https://react.dev/reference/react/useEffectEvent
+
+  - id: react-hooks-013
+    level: junior
+    type: single
+    text: "Компонент (React 19, без `StrictMode`) відрендерився тричі: на старті й після двох оновлень власного стану. Скільки разів за цей час виконається `makeItems` і як зробити, щоб лише один раз?"
+    text_en: A component (React 19, without `StrictMode`) rendered three times, on mount and after two updates of its own state. How many times will `makeItems` run in that time, and how do you make it run only once?
+    code:
+      lang: jsx
+      source: |
+        function Catalog() {
+          const [items] = useState(makeItems());
+          // ...
+        }
+    options:
+      - text: "Тричі: результат після першого рендеру відкидається, а `useState(makeItems)` викличе функцію лише на старті"
+        text_en: "Three times: the result is discarded after the first render, and `useState(makeItems)` calls the function only on mount"
+        correct: true
+      - text: "Один раз: `useState` не обчислює початкове значення повторно, бо стан уже збережено"
+        text_en: "Once: `useState` doesn't recompute the initial value because the state is already stored"
+      - text: "Тричі, і це неминуче: `useState` не приймає функцію як початковий стан, лише готове значення"
+        text_en: "Three times, and it can't be avoided: `useState` doesn't accept a function as the initial state, only a ready value"
+      - text: "Двічі: перший рендер і останній, а проміжні React пропускає як ідентичні"
+        text_en: "Twice: the first render and the last one, while React skips the intermediate ones as identical"
+    explanation: >
+      Аргумент `useState` обчислюється в кожному рендері, хоча React використовує його лише для першого. Якщо передати саму функцію (`useState(makeItems)`) чи стрілку, React викличе її тільки під час ініціалізації.
+    explanation_en: >
+      The argument of `useState` is evaluated on every render, although React uses it only for the first one. If you pass the function itself (`useState(makeItems)`) or an arrow function, React calls it only during initialization.
+    sources:
+      - https://react.dev/reference/react/useState#avoiding-recreating-the-initial-state
+
+  - id: react-hooks-014
+    level: junior
+    type: single
+    text: "У стані (React 19) лежить `{ name: 'Ada', age: 1 }`. Що буде в стані після виклику `setUser({ age: 2 })`?"
+    text_en: "The state (React 19) holds `{ name: 'Ada', age: 1 }`. What will the state be after calling `setUser({ age: 2 })`?"
+    code:
+      lang: jsx
+      source: |
+        const [user, setUser] = useState({ name: 'Ada', age: 1 });
+        // …
+        <button onClick={() => setUser({ age: 2 })}>+</button>
+    options:
+      - text: "`{ age: 2 }`: об'єкт замінюється цілком, поле `name` зникає"
+        text_en: "`{ age: 2 }`: the object is replaced entirely, the `name` field disappears"
+        correct: true
+      - text: "`{ name: 'Ada', age: 2 }`: React зливає нові поля з наявними, як це робив `setState` у класах"
+        text_en: "`{ name: 'Ada', age: 2 }`: React merges the new fields with the existing ones, as `setState` did in classes"
+      - text: "`{ name: 'Ada', age: 1 }`: стан не зміниться, бо `setUser` приймає лише повний набір полів"
+        text_en: "`{ name: 'Ada', age: 1 }`: the state won't change because `setUser` accepts only the full set of fields"
+      - text: "`{ name: undefined, age: 2 }`: React підставляє `undefined` для полів, яких немає в новому об'єкті"
+        text_en: "`{ name: undefined, age: 2 }`: React fills in `undefined` for fields missing from the new object"
+    explanation: >
+      Сеттер `useState` заміняє значення, а не зливає його з попереднім. Щоб змінити одне поле, копіюють решту: `setUser({ ...user, age: 2 })`.
+    explanation_en: >
+      The `useState` setter replaces the value instead of merging it with the previous one. To change a single field, copy the rest: `setUser({ ...user, age: 2 })`.
+    sources:
+      - https://react.dev/reference/react/useState#updating-objects-and-arrays-in-state
+
+  - id: react-hooks-015
+    level: junior
+    type: multiple
+    text: Які твердження про `useRef` у React 19 правильні?
+    text_en: Which statements about `useRef` in React 19 are true?
+    options:
+      - text: "Той самий об'єкт `ref` зберігається між рендерами, тож `ref.current` переживає повторні рендери"
+        text_en: "The same `ref` object is kept between renders, so `ref.current` survives re-renders"
+        correct: true
+      - text: "Якщо передати `ref` у DOM-елемент, `ref.current` отримає вузол після того, як React його додасть на сторінку"
+        text_en: "If you pass a `ref` to a DOM element, `ref.current` gets the node after React adds it to the page"
+        correct: true
+      - text: "Читати чи записувати `ref.current` під час рендеру не слід, окрім ініціалізації"
+        text_en: "You shouldn't read or write `ref.current` during rendering, except for initialization"
+        correct: true
+      - text: "Запис у `ref.current` ставить компонент у чергу на повторний рендер, як виклик сеттера стану"
+        text_en: "Writing to `ref.current` queues the component for a re-render, like calling a state setter"
+      - text: "Початкове значення з `useRef(0)` застосовується в кожному рендері й скидає `ref.current` до `0`"
+        text_en: "The initial value from `useRef(0)` is applied on every render and resets `ref.current` to `0`"
+    explanation: >
+      `ref` це звичайний об'єкт, який React зберігає між рендерами й не відстежує. Через це запис у нього не викликає рендер, а читання чи запис під час рендеру робить поведінку компонента непередбачуваною. Початкове значення береться лише в першому рендері.
+    explanation_en: >
+      A `ref` is a plain object that React keeps between renders and doesn't track. That's why writing to it doesn't cause a render, and reading or writing it during rendering makes the component's behavior unpredictable. The initial value is used only on the first render.
+    sources:
+      - https://react.dev/reference/react/useRef#reference
+      - https://react.dev/reference/react/useRef#caveats
+
+  - id: react-hooks-016
+    level: junior
+    type: single
+    text: Редʼюсер змінює `state` на місці й повертає той самий об'єкт (React 19, без `StrictMode`). Що побачить користувач одразу після кліку?
+    text_en: A reducer mutates `state` in place and returns the same object (React 19, without `StrictMode`). What will the user see right after a click?
+    code:
+      lang: jsx
+      source: |
+        function reducer(state, action) {
+          state.count += 1;
+          return state;
+        }
+        function Counter() {
+          const [state, dispatch] = useReducer(reducer, { count: 0 });
+          return <button onClick={() => dispatch({ type: 'inc' })}>n={state.count}</button>;
+        }
+    options:
+      - text: "`n=0`: це той самий об'єкт за `Object.is`, тож React пропускає повторний рендер"
+        text_en: "`n=0`: it's the same object by `Object.is`, so React skips the re-render"
+        correct: true
+      - text: "`n=1`: React бачить, що поле `count` змінилося, і перемальовує компонент"
+        text_en: "`n=1`: React sees that the `count` field changed and re-renders the component"
+      - text: "Помилка під час кліку: React забороняє змінювати `state` у редʼюсері й одразу кидає виняток"
+        text_en: "An error on click: React forbids changing `state` in a reducer and throws an exception right away"
+      - text: "`n=2`: редʼюсер викликається двічі, щоб React зіставив результати"
+        text_en: "`n=2`: the reducer is called twice so that React can compare the results"
+    explanation: >
+      Якщо новий стан за `Object.is` збігається з поточним, React не перемальовує компонент. Мутація без нового об'єкта цього не обходить, тому редʼюсер має повертати копію: `{ ...state, count: state.count + 1 }`.
+    explanation_en: >
+      If the new state is identical to the current one by `Object.is`, React doesn't re-render the component. Mutating without creating a new object doesn't get around this, so the reducer must return a copy: `{ ...state, count: state.count + 1 }`.
+    sources:
+      - https://react.dev/reference/react/useReducer#ive-dispatched-an-action-but-logging-gives-me-the-old-state-value
+      - https://react.dev/reference/react/useReducer#ive-dispatched-an-action-but-the-screen-doesnt-update
+
+  - id: react-hooks-017
+    level: middle
+    type: single
+    text: Компонент (React 19, без `StrictMode`) уже змонтовано, і користувач натискає кнопку, що збільшує `n` з `0` до `1`. У якому порядку React виконає записи в `log` після `render 1`?
+    text_en: The component (React 19, without `StrictMode`) is already mounted, and the user clicks a button that increments `n` from `0` to `1`. In what order will React run the `log` entries after `render 1`?
+    code:
+      lang: jsx
+      source: |
+        function Box() {
+          const [n, setN] = useState(0);
+          log.push('render ' + n);
+          useEffect(() => {
+            log.push('effect ' + n);
+            return () => log.push('effect cleanup ' + n);
+          });
+          useLayoutEffect(() => {
+            log.push('layout ' + n);
+            return () => log.push('layout cleanup ' + n);
+          });
+          return <button onClick={() => setN(n + 1)}>{n}</button>;
+        }
+    options:
+      - text: "`layout cleanup 0`, `layout 1`, `effect cleanup 0`, `effect 1`"
+        text_en: "`layout cleanup 0`, `layout 1`, `effect cleanup 0`, `effect 1`"
+        correct: true
+      - text: "`effect cleanup 0`, `effect 1`, `layout cleanup 0`, `layout 1`"
+        text_en: "`effect cleanup 0`, `effect 1`, `layout cleanup 0`, `layout 1`"
+      - text: "`layout cleanup 0`, `layout 1`, `effect 1`, `effect cleanup 0`"
+        text_en: "`layout cleanup 0`, `layout 1`, `effect 1`, `effect cleanup 0`"
+      - text: "`layout 1`, `layout cleanup 0`, `effect 1`, `effect cleanup 0`"
+        text_en: "`layout 1`, `layout cleanup 0`, `effect 1`, `effect cleanup 0`"
+    explanation: >
+      `useLayoutEffect` спрацьовує до того, як браузер перемалює екран, тож його cleanup і новий запуск ідуть першими. `useEffect` виконується пізніше, після малювання. В обох випадках cleanup попереднього запуску передує новому запуску.
+    explanation_en: >
+      `useLayoutEffect` fires before the browser repaints the screen, so its cleanup and new run come first. `useEffect` runs later, after painting. In both cases the cleanup of the previous run comes before the new run.
+    sources:
+      - https://react.dev/reference/react/useLayoutEffect
+      - https://react.dev/reference/react/useEffect#parameters
+
+  - id: react-hooks-018
+    level: middle
+    type: single
+    text: Компонент (React 19) запускає інтервал в ефекті з порожнім масивом залежностей. Що покаже лічильник через три секунди і як це виправити?
+    text_en: A component (React 19) starts an interval in an Effect with an empty dependency array. What will the counter show after three seconds, and how do you fix it?
+    code:
+      lang: jsx
+      source: |
+        function Ticker() {
+          const [c, setC] = useState(0);
+          useEffect(() => {
+            const id = setInterval(() => setC(c + 1), 1000);
+            return () => clearInterval(id);
+          }, []);
+          return <p>{c}</p>;
+        }
+    options:
+      - text: "`1`: колбек замкнув `c = 0` з першого рендеру, тож щоразу ставить `1`; виправляє `setC(c => c + 1)`"
+        text_en: "`1`: the callback closed over `c = 0` from the first render, so it sets `1` every time; `setC(c => c + 1)` fixes it"
+        correct: true
+      - text: "`3`: інтервал щосекунди бачить актуальне `c`, бо React оновлює замикання між рендерами"
+        text_en: "`3`: the interval sees the current `c` every second because React updates the closure between renders"
+      - text: "`0`: виклик `setC` усередині `setInterval` React ігнорує, бо він поза обробником події"
+        text_en: "`0`: React ignores a `setC` call inside `setInterval` because it's outside an event handler"
+      - text: "`1`: інтервал спрацьовує лише раз, а виправляє це заміна `setInterval` на `setTimeout`"
+        text_en: "`1`: the interval fires only once, and replacing `setInterval` with `setTimeout` fixes it"
+    explanation: >
+      Ефект із `[]` запускається один раз і тримає значення `c` з того рендеру. Функціональне оновлення бере поточний стан від React, тож залежність від `c` стає непотрібною, а інтервал не перестворюється.
+    explanation_en: >
+      An Effect with `[]` runs once and holds the value of `c` from that render. An updater function takes the current state from React, so the dependency on `c` becomes unnecessary and the interval isn't recreated.
+    sources:
+      - https://react.dev/learn/removing-effect-dependencies#do-you-want-to-read-a-value-without-reacting-to-its-changes
+      - https://react.dev/reference/react/useEffect#updating-state-based-on-previous-state-from-an-effect
+
+  - id: react-hooks-019
+    level: middle
+    type: single
+    text: Колбек у `ref` повертає функцію (React 19). Що опиниться в `log`, коли `div` змонтують, а потім видалять із дерева?
+    text_en: A callback in `ref` returns a function (React 19). What will end up in `log` when the `div` is mounted and then removed from the tree?
+    code:
+      lang: jsx
+      source: |
+        function Panel({ show }) {
+          return show ? (
+            <div ref={el => {
+              log.push('attach ' + el.tagName);
+              return () => log.push('detach');
+            }} />
+          ) : null;
+        }
+    options:
+      - text: "`attach DIV`, `detach`: повернуту функцію React викликає при видаленні вузла"
+        text_en: "`attach DIV`, `detach`: React calls the returned function when the node is removed"
+        correct: true
+      - text: "`attach DIV`, а потім помилка: колбек викликають із `null` і `el.tagName` падає"
+        text_en: "`attach DIV`, then an error: the callback is called with `null` and `el.tagName` fails"
+      - text: "Лише `attach DIV`: ref-колбеки не підтримують повернення функції, його ігнорують"
+        text_en: "Only `attach DIV`: ref callbacks don't support returning a function, it's ignored"
+      - text: "`detach`, `attach DIV`: cleanup виконується до того, як вузол буде створено"
+        text_en: "`detach`, `attach DIV`: the cleanup runs before the node is created"
+    explanation: >
+      Із React 19 колбек `ref` може повернути cleanup, який викликається, коли вузол прибирають із DOM. Якщо cleanup повернуто, React більше не викликає колбек із `null`, тож `el.tagName` безпечний. У попередніх версіях такий код упав би.
+    explanation_en: >
+      Since React 19, a `ref` callback can return a cleanup function, which is called when the node is removed from the DOM. When a cleanup is returned, React no longer calls the callback with `null`, so `el.tagName` is safe. In earlier versions this code would have crashed.
+    sources:
+      - https://react.dev/reference/react-dom/components/common#ref-callback
+
+  - id: react-hooks-020
+    level: middle
+    type: single
+    text: Поле пошуку кероване через `useState`, а список під ним важкий і гальмує введення. Що правильно зробити за документацією React 19?
+    text_en: A search input is controlled through `useState`, and the list below it is heavy and makes typing lag. What is the right approach according to the React 19 documentation?
+    options:
+      - text: "Поле оновлювати звичайним `setQuery`, а в transition чи `useDeferredValue` віддати лише дані для списку"
+        text_en: "Update the input with a plain `setQuery`, and put only the list's data into a transition or `useDeferredValue`"
+        correct: true
+      - text: "Обгорнути `setQuery(e.target.value)` у `startTransition`, щоб оновлення поля вважалося неважливим"
+        text_en: "Wrap `setQuery(e.target.value)` in `startTransition` so the input update is treated as unimportant"
+      - text: "Зробити поле некерованим і читати його значення в ефекті після кожного натискання будь-якої клавіші"
+        text_en: "Make the input uncontrolled and read its value in an Effect after every single keystroke"
+      - text: "Замінити `useState` на `useRef`, щоб значення поля не запускало жодного рендеру списку"
+        text_en: "Replace `useState` with `useRef` so the input value doesn't trigger any list render"
+    explanation: >
+      Оновлення в transition не можна використовувати для керування текстовими полями, тож саме поле має оновлюватися невідкладно. Відкладають лише похідний важкий рендер: другий стан у transition або `useDeferredValue` для запиту.
+    explanation_en: >
+      Transition updates can't be used to control text inputs, so the input itself must update urgently. Only the derived heavy render is deferred: a second state in a transition, or `useDeferredValue` for the query.
+    sources:
+      - https://react.dev/reference/react/useTransition#updating-an-input-in-a-transition-doesnt-work
+      - https://react.dev/reference/react/useDeferredValue#deferring-re-rendering-for-a-part-of-the-ui
+
+  - id: react-hooks-021
+    level: senior
+    type: single
+    text: Список `todos` приходить із батька й оновлюється лише після успішної відповіді сервера (React 19.3). Сервер повертає помилку, а `todos` не змінюється. Що побачить користувач?
+    text_en: The `todos` list comes from the parent and is updated only after a successful server response (React 19.3). The server returns an error, and `todos` doesn't change. What will the user see?
+    code:
+      lang: jsx
+      source: |
+        const [optimistic, addOptimistic] = useOptimistic(
+          todos,
+          (current, title) => [...current, { title }]
+        );
+        function add(title) {
+          startTransition(async () => {
+            addOptimistic(title);
+            await saveToServer(title); // throws
+          });
+        }
+    options:
+      - text: "Нова задача зникне, щойно завершиться transition: `useOptimistic` повертається до актуального `todos`"
+        text_en: "The new item disappears as soon as the transition ends: `useOptimistic` goes back to the current `todos`"
+        correct: true
+      - text: "Нова задача лишиться в списку, бо `addOptimistic` записує її в стан компонента назавжди"
+        text_en: "The new item stays in the list because `addOptimistic` writes it into the component's state permanently"
+      - text: "Нова задача лишиться, доки не прийде наступне оновлення `todos` від батька"
+        text_en: "The new item stays until the parent sends the next update of `todos`"
+      - text: "React відкотить список лише тоді, коли в `startTransition` додати `catch` і викликати в ньому `addOptimistic` знову"
+        text_en: "React rolls the list back only if you add a `catch` in `startTransition` and call `addOptimistic` again in it"
+    explanation: >
+      Оптимістичне значення живе, поки триває Action у transition. Коли вона завершується, навіть помилкою, React рендерить із поточним значенням, яке батько не змінив, тож додане зникає.
+    explanation_en: >
+      The optimistic value lives while the Action runs in a transition. When it ends, even with an error, React renders with the current value, which the parent hasn't changed, so the added item disappears.
+    sources:
+      - https://react.dev/reference/react/useOptimistic#how-optimistic-state-works
+
+  - id: react-hooks-022
+    level: senior
+    type: multiple
+    text: Які твердження про `useDeferredValue` у React 19 правильні?
+    text_en: Which statements about `useDeferredValue` in React 19 are true?
+    options:
+      - text: "Фоновий рендер із новим значенням можна перервати: нове значення перезапускає його з нуля"
+        text_en: "The background render with the new value is interruptible: a newer value restarts it from scratch"
+        correct: true
+      - text: "Сам по собі він не зменшує кількість мережевих запитів: відкладається показ результатів, а не запити"
+        text_en: "By itself it doesn't reduce the number of network requests: displaying results is deferred, not the requests"
+        correct: true
+      - text: "Без аргументу `initialValue` під час першого рендеру повертається саме `value`: відкладати ще нічого"
+        text_en: "Without the `initialValue` argument, the first render returns `value` itself: there's nothing to defer yet"
+        correct: true
+      - text: "Він відкладає оновлення на фіксований проміжок часу, подібно до debounce із затримкою в кілька сотень мілісекунд"
+        text_en: "It delays the update by a fixed amount of time, like a debounce with a delay of a few hundred milliseconds"
+      - text: "Ефекти фонового рендеру виконуються ще до того, як цей рендер потрапить на екран"
+        text_en: "Effects of the background render run before that render reaches the screen"
+    explanation: >
+      `useDeferredValue` не має власної затримки: фоновий рендер стартує, щойно завершиться поточний, і поступається подіям. Якщо фоновий рендер призупиняється, користувач бачить старе відкладене значення. Debounce і throttle тут на відміну від нього скорочують кількість запитів, а ефекти фонового рендеру виконуються лише після коміту.
+    explanation_en: >
+      `useDeferredValue` has no delay of its own: the background render starts as soon as the current one finishes and yields to events. If the background render suspends, the user sees the old deferred value. Debouncing and throttling, unlike it, reduce the number of requests, and the background render's Effects run only after it commits.
+    sources:
+      - https://react.dev/reference/react/useDeferredValue#caveats
+      - https://react.dev/reference/react/useDeferredValue#reference
+
+  - id: react-hooks-023
+    level: senior
+    type: single
+    text: Компонент (React 19.3, режим розробки) підписується на зовнішній стор через `useSyncExternalStore`. Що станеться?
+    text_en: A component (React 19.3, development mode) subscribes to an external store through `useSyncExternalStore`. What will happen?
+    code:
+      lang: jsx
+      source: |
+        const store = {
+          subscribe: () => () => {},
+          getState: () => ({ v: 1 }),
+        };
+        function View() {
+          const s = useSyncExternalStore(store.subscribe, store.getState);
+          return <p>{s.v}</p>;
+        }
+    options:
+      - text: "Нескінченний цикл рендерів із попередженням, що знімок має бути кешований: `getState` щоразу дає новий об'єкт"
+        text_en: "An endless render loop with a warning that the snapshot should be cached: `getState` returns a new object every time"
+        correct: true
+      - text: "Працює без проблем: React порівнює знімки за вмістом полів, а `{ v: 1 }` щоразу однаковий"
+        text_en: "Works fine: React compares snapshots by field contents, and `{ v: 1 }` is the same every time"
+      - text: "Один зайвий рендер при монтуванні, а далі стабільно, бо `subscribe` порожній і оновлень немає"
+        text_en: "One extra render on mount and stable afterwards, because `subscribe` is empty and there are no updates"
+      - text: "Помилка лише при серверному рендері: без `getServerSnapshot` хук не можна викликати"
+        text_en: "An error only during server rendering: without `getServerSnapshot` the Hook can't be called"
+    explanation: >
+      React викликає `getSnapshot` багаторазово й порівнює результати за `Object.is`. Новий об'єкт щоразу виглядає як зміна стору, тож починається цикл. Знімок має бути незмінним і закешованим, доки стор не змінився.
+    explanation_en: >
+      React calls `getSnapshot` repeatedly and compares the results with `Object.is`. A new object every time looks like a store change, so a loop begins. The snapshot must be immutable and cached until the store changes.
+    sources:
+      - https://react.dev/reference/react/useSyncExternalStore#im-getting-an-error-the-result-of-getsnapshot-should-be-cached
+      - https://react.dev/reference/react/useSyncExternalStore#caveats
+
+  - id: react-hooks-024
+    level: senior
+    type: multiple
+    text: Які твердження про налаштування й директиви React Compiler у проєкті на React 19.3 правильні?
+    text_en: Which statements about React Compiler configuration and directives in a React 19.3 project are true?
+    options:
+      - text: "У режимі `annotation` компілюються лише функції з директивою `\"use memo\"`, що підходить для поступового впровадження"
+        text_en: "In `annotation` mode only functions with the `\"use memo\"` directive are compiled, which suits incremental adoption"
+        correct: true
+      - text: "`\"use no memo\"` виключає функцію з компіляції й має пріоритет над будь-яким режимом"
+        text_en: "`\"use no memo\"` excludes a function from compilation and takes precedence over any mode"
+        correct: true
+      - text: "У типовому режимі `infer` компілюються функції, названі як компонент чи хук, що створюють JSX або викликають інші хуки"
+        text_en: "In the default `infer` mode, functions named like a component or Hook that create JSX or call other Hooks are compiled"
+        correct: true
+      - text: "Директиву `\"use no memo\"` можна писати в будь-якому рядку тіла функції, вона діє на код, що йде після неї"
+        text_en: "The `\"use no memo\"` directive can be written on any line of the function body and affects the code after it"
+      - text: "Щойно компілятор увімкнено, збірка падає, якщо в проєкті лишились ручні `useMemo` і `useCallback`"
+        text_en: "As soon as the compiler is enabled, the build fails if manual `useMemo` and `useCallback` remain in the project"
+    explanation: >
+      Режим `infer` компілює компоненти й хуки за іменуванням та вмістом, `annotation` лише позначені `"use memo"`, а `"use no memo"` є аварійним виходом, що перекриває все. Директива має стояти на самому початку тіла функції, інакше не спрацює. Ручні `useMemo` і `useCallback` компілятор не забороняє.
+    explanation_en: >
+      The `infer` mode compiles components and Hooks by naming and contents, `annotation` only those marked with `"use memo"`, and `"use no memo"` is an escape hatch that overrides everything. The directive must be at the very beginning of the function body, otherwise it won't work. The compiler doesn't forbid manual `useMemo` and `useCallback`.
+    sources:
+      - https://react.dev/reference/react-compiler/compilationMode
+      - https://react.dev/reference/react-compiler/directives/use-no-memo

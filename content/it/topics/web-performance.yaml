@@ -310,3 +310,328 @@ questions:
     sources:
       - https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count
       - https://web.dev/articles/cls
+
+  - id: web-performance-013
+    level: junior
+    type: multiple
+    text: Які порогові значення «good» для Core Web Vitals вказані на web.dev правильно (за 75-м перцентилем візитів)?
+    text_en: Which "good" threshold values for Core Web Vitals are stated correctly on web.dev (at the 75th percentile of visits)?
+    options:
+      - text: '`LCP` — до 2,5 секунди від початку завантаження'
+        text_en: '`LCP` within 2.5 seconds of the page starting to load'
+        correct: true
+      - text: '`INP` — до 200 мілісекунд на 75-му перцентилі'
+        text_en: '`INP` within 200 milliseconds at the 75th percentile'
+        correct: true
+      - text: '`CLS` — до 0,1 (безрозмірна оцінка зсувів)'
+        text_en: '`CLS` within 0.1 (a unitless score of shifts)'
+        correct: true
+      - text: '`LCP` — до 4 секунд, як для повільних мереж'
+        text_en: '`LCP` within 4 seconds, as for slow networks'
+      - text: '`INP` — до 500 мілісекунд, поки затримку не помічають'
+        text_en: '`INP` within 500 milliseconds, as delays go unnoticed'
+    explanation: >
+      Рекомендовані цілі: `LCP` до 2,5 с, `INP` до 200 мс, `CLS` до 0,1, і оцінюють їх за 75-м перцентилем завантажень. Значення 4 с для `LCP` і 500 мс для `INP` — верхні межі зони «needs improvement», тож це не «good».
+    explanation_en: >
+      The recommended targets are `LCP` within 2.5 s, `INP` within 200 ms and `CLS` within 0.1, assessed at the 75th percentile of page loads. 4 s for `LCP` and 500 ms for `INP` are the upper bounds of the "needs improvement" zone, so they are not "good".
+    sources:
+      - https://web.dev/articles/vitals
+      - https://web.dev/articles/inp
+
+  - id: web-performance-014
+    level: junior
+    type: single
+    text: Обидва скрипти мають `defer`. Файл `vendor.js` великий, `app.js` малий і завантажується першим. Коли й у якому порядку вони виконаються?
+    text_en: Both scripts have `defer`. `vendor.js` is large, `app.js` is small and finishes downloading first. When and in what order do they run?
+    code:
+      lang: html
+      source: |
+        <head>
+          <script defer src="vendor.js"></script>
+          <script defer src="app.js"></script>
+        </head>
+    options:
+      - text: Після розбору HTML, до події `DOMContentLoaded`, у порядку розміщення — спершу `vendor.js`, потім `app.js`
+        text_en: After the HTML is parsed, before `DOMContentLoaded`, in document order — `vendor.js` first, then `app.js`
+        correct: true
+      - text: Одразу після завантаження кожного файлу, тож першим виконається малий `app.js`, а великий `vendor.js` — лише після нього
+        text_en: Right after each file downloads, so the small `app.js` runs first and the large `vendor.js` only after it
+      - text: Негайно під час розбору, коли парсер доходить до тега, і розбір HTML зупиняється до кінця виконання
+        text_en: Immediately during parsing when the parser reaches the tag, and HTML parsing halts until execution finishes
+      - text: Після події `load`, коли завершилося завантаження всіх зображень і стилів, у порядку розміщення
+        text_en: After the `load` event, once all images and styles have finished loading, in document order
+    explanation: >
+      `defer` завантажує скрипт паралельно з розбором, а виконує після завершення розбору документа й до `DOMContentLoaded`, зберігаючи порядок розміщення, навіть якщо пізніший скрипт завантажився раніше. Порядку не гарантує саме `async`.
+    explanation_en: >
+      `defer` downloads the script in parallel with parsing and runs it after the document has been parsed and before `DOMContentLoaded`, keeping document order even if a later script finishes downloading earlier. It is `async` that gives no ordering guarantee.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script#defer
+
+  - id: web-performance-015
+    level: junior
+    type: single
+    text: Для яких відповідей сервера стиснення `gzip` або Brotli (`Content-Encoding`) дає найбільше зменшення розміру передачі?
+    text_en: For which server responses does `gzip` or Brotli compression (`Content-Encoding`) give the biggest reduction in transfer size?
+    options:
+      - text: Для текстових ресурсів — HTML, CSS, JavaScript і JSON, які добре стискаються
+        text_en: For text resources — HTML, CSS, JavaScript and JSON, which compress well
+        correct: true
+      - text: Для фото у форматі JPEG, бо їх пікселі містять багато повторюваних послідовностей байтів
+        text_en: For JPEG photos, because their pixels contain many repeating byte sequences
+      - text: Для відео в MP4, адже стиснення зменшує бітрейт без втрати якості картинки
+        text_en: For MP4 video, since compression lowers the bitrate without losing picture quality
+      - text: Для шрифтів у форматі WOFF2, оскільки вони зберігаються як нестиснені двійкові таблиці
+        text_en: For WOFF2 fonts, since they are stored as uncompressed binary tables
+    explanation: >
+      Алгоритми для HTTP оптимізовані під текст, де багато повторів. Зображення, аудіо й відео вже стиснені власними кодеками, тож повторне стиснення майже нічого не дає. WOFF2 теж уже містить Brotli-стиснення.
+    explanation_en: >
+      HTTP compression algorithms are tuned for text, which has many repetitions. Images, audio and video are already compressed by their own codecs, so compressing them again gains almost nothing. WOFF2 also already contains Brotli compression.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression
+
+  - id: web-performance-016
+    level: junior
+    type: single
+    text: Що робить браузер із цим `<img>`?
+    text_en: What does the browser do with this `<img>`?
+    code:
+      lang: html
+      source: |
+        <img src="card-480.jpg"
+             srcset="card-480.jpg 480w, card-960.jpg 960w, card-1920.jpg 1920w"
+             sizes="(min-width: 800px) 50vw, 100vw"
+             width="960" height="640" alt="Card">
+    options:
+      - text: Обчислює ширину слота за `sizes`, враховує щільність пікселів екрана й завантажує один найбільш підхожий файл зі `srcset`
+        text_en: Computes the slot width from `sizes`, factors in pixel density and downloads one best-fitting file from `srcset`
+        correct: true
+      - text: Завантажує всі три файли й показує той, що найкраще збігається з фактичною шириною елемента після layout
+        text_en: Downloads all three files and shows the one that best matches the element's actual width after layout
+      - text: Використовує `sizes` як CSS-ширину зображення, тож на широких екранах воно займе рівно половину вікна
+        text_en: Uses `sizes` as the CSS width of the image, so on wide screens it occupies exactly half the window
+      - text: Трактує числа з `w` як розмір файлів у кілобайтах і обирає найменший, що вкладається в бюджет трафіку
+        text_en: Treats the numbers with `w` as file sizes in kilobytes and picks the smallest one within the data budget
+    explanation: >
+      Дескриптор `w` — це власна ширина файла в пікселях, а `sizes` повідомляє браузеру, яку ширину займе зображення, ще до layout і CSS. З цього й щільності пікселів браузер обирає одного кандидата. Реальну ширину елемента задають стилі, а не `sizes`.
+    explanation_en: >
+      The `w` descriptor is the file's intrinsic width in pixels, and `sizes` tells the browser how wide the image will be before layout and CSS are known. From that and the pixel density the browser picks one candidate. The element's real width comes from styles, not from `sizes`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img#sizes
+
+  - id: web-performance-017
+    level: middle
+    type: single
+    text: Шрифт прелоадять так, а вкладка Network показує, що `inter.woff2` завантажується двічі. Чому і що виправити?
+    text_en: A font is preloaded like this, and the Network tab shows `inter.woff2` being downloaded twice. Why, and what is the fix?
+    code:
+      lang: html
+      source: |
+        <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2">
+    options:
+      - text: Шрифти завантажуються в режимі CORS, тож прелоад без `crossorigin` не збігається із запитом із CSS; додати `crossorigin`
+        text_en: Fonts are fetched in CORS mode, so a preload lacking `crossorigin` does not match the CSS request; add `crossorigin`
+        correct: true
+      - text: Прелоад працює лише для ресурсів іншого походження, тож для власного домену тег `<link>` треба повністю прибрати з `<head>`
+        text_en: Preload works only for cross-origin resources, so for your own domain the `<link>` tag should be removed from the `<head>` entirely
+      - text: Значення `type="font/woff2"` не підтримується, тож замінити його на `font/woff` для повторного використання
+        text_en: The value `type="font/woff2"` is unsupported, so replace it with `font/woff` to allow reuse
+      - text: Атрибут `as="font"` ставить завантаження в чергу після всіх скриптів, тож замінити його на `as="style"`
+        text_en: The `as="font"` attribute queues the download behind all scripts, so replace it with `as="style"`
+    explanation: >
+      Шрифти беруться через CORS-запит навіть із того самого походження, тому `<link rel="preload" as="font">` без `crossorigin` має інший режим і кеш його не підхоплює: файл вантажиться вдруге. `type` і `as` лише допомагають вибрати пріоритет і підтримку формату.
+    explanation_en: >
+      Fonts are fetched with a CORS request even from the same origin, so `<link rel="preload" as="font">` without `crossorigin` has a different mode and the cache does not reuse it: the file is downloaded a second time. `type` and `as` only help choose priority and check format support.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload#cors-enabled_fetches
+      - https://web.dev/articles/preload-critical-assets
+
+  - id: web-performance-018
+    level: middle
+    type: multiple
+    text: Які твердження про ресурси, що блокують рендеринг або розбір сторінки, правильні?
+    text_en: Which statements about resources that block rendering or parsing of the page are true?
+    options:
+      - text: Таблиця стилів `<link rel="stylesheet">` без `media` блокує рендеринг, доки не завантажиться й не розбереться
+        text_en: A `<link rel="stylesheet">` stylesheet without `media` blocks rendering until it is downloaded and parsed
+        correct: true
+      - text: Таблиця стилів із `media="print"` не блокує початковий рендеринг на екрані
+        text_en: A stylesheet with `media="print"` does not block the initial rendering on screen
+        correct: true
+      - text: Класичний `<script src>` без `async` і `defer` зупиняє розбір HTML на час завантаження й виконання
+        text_en: A classic `<script src>` without `async` or `defer` pauses HTML parsing while it downloads and runs
+        correct: true
+      - text: Скрипт із `defer` не дає зробити перший paint, доки не виконається, бо запускається до відмальовування
+        text_en: A script with `defer` prevents the first paint until it has run, because it executes before painting
+      - text: Скрипти з `async` виконуються в порядку розміщення, бо браузер стежить за залежностями між ними
+        text_en: Scripts with `async` run in document order because the browser tracks dependencies between them
+    explanation: >
+      Стилі без обмеження за медіа блокують рендеринг, а стилі для друку на екрані ні. Звичайний скрипт блокує парсер. `defer` не блокує розбір і не затримує перший paint, а `async` не гарантує жодного порядку виконання.
+    explanation_en: >
+      Styles with no media restriction block rendering, while print styles do not on screen. A plain script blocks the parser. `defer` does not block parsing and does not hold back the first paint, and `async` guarantees no execution order.
+    sources:
+      - https://web.dev/articles/critical-rendering-path/render-blocking-css
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script
+
+  - id: web-performance-019
+    level: middle
+    type: single
+    text: 'Для шрифту задано `font-display: swap`, а мережа повільна. Що побачить користувач?'
+    text_en: 'A font has `font-display: swap` and the network is slow. What does the user see?'
+    code:
+      lang: css
+      source: |
+        @font-face {
+          font-family: Brand;
+          src: url(/fonts/brand.woff2) format('woff2');
+          font-display: swap;
+        }
+        body { font-family: Brand, Arial, sans-serif; }
+    options:
+      - text: Текст одразу відображається запасним шрифтом, а коли `Brand` завантажиться, замінюється на нього без часових обмежень
+        text_en: The text appears at once in the fallback font and is replaced with `Brand` whenever it finishes loading, with no time limit
+        correct: true
+      - text: Текст невидимий, доки `Brand` не завантажиться, а лише за кілька секунд з'являється запасний шрифт
+        text_en: The text stays invisible until `Brand` loads, and only after a few seconds does the fallback font appear
+      - text: Запасний шрифт показується, але якщо `Brand` не встиг за короткий період, заміни вже не буде до повного перезавантаження сторінки
+        text_en: The fallback font is shown, but if `Brand` misses a short window it is never swapped in until the page is fully reloaded
+      - text: Рендеринг сторінки блокується до завантаження `Brand`, бо `swap` робить шрифт критичним ресурсом
+        text_en: Page rendering is blocked until `Brand` loads because `swap` makes the font a critical resource
+    explanation: >
+      `swap` дає нульовий (або дуже короткий) період блокування й нескінченний період заміни: текст видно одразу запасним шрифтом, а власний шрифт підставляється, коли готовий. Варіант з невидимим текстом описує `block`, а «заміни не буде» — `fallback` чи `optional`.
+    explanation_en: >
+      `swap` gives a zero (or very short) block period and an infinite swap period: text is visible at once in the fallback font and the custom font is substituted when ready. The invisible-text variant describes `block`, and "never swapped in" describes `fallback` or `optional`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face/font-display
+      - https://web.dev/articles/font-best-practices
+
+  - id: web-performance-020
+    level: middle
+    type: single
+    text: Графік підвантажується динамічним імпортом. Користувач клікає «Показати графік» двічі поспіль. Що станеться з модулем `chart.js`?
+    text_en: A chart is loaded with a dynamic import. The user clicks "Show chart" twice in a row. What happens to the `chart.js` module?
+    code:
+      lang: javascript
+      source: |
+        async function showChart() {
+          const { render } = await import('./chart.js');
+          render();
+        }
+        button.addEventListener('click', showChart);
+    options:
+      - text: Перший клік завантажує й виконує модуль, а другий бере вже виконаний екземпляр і не виконує його код повторно
+        text_en: The first click loads and evaluates the module; the second reuses the evaluated instance without re-running its code
+        correct: true
+      - text: Кожен клік завантажує модуль заново й виконує його верхньорівневий код, тож `render` отримує новий екземпляр
+        text_en: Each click loads the module again and runs its top-level code, so `render` comes from a fresh instance
+      - text: Модуль завантажується ще під час старту сторінки, бо `import()` піднімається нагору, як статичні імпорти
+        text_en: The module is loaded at page startup because `import()` is hoisted to the top like static imports
+      - text: Другий клік повертає `undefined`, оскільки `import()` віддає модуль лише першому викликові
+        text_en: The second click returns `undefined` because `import()` hands the module only to the first caller
+    explanation: >
+      `import()` повертає проміс і завантажує модуль у момент виклику (тому бандлери виносять його в окремий чанк). Модуль виконується один раз, а наступні виклики з тим самим специфікатором отримують той самий об'єкт простору імен.
+    explanation_en: >
+      `import()` returns a promise and loads the module at call time (which is why bundlers put it in a separate chunk). The module is evaluated once, and later calls with the same specifier receive the same namespace object.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import
+      - https://web.dev/articles/reduce-javascript-payloads-with-code-splitting
+
+  - id: web-performance-021
+    level: senior
+    type: single
+    text: У CI Lighthouse показує для сторінки 98 балів, але в Search Console й CrUX `INP` на 75-му перцентилі становить 380 мс. Як це пояснити і що робити?
+    text_en: In CI Lighthouse gives the page 98 points, but in Search Console and CrUX the `INP` at the 75th percentile is 380 ms. How do you explain it, and what should you do?
+    options:
+      - text: Lab-тест — одне завантаження на фіксованому пристрої без реальних взаємодій; `INP` видно лише в field-даних, тож збирати RUM
+        text_en: A lab test is one load on a fixed device with no real interactions; `INP` shows up only in field data, so collect RUM
+        correct: true
+      - text: CrUX бере медіану, а не 75-й перцентиль, тож значення 380 мс завищене й на реальне враження користувачів не впливає
+        text_en: CrUX uses the median rather than the 75th percentile, so 380 ms is inflated and does not reflect real user experience
+      - text: Бал Lighthouse 98 означає, що `INP` у нормі, а CrUX лише відображає старіші дані про попередню версію сайту
+        text_en: A Lighthouse score of 98 means `INP` is fine, and CrUX merely shows older data about a previous version of the site
+      - text: CrUX збирає дані лише з десктопів, тож для телефонів `INP` уже в нормі й нічого змінювати не потрібно
+        text_en: CrUX collects data only from desktops, so for phones `INP` is already fine and nothing needs to change
+    explanation: >
+      Core Web Vitals для користувачів оцінюють за польовими даними на 75-му перцентилі, а лабораторний прогін відтворює лише одну конфігурацію. `INP` потребує реальних взаємодій, тому Lighthouse дає лише Total Blocking Time як непрямий показник. Тож варто вимірювати `INP` у RUM і дивитися, які саме взаємодії повільні.
+    explanation_en: >
+      Core Web Vitals for users are assessed on field data at the 75th percentile, while a lab run reproduces just one configuration. `INP` needs real interactions, so Lighthouse offers only Total Blocking Time as an indirect indicator. Measure `INP` in RUM and see which interactions are slow.
+    sources:
+      - https://web.dev/articles/lab-and-field-data-differences
+      - https://web.dev/articles/vitals
+
+  - id: web-performance-022
+    level: senior
+    type: multiple
+    text: Розбивка LCP показує, що найбільша частка припадає на resource load delay — проміжок між TTFB і початком завантаження LCP-зображення. Які зміни зменшують саме його?
+    text_en: The LCP breakdown shows that the biggest share is resource load delay — the gap between TTFB and the start of loading the LCP image. Which changes reduce that specific gap?
+    options:
+      - text: Зробити зображення видимим у вихідному HTML як `<img src>`, а не додавати його скриптом після гідрації
+        text_en: Make the image discoverable in the initial HTML as `<img src>`, not added by a script after hydration
+        correct: true
+      - text: Прибрати `loading="lazy"` з LCP-зображення, щоб завантаження не чекало підтвердження вʼюпорта
+        text_en: Remove `loading="lazy"` from the LCP image so loading need not wait for the viewport
+        correct: true
+      - text: Додати `fetchpriority="high"` або прелоад, щоб завантаження стартувало разом зі стилями
+        text_en: Add `fetchpriority="high"` or a preload so the download starts with the stylesheet
+        correct: true
+      - text: Перекодувати зображення в AVIF меншого розміру, щоб воно швидше завантажилося по мережі
+        text_en: Re-encode the image as a smaller AVIF so it downloads faster over the network on slow links
+      - text: Додати `decoding="async"`, щоб декодування зображення не блокувало головний потік
+        text_en: Add `decoding="async"` so decoding the image does not block the main thread during first paint
+    explanation: >
+      Затримку завантаження збільшують пізня знахідність ресурсу, `lazy` і низький пріоритет, тож усі три правки її скорочують. Менший файл зменшує тривалість завантаження (інша субчастина), а `decoding` стосується відображення після завантаження.
+    explanation_en: >
+      Load delay grows with late discoverability, `lazy` and low priority, so all three fixes shorten it. A smaller file reduces load duration (a different subpart), and `decoding` concerns display after the download.
+    sources:
+      - https://web.dev/articles/optimize-lcp
+      - https://web.dev/articles/fetch-priority
+
+  - id: web-performance-023
+    level: senior
+    type: single
+    text: 'Відповідь API `/feed` має `Cache-Control: max-age=60, stale-while-revalidate=600`. Користувач повторно запитує її через 5 хвилин після збереження в кеші браузера, що підтримує цю директиву. Що станеться?'
+    text_en: 'The `/feed` API response has `Cache-Control: max-age=60, stale-while-revalidate=600`. The user requests it again 5 minutes after it was stored in the cache of a browser that supports this directive. What happens?'
+    options:
+      - text: Негайно віддається застаріла копія, а у фоні надсилається запит на оновлення для наступних звернень
+        text_en: The stale copy is returned immediately while a request to refresh it is sent in the background for later uses
+        correct: true
+      - text: Браузер чекає відповіді сервера на перевірку й повертає свіжу версію, бо `max-age` уже минув
+        text_en: The browser waits for the server's validation response and returns the fresh version because `max-age` has expired
+      - text: Віддається застаріла копія без жодного оновлення, поки не мине вікно в 600 секунд від збереження
+        text_en: The stale copy is returned with no refresh at all until the 600-second window since storing has passed
+      - text: Копія вважається свіжою ще 600 секунд, тож жодного запиту до сервера не надсилається взагалі
+        text_en: The copy is treated as fresh for another 600 seconds, so no request to the server is sent at all
+    explanation: >
+      Перші 60 с копія свіжа; у наступні 600 с після цього вона застаріла, але дозволена до негайного використання, поки браузер оновлює її у фоні. Тут 300 с потрапляє у вікно `stale-while-revalidate`, тож користувач не чекає мережі. Вікно рахується від кінця свіжості, а не від моменту збереження.
+    explanation_en: >
+      For the first 60 s the copy is fresh; during the next 600 s it is stale but may be used at once while the browser refreshes it in the background. 300 s falls inside the `stale-while-revalidate` window, so the user does not wait for the network. The window counts from the end of freshness, not from the moment of storing.
+    sources:
+      - https://web.dev/articles/stale-while-revalidate
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control#stale-while-revalidate
+
+  - id: web-performance-024
+    level: senior
+    type: single
+    text: 'Стрічка з 2000 карток рендериться повільно, тож розробник додав `content-visibility: auto`. Початковий рендеринг прискорився, але під час прокрутки смуга скролу стрибає. Чому і що виправити?'
+    text_en: 'A feed of 2000 cards renders slowly, so a developer added `content-visibility: auto`. Initial rendering got faster, but the scrollbar jumps while scrolling. Why, and what is the fix?'
+    code:
+      lang: css
+      source: |
+        .card { content-visibility: auto; }
+    options:
+      - text: Картки поза екраном мають size containment і майже нульову висоту без внутрішнього розміру; задати `contain-intrinsic-size`
+        text_en: Off-screen cards get size containment and nearly zero height without an intrinsic size; set `contain-intrinsic-size`
+        correct: true
+      - text: 'Браузер вилучає приховані картки з DOM, тож висота сторінки змінюється; повернути їх через `visibility: hidden`'
+        text_en: 'The browser removes hidden cards from the DOM, so the page height changes; bring them back with `visibility: hidden`'
+      - text: 'Властивість несумісна з прокруткою, тому замінити її на `will-change: transform` для кожної картки'
+        text_en: 'The property is incompatible with scrolling, so replace it with `will-change: transform` on each card'
+      - text: 'Стрибки викликає layout усіх карток під час скролу; додати `content-visibility: hidden` до карток поза екраном'
+        text_en: 'The jumps come from laying out all cards during scrolling; add `content-visibility: hidden` to off-screen cards'
+    explanation: >
+      Для пропуску рендерингу браузер застосовує size containment, тож вміст не впливає на розмір елемента, і без заданого розміру пропущена картка згортається. Через це висота сторінки й смуга скролу змінюються, коли картки з'являються. `contain-intrinsic-size` (з `auto` — із запамʼятовуванням останнього розміру) дає орієнтовну висоту. Елементи лишаються в DOM.
+    explanation_en: >
+      To skip rendering, the browser applies size containment so contents do not affect the element's size, and without a given size a skipped card collapses. That changes the page height and the scrollbar as cards come into view. `contain-intrinsic-size` (with `auto`, remembering the last size) provides a placeholder height. The elements stay in the DOM.
+    sources:
+      - https://web.dev/articles/content-visibility
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/contain-intrinsic-size

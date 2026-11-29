@@ -356,3 +356,341 @@ questions:
     sources:
       - https://github.com/jsdom/jsdom#unimplemented-parts-of-the-web-platform
       - https://vitest.dev/guide/browser/why
+
+  - id: frontend-testing-013
+    level: junior
+    type: single
+    text: На сторінці дві кнопки, а в тесті Playwright 1.65 виконується цей рядок. Що станеться?
+    text_en: "The page has two buttons, and a Playwright 1.65 test runs this line. What happens?"
+    code:
+      lang: ts
+      source: |
+        await page.locator('button').click();
+    options:
+      - text: "Дія кине помилку strictness violation, бо локатор збігся з двома елементами, а `click()` вимагає рівно одного"
+        text_en: "The action throws a strictness violation error because the locator matched two elements, while `click()` requires exactly one"
+        correct: true
+      - text: "Playwright клікне першу кнопку в порядку DOM, бо за замовчуванням локатор бере перший збіг із можливих"
+        text_en: "Playwright clicks the first button in DOM order, because by default a locator takes the first of its matches"
+      - text: "Playwright по черзі клікне обидві кнопки, бо `click()` застосовується до всіх елементів, які знайшов локатор"
+        text_en: "Playwright clicks both buttons one after another, because `click()` is applied to every element the locator found"
+      - text: "Playwright клікне першу видиму й увімкнену кнопку, а решту збігів мовчки пропустить без жодного попередження"
+        text_en: "Playwright clicks the first visible, enabled button and silently skips the remaining matches without any warning"
+    explanation: >
+      Локатори Playwright строгі: дія над локатором, що збігається з кількома елементами, завершується помилкою. Щоб діяти над одним із них, звужують локатор або явно вибирають елемент через `first()`, `nth()` чи `filter()`.
+    explanation_en: >
+      Playwright locators are strict: an action on a locator that matches several elements fails with an error. To act on one of them, narrow the locator or pick an element explicitly with `first()`, `nth()`, or `filter()`.
+    sources:
+      - https://playwright.dev/docs/other-locators
+      - https://playwright.dev/docs/locators#strictness
+
+  - id: frontend-testing-014
+    level: junior
+    type: single
+    text: Що станеться при виклику `obj.greet()` у Vitest 5 після цього налаштування шпигуна?
+    text_en: "What happens when `obj.greet()` is called in Vitest 5 after this spy setup?"
+    code:
+      lang: ts
+      source: |
+        const obj = { greet: () => 'hi' };
+        const spy = vi.spyOn(obj, 'greet');
+        const result = obj.greet();
+    options:
+      - text: "Виконається оригінальний метод і поверне `'hi'`, а виклик запишеться в `spy.mock.calls`"
+        text_en: "The original method runs and returns `'hi'`, and the call is recorded in `spy.mock.calls`"
+        correct: true
+      - text: "Метод поверне `undefined`, бо `vi.spyOn` одразу замінює реалізацію порожньою функцією для ізоляції тесту"
+        text_en: "The method returns `undefined`, because `vi.spyOn` immediately replaces the implementation with an empty function to isolate the test"
+      - text: "Виклик кине помилку, бо шпигуна без `mockImplementation` чи `mockReturnValue` Vitest вважає незавершеним"
+        text_en: "The call throws an error, because Vitest treats a spy without `mockImplementation` or `mockReturnValue` as incomplete"
+      - text: "Оригінал виконається, але виклик не потрапить у `spy.mock.calls`, доки не викликати `spy.mockRestore()`"
+        text_en: "The original runs, but the call does not reach `spy.mock.calls` until `spy.mockRestore()` is called"
+    explanation: >
+      `vi.spyOn` обгортає метод і за замовчуванням викликає оригінал, одночасно записуючи виклики й результати. Підмінити поведінку можна окремо через `mockImplementation` чи `mockReturnValue`, а повернути оригінал — через `mockRestore`.
+    explanation_en: >
+      `vi.spyOn` wraps the method and by default calls the original while recording calls and results. You can override the behavior separately with `mockImplementation` or `mockReturnValue`, and bring the original back with `mockRestore`.
+    sources:
+      - https://vitest.dev/api/vi#vi-spyon
+
+  - id: frontend-testing-015
+    level: junior
+    type: multiple
+    text: Тест у Vitest 5 викликає `expect(render()).toMatchSnapshot()`. Які твердження про знімки правильні?
+    text_en: "A Vitest 5 test calls `expect(render()).toMatchSnapshot()`. Which statements about snapshots are true?"
+    options:
+      - text: "Під час першого локального запуску Vitest створює файл `.snap` поруч із тестом, а сам тест проходить"
+        text_en: "On the first local run Vitest creates a `.snap` file next to the test, and the test itself passes"
+        correct: true
+      - text: "Якщо результат згодом змінився й відрізняється від знімка, тест падає з розбіжністю"
+        text_en: "If the output later changes and differs from the snapshot, the test fails with a mismatch"
+        correct: true
+      - text: "Запуск `vitest -u` перезаписує всі знімки, що не збігаються, поточним результатом тесту"
+        text_en: "Running `vitest -u` overwrites all the mismatching snapshots with the current output of the test"
+        correct: true
+      - text: "У CI (`CI=true`) відсутній знімок теж створюється автоматично, тож тест без `.snap` проходить"
+        text_en: "In CI (`CI=true`) a missing snapshot is also created automatically, so a test without `.snap` passes"
+      - text: "Файл `.snap` є тимчасовим артефактом запуску, тож його додають до `.gitignore`"
+        text_en: "The `.snap` file is a temporary run artifact, so it goes into `.gitignore`"
+    explanation: >
+      Знімок — еталон, який зберігають у репозиторії й переглядають у code review: перший запуск його створює, наступні порівнюють, `-u` оновлює. У CI нові знімки не записуються, тому відсутній еталон там призводить до падіння тесту.
+    explanation_en: >
+      A snapshot is a reference value that is kept in the repository and reviewed in code review: the first run creates it, later runs compare, and `-u` updates it. In CI new snapshots are not written, so a missing reference makes the test fail there.
+    sources:
+      - https://vitest.dev/guide/snapshot
+
+  - id: frontend-testing-016
+    level: junior
+    type: single
+    text: Тест у Vitest 5 падає з помилкою `x` ще до виконання перевірки. Як виправити так, щоб він перевіряв саме кидання винятку?
+    text_en: "A Vitest 5 test fails with the error `x` before the assertion even runs. How do you fix it so that it checks that an exception is thrown?"
+    code:
+      lang: ts
+      source: |
+        function boom() {
+          throw new Error('x');
+        }
+
+        test('throws', () => {
+          expect(boom()).toThrow('x');
+        });
+    options:
+      - text: "Передати в `expect` функцію: `expect(() => boom()).toThrow('x')`, бо виняток має виникнути вже всередині перевірки"
+        text_en: "Pass a function to `expect`: `expect(() => boom()).toThrow('x')`, because the exception must occur inside the assertion"
+        correct: true
+      - text: "Замінити `toThrow` на `toEqual`, бо перевірка помилки порівнює повернене значення функції з очікуваним рядком"
+        text_en: "Replace `toThrow` with `toEqual`, because an error check compares the function's returned value with the expected string"
+      - text: "Додати перед викликом `await`, бо `toThrow` для синхронної функції працює лише в асинхронному тесті"
+        text_en: "Add `await` before the call, because `toThrow` for a synchronous function works only in an asynchronous test"
+      - text: "Передати текст помилки першим аргументом `expect`, а саму функцію `boom` — другим, у `toThrow`"
+        text_en: "Pass the error text as the first argument of `expect` and the `boom` function itself as the second, in `toThrow`"
+    explanation: >
+      `expect(boom())` спершу викликає `boom`, і виняток вилітає з тесту ще до того, як matcher отримає значення. `toThrow` має викликати функцію сам, тому її обгортають у стрілку або передають без виклику.
+    explanation_en: >
+      `expect(boom())` calls `boom` first, and the exception escapes the test before the matcher receives any value. `toThrow` has to call the function itself, so you wrap it in an arrow function or pass it uncalled.
+    sources:
+      - https://vitest.dev/api/expect#tothrow
+
+  - id: frontend-testing-017
+    level: middle
+    type: single
+    text: Що виведе цей тест у Vitest 5?
+    text_en: "What does this test print in Vitest 5?"
+    code:
+      lang: ts
+      source: |
+        test('reset', () => {
+          const f = vi.fn(() => 5);
+          f();
+          f.mockClear();
+          console.log(f.mock.calls.length, f());
+          f.mockReset();
+          console.log(f());
+        });
+    options:
+      - text: "`0 5`, а потім `5`: `mockClear` скидає лише записи викликів, а `mockReset` повертає реалізацію, передану в `vi.fn`"
+        text_en: "`0 5`, then `5`: `mockClear` resets only the call records, and `mockReset` restores the implementation passed to `vi.fn`"
+        correct: true
+      - text: "`0 5`, а потім `undefined`: `mockReset` вимикає реалізацію й повертає порожню функцію без значення"
+        text_en: "`0 5`, then `undefined`: `mockReset` removes the implementation and leaves an empty function with no value"
+      - text: "`1 5`, а потім `5`: `mockClear` не чіпає записи викликів, а скидає лише реалізацію функції"
+        text_en: "`1 5`, then `5`: `mockClear` does not touch the call records and resets only the function's implementation"
+      - text: "`0 undefined`, а потім `undefined`: уже `mockClear` прибирає і записи, і передану реалізацію"
+        text_en: "`0 undefined`, then `undefined`: `mockClear` already removes both the records and the supplied implementation"
+    explanation: >
+      `mockClear` очищає `mock.calls` і `mock.results`, але реалізацію лишає. `mockReset` додатково скидає реалізацію: для `vi.fn(impl)` це повернення до `impl`, а для `vi.fn()` без аргументів — порожня функція, що повертає `undefined`.
+    explanation_en: >
+      `mockClear` empties `mock.calls` and `mock.results` but leaves the implementation alone. `mockReset` also resets the implementation: for `vi.fn(impl)` that means going back to `impl`, and for a bare `vi.fn()` an empty function that returns `undefined`.
+    sources:
+      - https://vitest.dev/api/mock#mockreset
+      - https://vitest.dev/api/mock#mockclear
+
+  - id: frontend-testing-018
+    level: middle
+    type: single
+    text: Тест Playwright 1.65 мокає API через `page.route`, але сторінка, яка вантажить список при відкритті, показує реальні дані. У чому причина?
+    text_en: "A Playwright 1.65 test mocks the API with `page.route`, yet the page, which loads a list when it opens, shows real data. What is the cause?"
+    code:
+      lang: ts
+      source: |
+        await page.goto('/fruits');
+        await page.route('**/api/fruits', route =>
+          route.fulfill({ json: [{ id: 1, name: 'Strawberry' }] }),
+        );
+    options:
+      - text: "Маршрут зареєстровано після `goto`, тож запит списку вже пішов у мережу; `page.route` потрібно викликати до дії, що його ініціює"
+        text_en: "The route is registered after `goto`, so the list request already went to the network; call `page.route` before the triggering action"
+        correct: true
+      - text: "`route.fulfill` лише записує відповідь, а віддати її сторінці можна тільки наступним викликом `route.continue()`"
+        text_en: "`route.fulfill` only records the response, and it can be given to the page only by a following `route.continue()` call"
+      - text: "Шаблон `**/api/fruits` не збігається з адресами, які мають origin, тому потрібен лише точний повний URL із доменом"
+        text_en: "The pattern `**/api/fruits` does not match addresses that have an origin, so only an exact full URL with the domain works"
+      - text: "`page.route` перехоплює лише запити, які надсилає `page.request`, а `fetch` із коду сторінки він не бачить"
+        text_en: "`page.route` intercepts only requests sent by `page.request` and does not see `fetch` calls made by the page's own code"
+    explanation: >
+      `page.route` впливає лише на запити, що виникли після його виклику, тому мок реєструють до `goto` або до кліку, який запускає запит. Шаблон `**/api/fruits` збігається з повними URL, а `route.fulfill` сам завершує запит відповіддю без `continue()`.
+    explanation_en: >
+      `page.route` affects only requests made after it is called, so register the mock before `goto` or before the click that triggers the request. The pattern `**/api/fruits` matches full URLs, and `route.fulfill` finishes the request with a response on its own, without `continue()`.
+    sources:
+      - https://playwright.dev/docs/mock
+      - https://playwright.dev/docs/network#handle-requests
+
+  - id: frontend-testing-019
+    level: middle
+    type: multiple
+    text: Які твердження про `waitFor` з `@testing-library/dom` правильні?
+    text_en: "Which statements about `waitFor` from `@testing-library/dom` are true?"
+    options:
+      - text: "Колбек повторюється, доки не перестане кидати помилку; повернення хибного значення повтору не викликає"
+        text_en: "The callback is retried until it stops throwing; returning a falsy value does not trigger a retry"
+        correct: true
+      - text: "Колбек може виконатися багато разів, тому клік чи інша дія з побічним ефектом у ньому небезпечні"
+        text_en: "The callback may run many times, so a click or another action with a side effect inside it is dangerous"
+        correct: true
+      - text: "Окрім повторів за інтервалом, колбек запускається знову при змінах DOM, які фіксує `MutationObserver`"
+        text_en: "Besides interval retries, the callback runs again on DOM changes detected by a `MutationObserver`"
+        correct: true
+      - text: "Повернення `false` із колбека означає «ще не готово» і запускає наступну спробу до кінця таймауту"
+        text_en: "Returning `false` from the callback means “not ready yet” and starts the next attempt until the timeout ends"
+      - text: "Колбек виконується рівно двічі: на початку й після першої зміни DOM; таймаут лише обмежує очікування"
+        text_en: "The callback runs exactly twice: at the start and after the first DOM change; the timeout only limits the wait"
+    explanation: >
+      `waitFor` перевіряє умову за інтервалом і при змінах DOM, а умовою вважається відсутність винятку, тому перевірку пишуть через `expect` усередині колбека. Через повтори в ньому не місце діям із побічними ефектами.
+    explanation_en: >
+      `waitFor` checks the condition on an interval and on DOM changes, and the condition is the absence of an exception, so the check is written with `expect` inside the callback. Because of the retries, actions with side effects do not belong in it.
+    sources:
+      - https://testing-library.com/docs/dom-testing-library/api-async/#waitfor
+
+  - id: frontend-testing-020
+    level: middle
+    type: single
+    text: Що поверне цей запит у Vitest 5 з `@testing-library/dom` і `jsdom`, і чому?
+    text_en: "What does this query return in Vitest 5 with `@testing-library/dom` and `jsdom`, and why?"
+    code:
+      lang: ts
+      source: |
+        document.body.innerHTML =
+          '<button style="display: none">Save</button>';
+
+        const btn = screen.queryByRole('button');
+    options:
+      - text: "`null`: `ByRole` типово ігнорує елементи, виключені з дерева доступності, а побачити їх можна з `{ hidden: true }`"
+        text_en: "`null`: `ByRole` ignores elements excluded from the accessibility tree by default, and you can find them with `{ hidden: true }`"
+        correct: true
+      - text: "Елемент `<button>`, бо `queryBy` шукає за DOM і не враховує CSS, тож `display: none` на результат не впливає"
+        text_en: "The `<button>` element, because `queryBy` searches the DOM and ignores CSS, so `display: none` does not affect the result"
+      - text: "Помилку `TestingLibraryElementError`, бо `queryBy` кидає виняток, якщо елемент є в DOM, але не видимий"
+        text_en: "A `TestingLibraryElementError`, because `queryBy` throws when the element is in the DOM but not visible"
+      - text: "`null`, бо `ByRole` у jsdom не знає про роль `button`, тож для цього потрібен явний атрибут `role=\"button\"`"
+        text_en: "`null`, because `ByRole` in jsdom does not know the `button` role, so an explicit `role=\"button\"` attribute is needed"
+    explanation: >
+      `ByRole` працює через дерево доступності, а приховані (`display: none`, `aria-hidden`) елементи з нього виключені, тому `queryByRole` дає `null`. Опція `hidden: true` включає їх у пошук. Неявну роль `button` jsdom-середовище виводить із тега, тож атрибут `role` не потрібен.
+    explanation_en: >
+      `ByRole` works through the accessibility tree, and hidden elements (`display: none`, `aria-hidden`) are excluded from it, so `queryByRole` gives `null`. The `hidden: true` option includes them in the search. The implicit `button` role is derived from the tag, so no `role` attribute is needed.
+    sources:
+      - https://testing-library.com/docs/queries/byrole/#hidden
+
+  - id: frontend-testing-021
+    level: senior
+    type: single
+    text: У Vitest 5 два тести в одному файлі імпортують модуль із лічильником. Другий падає з `expected 2 to be 1`, а окремо проходить. Чому і що робити?
+    text_en: "In Vitest 5 two tests in one file import a module with a counter. The second fails with `expected 2 to be 1` but passes alone. Why, and what should you do?"
+    code:
+      lang: ts
+      source: |
+        // counter.ts
+        let n = 0;
+        export const inc = () => ++n;
+
+        // counter.test.ts
+        import { inc } from './counter';
+        test('a', () => expect(inc()).toBe(1));
+        test('b', () => expect(inc()).toBe(1));
+    options:
+      - text: "Модуль виконується один раз на файл, тож стан ділять усі його тести; у кожному тесті скидають реєстр через `vi.resetModules()` і імпортують модуль динамічно"
+        text_en: "The module is evaluated once per file, so all its tests share the state; reset the registry with `vi.resetModules()` in each test and import the module dynamically"
+        correct: true
+      - text: "Vitest виконує тести одного файла паралельно в різних потоках, тому лічильник змінюють одночасно; `--no-file-parallelism` це виправляє"
+        text_en: "Vitest runs the tests of one file in parallel in different threads, so the counter is changed at the same time; `--no-file-parallelism` fixes it"
+      - text: "Кеш модулів Vitest не очищується лише для ES-модулів, тому достатньо перейменувати файл на `.cjs`, і лічильник скидатиметься"
+        text_en: "The Vitest module cache is not cleared only for ES modules, so renaming the file to `.cjs` is enough to make the counter reset"
+      - text: "Для скидання стану між тестами достатньо `vi.clearAllMocks()` у `beforeEach`, бо він очищає й змінні рівня модуля"
+        text_en: "`vi.clearAllMocks()` in `beforeEach` is enough to reset state between tests, because it also clears module-level variables"
+    explanation: >
+      Vitest ізолює тестові файли один від одного, але в межах файла кеш модулів спільний, тож змінна рівня модуля живе між тестами. `vi.resetModules()` очищає кеш, і наступний динамічний `import()` виконує модуль наново; статичний імпорт угорі файла перевиконати не можна. `clearAllMocks` стосується лише мок-функцій.
+    explanation_en: >
+      Vitest isolates test files from each other, but within one file the module cache is shared, so a module-level variable lives across tests. `vi.resetModules()` clears the cache and the next dynamic `import()` evaluates the module again; a static import at the top of the file cannot be re-evaluated. `clearAllMocks` only affects mock functions.
+    sources:
+      - https://vitest.dev/api/vi#vi-resetmodules
+      - https://vitest.dev/guide/parallelism
+
+  - id: frontend-testing-022
+    level: senior
+    type: single
+    text: "200 тестів Playwright 1.65 змінюють на сервері дані входу (кошик, налаштування). При `fullyParallel: true` і чотирьох worker-ах один спільний акаунт дає випадкові падіння. Що вибрати, не жертвуючи паралельністю?"
+    text_en: "200 Playwright 1.65 tests change server-side data of the logged-in account (cart, settings). With `fullyParallel: true` and four workers, one shared account causes random failures. What do you choose without sacrificing parallelism?"
+    options:
+      - text: "Окремий акаунт на кожен worker: worker-фікстура логіниться раз і бере обліковий запис за `testInfo.parallelIndex`"
+        text_en: "A separate account per worker: a worker fixture logs in once and picks the account by `testInfo.parallelIndex`"
+        correct: true
+      - text: "Один `storageState` зі setup-проєкту для всіх worker-ів, бо cookie сесії незмінні й тому дані на сервері не конфліктують"
+        text_en: "One `storageState` from a setup project for all workers, because session cookies are immutable and so server-side data does not conflict"
+      - text: "Збільшити `retries` до 3, бо повтор у свіжому worker-і відтворює початковий стан акаунта на сервері"
+        text_en: "Raise `retries` to 3, because a retry in a fresh worker restores the account's initial state on the server"
+      - text: "Задати `workers: 1`, бо один процес виконує тести послідовно, а решту паралельності забезпечує `fullyParallel`"
+        text_en: "Set `workers: 1`, because one process runs tests sequentially and `fullyParallel` provides the rest of the parallelism"
+    explanation: >
+      Спільний акаунт підходить, лише коли тести не змінюють стан на сервері. Якщо змінюють, документація Playwright радить акаунт на кожен паралельний worker: тести одного worker-а ідуть послідовно, тож не заважають одне одному. Повтори не відновлюють серверні дані, а `workers: 1` усуває паралельність.
+    explanation_en: >
+      A shared account works only when tests do not modify server-side state. When they do, the Playwright docs recommend one account per parallel worker: tests of one worker run one after another, so they do not interfere. Retries do not restore server data, and `workers: 1` removes parallelism.
+    sources:
+      - https://playwright.dev/docs/auth#moderate-one-account-per-parallel-worker
+
+  - id: frontend-testing-023
+    level: senior
+    type: multiple
+    text: Набір Playwright 1.65 у CI ділять на 4 машини через `--shard=x/4`. Які твердження правильні?
+    text_en: "A Playwright 1.65 suite in CI is split across 4 machines with `--shard=x/4`. Which statements are true?"
+    options:
+      - text: "Без `fullyParallel` шарди ділять цілі файли, тож нерівні за кількістю тестів файли дають нерівне навантаження"
+        text_en: "Without `fullyParallel` shards split whole files, so files with uneven numbers of tests give uneven load"
+        correct: true
+      - text: "З `fullyParallel: true` розподіл іде за окремими тестами, тому шарди завантажуються рівномірніше"
+        text_en: "With `fullyParallel: true` the split is by individual tests, so the shards are loaded more evenly"
+        correct: true
+      - text: "Щоб отримати один спільний звіт, на кожному шарді вмикають `blob`-репортер, а потім зливають через `merge-reports`"
+        text_en: "To get one combined report, enable the `blob` reporter on each shard and then combine them with `merge-reports`"
+        correct: true
+      - text: "Кожен шард сам дописує результати у спільний HTML-звіт, тож після завершення всіх шардів додаткове злиття не потрібне"
+        text_en: "Each shard appends its results to a shared HTML report itself, so no extra merging is needed after all shards finish"
+      - text: "Без `fullyParallel` тести одного файла розкидаються між шардами за порядком, тому розмір файлів на баланс не впливає"
+        text_en: "Without `fullyParallel` the tests of one file are spread across shards in order, so file size does not affect the balance"
+    explanation: >
+      Гранулярність шардингу залежить від `fullyParallel`: без нього це файл, з ним окремий тест. Кожен шард запускається окремо й має власний звіт, тому для спільного HTML-звіту blob-звіти шардів збирають в одну теку й зливають командою `merge-reports`.
+    explanation_en: >
+      The sharding granularity depends on `fullyParallel`: a file without it, an individual test with it. Each shard runs separately and has its own report, so for one HTML report you gather the blob reports of the shards in one folder and merge them with `merge-reports`.
+    sources:
+      - https://playwright.dev/docs/test-sharding#balancing-shards
+      - https://playwright.dev/docs/test-sharding#merge-reports-cli
+
+  - id: frontend-testing-024
+    level: senior
+    type: single
+    text: Компоненти ходять в API через власну обгортку над `fetch` (заголовки, розбір відповіді, помилки). Команда обирає між `vi.mock('./api')` і MSW у Vitest. Який аргумент за MSW правильний?
+    text_en: "Components reach the API through a custom `fetch` wrapper (headers, response parsing, errors). The team chooses between `vi.mock('./api')` and MSW in Vitest. Which argument for MSW is correct?"
+    options:
+      - text: "MSW перехоплює вихідні запити на мережевому рівні, тож справжня обгортка виконується, а обробники можна перевикористовувати в Node і браузері"
+        text_en: "MSW intercepts outgoing requests at the network level, so the real wrapper runs, and the same handlers can be reused in Node and the browser"
+        correct: true
+      - text: "MSW перевіряє відповіді проти справжнього сервера, тому розбіжність контракту з бекендом виявляється без запуску e2e-тестів"
+        text_en: "MSW checks responses against the real server, so a contract mismatch with the backend is detected without running e2e tests"
+      - text: "MSW швидший за `vi.mock`, бо обробники виконуються без запиту, а обгортка над `fetch` у тесті взагалі не викликається"
+        text_en: "MSW is faster than `vi.mock`, because handlers run without any request and the `fetch` wrapper is not called in the test at all"
+      - text: "MSW працює лише в браузері через Service Worker, тому в Vitest із Node його використовують лише в browser mode"
+        text_en: "MSW works only in the browser through a Service Worker, so in Vitest on Node it is used only in browser mode"
+    explanation: >
+      MSW описує поведінку сервера й підміняє мережу, а не модуль, тому в тесті виконуються обгортка, заголовки й обробка помилок. Обробники однакові для Node-тестів, браузера й розробки. `vi.mock('./api')` пропускає цей код, але й не гарантує збіг контракту з реальним бекендом: MSW його теж не перевіряє.
+    explanation_en: >
+      MSW describes server behavior and replaces the network rather than a module, so the wrapper, headers, and error handling run in the test. The handlers are the same for Node tests, the browser, and development. `vi.mock('./api')` skips that code, and neither approach guarantees a contract match with the real backend: MSW does not check it either.
+    sources:
+      - https://mswjs.io/docs/philosophy
+      - https://mswjs.io/docs/comparison

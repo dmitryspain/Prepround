@@ -390,3 +390,396 @@ questions:
     sources:
       - https://nodejs.org/api/typescript.html
       - https://www.typescriptlang.org/tsconfig/#erasableSyntaxOnly
+
+  - id: typescript-013
+    level: junior
+    type: single
+    text: Який рядок дасть помилку компіляції (`strict`)?
+    text_en: "Which line produces a compile error (`strict`)?"
+    code:
+      lang: typescript
+      source: |
+        const a = 'x';
+        let b = 'x';
+
+        const c: 'x' = a;   // (1)
+        const d: 'x' = b;   // (2)
+        const e: string = a; // (3)
+    options:
+      - text: "Лише (2): `let` розширює вивідний тип до `string`, а `string` не присвоюється літеральному `'x'`"
+        text_en: "Only (2): `let` widens the inferred type to `string`, and `string` is not assignable to the literal `'x'`"
+        correct: true
+      - text: "Лише (1): змінна `a` має тип `string`, тож вузький літеральний тип їй не підходить"
+        text_en: "Only (1): variable `a` has type `string`, so a narrow literal type does not fit it"
+      - text: "Рядки (2) і (3): літеральний тип `'x'` не можна присвоїти ширшому типу `string`"
+        text_en: "Lines (2) and (3): the literal type `'x'` cannot be assigned to the wider type `string`"
+      - text: "Жоден: рядкові літерали в TypeScript завжди мають тип `string` і взаємно сумісні"
+        text_en: "None: string literals in TypeScript always have type `string` and are mutually compatible"
+    explanation: >
+      Для `const` компілятор виводить найвужчий тип `'x'`, бо значення не зміниться. Для `let` виводиться `string`, адже змінній потім можуть присвоїти інший рядок.
+      Присвоєння вужчого типу до ширшого, як у (3), завжди дозволене, а в зворотний бік — ні.
+    explanation_en: >
+      For `const`, the compiler infers the narrowest type `'x'`, since the value cannot change. For `let` it infers `string`, because another
+      string may be assigned later. Assigning a narrower type to a wider one, as in (3), is always allowed, but not the other way round.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#literal-types
+      - https://www.typescriptlang.org/docs/handbook/type-inference.html
+
+  - id: typescript-014
+    level: junior
+    type: single
+    text: Що скаже компілятор щодо цього коду (`strict`)?
+    text_en: "What will the compiler report for this code (`strict`)?"
+    code:
+      lang: typescript
+      source: |
+        const pair: [string, number] = ['age', 30];
+
+        const label = pair[0];
+        const extra = pair[2];
+    options:
+      - text: "Помилка в останньому рядку: кортеж довжиною 2 не має елемента з індексом 2"
+        text_en: "Error on the last line: a tuple of length 2 has no element at index 2"
+        correct: true
+      - text: "Помилка в першому рядку: масив не може містити водночас `string` і `number`"
+        text_en: "Error on the first line: an array cannot hold both `string` and `number`"
+      - text: "Помилок немає: `extra` отримає тип `string | number | undefined` як елемент масиву"
+        text_en: "No errors: `extra` gets type `string | number | undefined`, like an array element"
+      - text: "Помилка в рядку з `label`: за індексом 0 кортеж повертає `string | number`, а не `string`"
+        text_en: "Error on the `label` line: at index 0 a tuple gives `string | number`, not `string`"
+    explanation: >
+      Кортеж має фіксовану довжину й окремий тип для кожної позиції, тому `pair[0]` — це `string`, а `pair[2]` не існує, і компілятор це відстежує.
+      Звичайний масив `(string | number)[]` таких обмежень не мав би.
+    explanation_en: >
+      A tuple has a fixed length and a separate type for each position, so `pair[0]` is `string` and `pair[2]` does not exist, and the
+      compiler tracks this. A regular `(string | number)[]` array would have no such restrictions.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/objects.html#tuple-types
+
+  - id: typescript-015
+    level: junior
+    type: multiple
+    text: Які твердження про generics у TypeScript правильні?
+    text_en: "Which statements about generics in TypeScript are true?"
+    options:
+      - text: "У виклику `identity(5)` аргумент типу `T` зазвичай виводиться з типу переданого значення"
+        text_en: "In the call `identity(5)`, the type argument `T` is usually inferred from the type of the passed value"
+        correct: true
+      - text: "Обмеження `T extends { length: number }` дозволяє звертатися до `x.length` усередині функції"
+        text_en: "The constraint `T extends { length: number }` lets you access `x.length` inside the function"
+        correct: true
+      - text: "Параметр типу після компіляції стирається, тому `new T()` усередині generic-функції неможливий"
+        text_en: "A type parameter is erased after compilation, so `new T()` inside a generic function is impossible"
+        correct: true
+      - text: "Параметр типу без обмеження все одно дозволяє читати `x.length`, якщо виклик передає рядок"
+        text_en: "An unconstrained type parameter still lets you read `x.length` if the call passes a string"
+      - text: "Кожен виклик generic-функції зобов'язаний явно вказувати аргумент типу в кутових дужках"
+        text_en: "Every call of a generic function must explicitly specify the type argument in angle brackets"
+    explanation: >
+      Функція перевіряється один раз за обмеженням параметра типу, а не за конкретним викликом, тому без `extends` компілятор не знає про `length`.
+      Аргумент типу найчастіше виводиться сам, а в результаті компіляції `T` не лишається, тож створити екземпляр за ним не можна.
+    explanation_en: >
+      The function is checked once against the type parameter's constraint, not against a specific call, so without `extends` the compiler
+      knows nothing about `length`. The type argument is usually inferred, and `T` does not survive compilation, so you cannot create an
+      instance from it.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/generics.html#generic-constraints
+      - https://www.typescriptlang.org/docs/handbook/2/generics.html#hello-world-of-generics
+
+  - id: typescript-016
+    level: junior
+    type: single
+    text: Який тип матиме `R`?
+    text_en: "What type will `R` have?"
+    code:
+      lang: typescript
+      source: |
+        function makeUser() {
+          return { id: 1, name: 'Ann' };
+        }
+
+        type R = ReturnType<typeof makeUser>;
+    options:
+      - text: "`{ id: number; name: string }`: тип значення, яке повертає функція, виведений з її тіла"
+        text_en: "`{ id: number; name: string }`: the type of the value the function returns, inferred from its body"
+        correct: true
+      - text: "`() => { id: number; name: string }`: `typeof` дає тип самої функції, і `R` його зберігає"
+        text_en: "`() => { id: number; name: string }`: `typeof` gives the type of the function itself, and `R` keeps it"
+      - text: "`{ id: 1; name: 'Ann' }`: повернений літерал зберігає точні значення полів"
+        text_en: "`{ id: 1; name: 'Ann' }`: the returned literal keeps the exact field values"
+      - text: "Помилка: `typeof` працює лише зі змінними, до функції його застосувати не можна"
+        text_en: "Error: `typeof` works only with variables, and cannot be applied to a function"
+    explanation: >
+      У позиції типу `typeof makeUser` дає тип функції, а `ReturnType` дістає з нього тип результату. Властивості об'єктного літерала розширюються
+      до `number` і `string`, бо вони змінювані. Функція — теж значення, тож `typeof` до неї застосовується.
+    explanation_en: >
+      In a type position, `typeof makeUser` gives the function's type, and `ReturnType` extracts the result type from it. The properties of
+      an object literal are widened to `number` and `string` because they are mutable. A function is a value too, so `typeof` applies to it.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/utility-types.html#returntypetype
+      - https://www.typescriptlang.org/docs/handbook/2/typeof-types.html
+
+  - id: typescript-017
+    level: middle
+    type: single
+    text: Який тип матиме `G` і що скаже компілятор щодо `g.name`?
+    text_en: "What type will `G` have, and what will the compiler say about `g.name`?"
+    code:
+      lang: typescript
+      source: |
+        type Getters<T> = {
+          [K in keyof T as `get${Capitalize<K & string>}`]: () => T[K];
+        };
+
+        type G = Getters<{ name: string; age: number }>;
+        declare const g: G;
+
+        g.name;
+    options:
+      - text: "`G` має `getName(): string` і `getAge(): number`; `g.name` — помилка, бо ключі перейменовано"
+        text_en: "`G` has `getName(): string` and `getAge(): number`; `g.name` is an error because the keys were renamed"
+        correct: true
+      - text: "`G` має `name`, `age`, `getName` і `getAge`: `as` лише додає нові ключі до наявних"
+        text_en: "`G` has `name`, `age`, `getName`, and `getAge`: `as` only adds new keys to the existing ones"
+      - text: "`G` має `name: string` і `age: number`, а `as` змінює лише назви ключів у повідомленнях про помилки"
+        text_en: "`G` has `name: string` and `age: number`, and `as` changes key names only in error messages"
+      - text: "Помилка в оголошенні `Getters`: шаблонні літеральні типи не можна застосовувати до `keyof T`"
+        text_en: "Error in the `Getters` declaration: template literal types cannot be applied to `keyof T`"
+    explanation: >
+      Клауза `as` у mapped type перетворює кожен ключ: тут `name` стає `getName`, а `age` — `getAge`, і початкових ключів у результаті немає.
+      Перетин `K & string` потрібен, бо `keyof T` може містити `number` і `symbol`, які `Capitalize` не приймає.
+    explanation_en: >
+      The `as` clause in a mapped type transforms each key: here `name` becomes `getName` and `age` becomes `getAge`, and the original keys
+      are not in the result. The `K & string` intersection is needed because `keyof T` may include `number` and `symbol`, which
+      `Capitalize` does not accept.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as
+
+  - id: typescript-018
+    level: middle
+    type: multiple
+    text: Які твердження про користувацькі type guards (`x is T`) і `asserts` правильні?
+    text_en: "Which statements about user-defined type guards (`x is T`) and `asserts` are true?"
+    options:
+      - text: "Після `if (isStr(v))` у гілці `then` змінна `v` звужується до `string`, а в `else` цей тип з неї прибирається"
+        text_en: "After `if (isStr(v))`, variable `v` is narrowed to `string` in the `then` branch, and that type is removed from it in `else`"
+        correct: true
+      - text: "Компілятор не перевіряє тіло функції з предикатом: вона може повертати `true` для будь-якого значення"
+        text_en: "The compiler does not check the body of a predicate function: it may return `true` for any value"
+        correct: true
+      - text: "Після виклику функції з `asserts x is number` змінна `x` вважається `number` до кінця області видимості"
+        text_en: "After calling a function with `asserts x is number`, variable `x` is treated as `number` for the rest of the scope"
+        correct: true
+      - text: "Тіло функції `x is string` компілятор перевіряє й відхиляє, якщо вона може повернути `true` для числа"
+        text_en: "The compiler checks the body of an `x is string` function and rejects it if it can return `true` for a number"
+      - text: "`instanceof` звужує значення до інтерфейсу, бо порівнює структуру об'єкта під час виконання"
+        text_en: "`instanceof` narrows a value to an interface because it compares the object's structure at run time"
+    explanation: >
+      Предикат типу — це обіцянка автора функції: компілятор їй вірить і не доводить, тож помилка в тілі дає хибне звуження. `asserts` працює так само,
+      але звужує після виклику, а не в гілці. `instanceof` вимагає конструктор, а інтерфейс після компіляції зникає, тому з ним він не використовується.
+    explanation_en: >
+      A type predicate is a promise by the function's author: the compiler trusts it and does not prove it, so a mistake in the body gives
+      wrong narrowing. `asserts` works the same way but narrows after the call rather than in a branch. `instanceof` needs a constructor, and
+      an interface disappears after compilation, so it cannot be used with one.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/narrowing.html#using-type-predicates
+      - https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#assertion-functions
+
+  - id: typescript-019
+    level: middle
+    type: single
+    text: Що скаже компілятор щодо цього коду з `strict` і `noUncheckedIndexedAccess`?
+    text_en: "What will the compiler report for this code with `strict` and `noUncheckedIndexedAccess`?"
+    code:
+      lang: typescript
+      source: |
+        const names: string[] = [];
+        const first = names[0];
+
+        first.toUpperCase();
+    options:
+      - text: "Помилка: `names[0]` тепер має тип `string | undefined`, бо індекс може вийти за межі масиву"
+        text_en: "Error: `names[0]` now has type `string | undefined`, because the index may be out of bounds"
+        correct: true
+      - text: "Помилки немає: `names` оголошено як `string[]`, тож кожен елемент за індексом має тип `string`"
+        text_en: "No error: `names` is declared as `string[]`, so every element by index has type `string`"
+      - text: "Помилка в першому рядку: порожній масив не можна присвоїти змінній типу `string[]` з цим прапорцем"
+        text_en: "Error on the first line: an empty array cannot be assigned to a `string[]` variable with this flag"
+      - text: "Помилки немає, але `first` має тип `string | null`, що компілятор перевіряє лише під час виконання"
+        text_en: "No error, but `first` has type `string | null`, which the compiler checks only at run time"
+    explanation: >
+      Без цього прапорця індексний доступ до `string[]` повертає `string`, навіть якщо елемента немає. `noUncheckedIndexedAccess` додає до результату
+      `undefined`, тому перед `toUpperCase` потрібна перевірка. Прапорець не входить у `strict` і вмикається окремо.
+    explanation_en: >
+      Without this flag, index access on `string[]` returns `string` even when the element is missing. `noUncheckedIndexedAccess` adds
+      `undefined` to the result, so a check is needed before `toUpperCase`. The flag is not part of `strict` and is enabled separately.
+    sources:
+      - https://www.typescriptlang.org/tsconfig/#noUncheckedIndexedAccess
+
+  - id: typescript-020
+    level: middle
+    type: single
+    text: Який тип матиме `e`?
+    text_en: "What type will `e` have?"
+    code:
+      lang: typescript
+      source: |
+        type Elem<T> = T extends (infer U)[] ? U : never;
+
+        declare const e: Elem<string[] | number>;
+    options:
+      - text: "`string`: умовний тип розподіляється, `string[]` дає `string`, а `number` — `never`, що зникає з об'єднання"
+        text_en: "`string`: the type distributes; `string[]` gives `string`, `number` gives `never`, which vanishes"
+        correct: true
+      - text: "`never`: об'єднання як ціле не є масивом, тож вибирається гілка `never`"
+        text_en: "`never`: the union as a whole is not an array, so the `never` branch is chosen"
+      - text: "`string | number`: для `number` умова не виконується, і він лишається в результаті без змін"
+        text_en: "`string | number`: for `number` the condition fails, and it stays in the result unchanged"
+      - text: "`string[] | number`: `infer U` лише оголошує змінну і не змінює вихідний тип"
+        text_en: "`string[] | number`: `infer U` only declares a variable and does not change the original type"
+    explanation: >
+      `infer U` захоплює тип елемента, коли `T` є масивом. Оскільки `T` тут «голий» параметр, умовний тип обробляє кожен член об'єднання окремо, а `never`
+      в об'єднанні зникає. У гілці `false` для `number` повертається саме `never`, а не `number`.
+    explanation_en: >
+      `infer U` captures the element type when `T` is an array. Since `T` is a "naked" parameter here, the conditional type handles each
+      union member separately, and `never` disappears from a union. The `false` branch for `number` returns `never`, not `number`.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types
+      - https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#distributive-conditional-types
+
+  - id: typescript-021
+    level: senior
+    type: single
+    text: Які рядки дадуть помилку компіляції (`strict`) і що відбувається з `__brand` у виконанні?
+    text_en: "Which lines produce a compile error (`strict`), and what happens to `__brand` at run time?"
+    code:
+      lang: typescript
+      source: |
+        type UserId = string & { readonly __brand: 'UserId' };
+        type OrderId = string & { readonly __brand: 'OrderId' };
+
+        declare const uid: UserId;
+
+        const oid: OrderId = uid;   // (1)
+        const s: string = uid;      // (2)
+        const u2: UserId = 'abc';   // (3)
+    options:
+      - text: "(1) і (3); (2) проходить, бо `UserId` — підтип `string`; поле `__brand` у виконанні не існує"
+        text_en: "(1) and (3); (2) passes because `UserId` is a subtype of `string`; the `__brand` field does not exist at run time"
+        correct: true
+      - text: "Лише (3): типи `UserId` і `OrderId` структурно однакові, тож (1) проходить; `__brand` лишається в об'єкті"
+        text_en: "Only (3): `UserId` and `OrderId` are structurally identical, so (1) passes; `__brand` stays on the object"
+      - text: "(1), (2) і (3): перетин із об'єктним типом робить значення несумісним зі звичайним `string`"
+        text_en: "(1), (2), and (3): an intersection with an object type makes the value incompatible with a plain `string`"
+      - text: "Лише (1): рядковий літерал `'abc'` завжди сумісний з будь-яким брендованим типом на основі `string`"
+        text_en: "Only (1): the string literal `'abc'` is always compatible with any branded type based on `string`"
+    explanation: >
+      Поля `__brand` мають різні літеральні типи, тому `UserId` не присвоюється до `OrderId`, а звичайний рядок не має цього поля й теж відхиляється.
+      Навпаки, `UserId` лишається `string`, тож (2) проходить. Бренд існує лише в системі типів, значення у виконанні — звичайний рядок.
+    explanation_en: >
+      The `__brand` fields have different literal types, so `UserId` is not assignable to `OrderId`, and a plain string lacks the field
+      and is rejected too. Conversely, `UserId` is still a `string`, so (2) passes. The brand exists only in the type system, and the
+      run-time value is an ordinary string.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/objects.html#intersection-types
+      - https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions
+
+  - id: typescript-022
+    level: senior
+    type: multiple
+    text: Які твердження про `import type`, `verbatimModuleSyntax` і `isolatedModules` правильні?
+    text_en: "Which statements about `import type`, `verbatimModuleSyntax`, and `isolatedModules` are true?"
+    options:
+      - text: "`import type { User } from './types'` повністю стирається й не лишає в JS-виводі жодного імпорту"
+        text_en: "`import type { User } from './types'` is fully erased and leaves no import in the JS output"
+        correct: true
+      - text: "З `verbatimModuleSyntax` імпорт інтерфейсу без `type` дає помилку (TS1484), бо імпорти зберігаються буквально"
+        text_en: "With `verbatimModuleSyntax`, importing an interface without `type` is an error (TS1484), because imports are preserved literally"
+        correct: true
+      - text: "З `isolatedModules` повторний експорт типу `export { User } from './types'` вимагає `export type`"
+        text_en: "With `isolatedModules`, re-exporting a type with `export { User } from './types'` requires `export type`"
+        correct: true
+      - text: "З `verbatimModuleSyntax` рядок `import { type User, x }` прибирає з виводу весь імпорт разом з `x`"
+        text_en: "With `verbatimModuleSyntax`, the line `import { type User, x }` removes the whole import from the output, including `x`"
+      - text: "`isolatedModules` вимикає перевірку типів, щоб кожен файл можна було компілювати без решти проєкту"
+        text_en: "`isolatedModules` turns off type checking so each file can be compiled without the rest of the project"
+    explanation: >
+      Транспілятору, що бачить один файл, невідомо, чи `User` — тип, тому такі прапорці вимагають явних маркерів `type`. З маркером `type` прибирається лише
+      цей специфікатор: імпорт зі значенням `x` лишається. Перевірку типів `isolatedModules` не вимикає, а лише додає обмеження на синтаксис.
+    explanation_en: >
+      A transpiler that sees one file cannot know whether `User` is a type, so these flags require explicit `type` markers. With the `type`
+      marker only that specifier is dropped: the import with the value `x` stays. `isolatedModules` does not turn off type checking; it only
+      adds syntax restrictions.
+    sources:
+      - https://www.typescriptlang.org/tsconfig/#verbatimModuleSyntax
+      - https://www.typescriptlang.org/tsconfig/#isolatedModules
+
+  - id: typescript-023
+    level: senior
+    type: single
+    text: Які типи матимуть `r1` і `r2` (TypeScript 7.0, `strict`)?
+    text_en: "What types will `r1` and `r2` have (TypeScript 7.0, `strict`)?"
+    code:
+      lang: typescript
+      source: |
+        function plain<T>(x: T) { return x; }
+        function narrow<const T>(x: T) { return x; }
+
+        const r1 = plain({ k: ['a', 'b'] });
+        const r2 = narrow({ k: ['a', 'b'] });
+    options:
+      - text: "`r1`: `{ k: string[] }`; `r2`: `{ readonly k: readonly ['a', 'b'] }`: `const T` діє як `as const`"
+        text_en: "`r1`: `{ k: string[] }`; `r2`: `{ readonly k: readonly ['a', 'b'] }`: `const T` acts like `as const`"
+        correct: true
+      - text: "Обидва `{ k: string[] }`: модифікатор `const` на параметрі типу змінює лише помилки"
+        text_en: "Both `{ k: string[] }`: the `const` modifier on a type parameter changes only error messages"
+      - text: "`r1`: `{ k: ['a', 'b'] }`; `r2`: `{ k: string[] }`: без `const` літерали зберігаються точніше"
+        text_en: "`r1`: `{ k: ['a', 'b'] }`; `r2`: `{ k: string[] }`: without `const`, literals are preserved more precisely"
+      - text: "Помилка в оголошенні `narrow`: `const` дозволений лише для параметрів значень, не типів"
+        text_en: "Error in the `narrow` declaration: `const` is allowed only for value parameters, not type parameters"
+    explanation: >
+      Без `const` вивід для літерала об'єкта розширює рядки до `string`, а масив лишається змінним. Модифікатор `const T` змушує вивід поводитися так, ніби
+      аргумент записано з `as const`: усі властивості стають `readonly`, а масив — кортежем літералів. Так функція зберігає точні типи без `as const` у кожному виклику.
+    explanation_en: >
+      Without `const`, inference for an object literal widens strings to `string`, and the array stays mutable. The `const T` modifier makes
+      inference behave as if the argument were written with `as const`: all properties become `readonly` and the array a tuple of
+      literals. This way the function keeps exact types without `as const` at every call.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#const-type-parameters
+
+  - id: typescript-024
+    level: senior
+    type: single
+    text: Що скаже компілятор щодо останнього рядка (`strict`) і як це виправити?
+    text_en: "What will the compiler report for the last line (`strict`), and how can it be fixed?"
+    code:
+      lang: typescript
+      source: |
+        function parse(x: string): string[];
+        function parse(x: number): number;
+        function parse(x: string | number): string[] | number {
+          return typeof x === 'string' ? x.split(',') : x;
+        }
+
+        declare const input: string | number;
+        const r = parse(input);
+    options:
+      - text: "Помилка: жодна сигнатура окремо не приймає `string | number`; додати третю перевантажену сигнатуру з об'єднанням"
+        text_en: "Error: no single signature accepts `string | number`; add a third overload signature that takes the union"
+        correct: true
+      - text: "Помилки немає: сигнатура реалізації приймає `string | number`, тож виклик з об'єднанням через неї проходить"
+        text_en: "No error: the implementation signature accepts `string | number`, so a call with the union goes through it"
+      - text: "Помилки немає, а `r` отримає тип першого перевантаження `string[]`, бо перше збіжне вибирається завжди"
+        text_en: "No error, and `r` gets the first overload's type `string[]`, because the first matching one is always chosen"
+      - text: "Помилка в оголошенні: сигнатуру реалізації треба позначити `any`, інакше сигнатури перевантажень не збігаються"
+        text_en: "Error in the declaration: the implementation signature must be marked `any`, otherwise the overload signatures do not match"
+    explanation: >
+      Сигнатура реалізації ззовні невидима: викликати можна лише оголошені перевантаження, і компілятор пробує кожне окремо за аргументом цілком. Об'єднання
+      не підходить ні до `string`, ні до `number`, тому потрібна ще одна перевантажена сигнатура, яка його приймає й повертає `string[] | number`.
+    explanation_en: >
+      The implementation signature is invisible from outside: only the declared overloads can be called, and the compiler tries each one
+      against the whole argument. The union fits neither `string` nor `number`, so another overload that accepts it and returns
+      `string[] | number` is needed.
+    sources:
+      - https://www.typescriptlang.org/docs/handbook/2/functions.html#overload-signatures-and-the-implementation-signature
+      - https://www.typescriptlang.org/docs/handbook/2/functions.html#function-overloads

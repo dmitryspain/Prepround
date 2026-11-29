@@ -360,3 +360,329 @@ questions:
       An `opacity` value below 1 creates a stacking context, and the menu's `z-index` only counts inside it. Outwardly `.header` behaves as a positioned element at level 0, so the banner with `z-index: 1` is above it. The fix is to avoid creating a context on `.header`, or to raise the `z-index` of `.header` itself.
     sources:
       - https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Understanding_z-index/Stacking_context
+
+  - id: html-css-013
+    level: junior
+    type: single
+    text: 'Яке значення `alt` слід поставити чисто декоративній іконці-прикрасі `<img>`, яка не несе інформації?'
+    text_en: 'What `alt` value should a purely decorative `<img>` ornament that carries no information have?'
+    options:
+      - text: Порожній рядок `alt=""`, щоб скринридер пропустив зображення
+        text_en: An empty string `alt=""`, so the screen reader skips the image
+        correct: true
+      - text: Назва файлу, наприклад `alt="divider-icon.svg"`, щоб користувач знав, що там є картинка
+        text_en: The file name, such as `alt="divider-icon.svg"`, so the user knows a picture is there
+      - text: Атрибут `alt` взагалі не додавати, бо для декоративних зображень він заборонений
+        text_en: Omit `alt` altogether, because it is forbidden for decorative images
+      - text: Слово `alt="image"`, щоб скринридер повідомив про наявність зображення
+        text_en: The word `alt="image"`, so the screen reader announces that an image is present
+    explanation: >
+      Порожній `alt` сигналізує, що зображення — прикраса, і допоміжні технології можуть його пропустити. Якщо `alt` взагалі немає, скринридер може озвучити ім'я файлу, а це шум для користувача.
+    explanation_en: >
+      An empty `alt` signals that the image is decoration, and assistive technologies may skip it. If `alt` is missing entirely, a screen reader may read out the file name, which is noise for the user.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img#alt
+      - https://www.w3.org/WAI/tutorials/images/decorative/
+
+  - id: html-css-014
+    level: junior
+    type: single
+    text: Яким буде обчислений `font-size` елемента `.b` (в px)?
+    text_en: What will the computed `font-size` of `.b` be (in px)?
+    code:
+      lang: css
+      source: |
+        html { font-size: 20px; }
+        .a   { font-size: 2rem; }
+        .a .b { font-size: 1.5em; }
+        /* <div class="a"><p class="b">Text</p></div> */
+    options:
+      - text: 60px
+        text_en: 60px
+        correct: true
+      - text: 30px
+        text_en: 30px
+      - text: 40px
+        text_en: 40px
+      - text: 24px
+        text_en: 24px
+    explanation: >
+      `rem` відлічується від кореневого елемента: `.a` має 2 × 20 = 40px. `em` у властивості `font-size` рахується від `font-size` батька, тож `.b` має 1,5 × 40 = 60px. 30px вийшло б, якби `1.5em` рахувалося від кореня.
+    explanation_en: >
+      `rem` is relative to the root element: `.a` is 2 × 20 = 40px. In the `font-size` property, `em` is relative to the parent's `font-size`, so `.b` is 1.5 × 40 = 60px. 30px would be the result if `1.5em` were based on the root.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/length#relative_length_units_based_on_font
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/font-size
+
+  - id: html-css-015
+    level: junior
+    type: multiple
+    text: Які твердження про заголовки `<h1>`–`<h6>` правильні?
+    text_en: Which statements about the `<h1>`–`<h6>` headings are true?
+    options:
+      - text: Рівень заголовка визначає місце в ієрархії змісту, а розмір тексту задають стилями CSS
+        text_en: The heading level reflects its place in the content hierarchy, while text size is set with CSS
+        correct: true
+      - text: Скринридери вміють показувати список заголовків сторінки, за яким користувач швидко навігує
+        text_en: Screen readers can list the headings of a page so the user can navigate quickly
+        correct: true
+      - text: Рівні краще не пропускати, наприклад не переходити від `<h2>` одразу до `<h4>`
+        text_en: Levels are best not skipped, for example going straight from `<h2>` to `<h4>`
+        correct: true
+      - text: '`<h4>` потрібно брати тоді, коли треба дрібніший за `<h3>` шрифт, навіть без підрозділу'
+        text_en: '`<h4>` should be used whenever a smaller font than `<h3>` is needed, even without a subsection'
+      - text: '`<b>` у великому розмірі шрифту дає скринридеру той самий сигнал, що й `<h2>`'
+        text_en: '`<b>` in a large font size gives a screen reader the same signal as `<h2>`'
+    explanation: >
+      Заголовки описують структуру документа, а не вигляд: рівень вибирають за ієрархією, а розмір налаштовують у CSS. Користувачі скринридерів навігують за списком заголовків, тому пропуски рівнів плутають. Стилізований `<b>` не експонується як заголовок.
+    explanation_en: >
+      Headings describe document structure, not appearance: the level is chosen by hierarchy and the size is set in CSS. Screen reader users navigate by the heading list, so skipped levels are confusing. A styled `<b>` is not exposed as a heading.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/Heading_Elements
+      - https://www.w3.org/WAI/tutorials/page-structure/headings/
+
+  - id: html-css-016
+    level: junior
+    type: single
+    text: Що станеться з `.menu` у вікні шириною рівно 600px?
+    text_en: What happens to `.menu` in a viewport exactly 600px wide?
+    code:
+      lang: css
+      source: |
+        .menu { display: none; }
+
+        @media (min-width: 600px) {
+          .menu { display: block; }
+        }
+    options:
+      - text: 'Меню показано, бо `min-width: 600px` включає значення 600px'
+        text_en: 'The menu is shown, because `min-width: 600px` includes the value 600px'
+        correct: true
+      - text: Меню приховане, бо `min-width` вимагає ширину строго більшу за 600px
+        text_en: The menu is hidden, because `min-width` requires a width strictly greater than 600px
+      - text: Меню показано лише у вікнах вужчих за 600px, бо `min-width` задає верхню межу
+        text_en: The menu is shown only in viewports narrower than 600px, because `min-width` sets an upper bound
+      - text: Правило ігнорується, бо медіазапит у цьому записі потребує ще й `screen`
+        text_en: The rule is ignored, because the media query in this form also requires `screen`
+    explanation: >
+      `min-width: 600px` еквівалентне `width >= 600px`, межа включена. Тип носія `screen` необов'язковий: без нього запит застосовується до всіх типів носіїв.
+    explanation_en: >
+      `min-width: 600px` is equivalent to `width >= 600px`, so the boundary is included. The `screen` media type is optional: without it the query applies to all media types.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/@media/width
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_media_queries/Using_media_queries
+
+  - id: html-css-017
+    level: middle
+    type: single
+    text: 'У стилях задано лише `button:focus-visible { outline: 3px solid blue; }`. Користувач Tab-ом дійшов до кнопки, а іншу таку саму кнопку натиснув мишею. Що він побачить за типової евристики браузера?'
+    text_en: 'The only focus style is `button:focus-visible { outline: 3px solid blue; }`. A user reached one button with Tab and clicked another identical button with the mouse. What will they see with the typical browser heuristic?'
+    options:
+      - text: Синя рамка на кнопці після Tab, а після кліку мишею зазвичай без неї
+        text_en: A blue outline on the button reached with Tab, and typically none after the mouse click
+        correct: true
+      - text: Синя рамка на обох кнопках, бо обидві отримали фокус
+        text_en: A blue outline on both buttons, because both received focus
+      - text: Синя рамка лише після кліку мишею, бо Tab-фокус стилізує окремий `:focus-within`
+        text_en: A blue outline only after the mouse click, because Tab focus is styled by a separate `:focus-within`
+      - text: Жодної рамки, бо `:focus-visible` застосовується лише до текстових полів
+        text_en: No outline at all, because `:focus-visible` applies only to text fields
+    explanation: >
+      `:focus-visible` збігається з елементом у фокусі лише тоді, коли браузер вважає, що користувачу треба показати, де фокус. Для кнопки після кліку мишею зазвичай ні, а після клавіатурної навігації так. Окремий селектор `:focus` збігся б в обох випадках.
+    explanation_en: >
+      `:focus-visible` matches a focused element only when the browser decides the user needs to see where focus is. For a button that is usually not the case after a mouse click, but it is after keyboard navigation. The plain `:focus` selector would match in both cases.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible
+      - https://www.w3.org/TR/selectors-4/#the-focus-visible-pseudo
+
+  - id: html-css-018
+    level: middle
+    type: multiple
+    text: Які твердження про атрибути ARIA на звичайних елементах правильні?
+    text_en: Which statements about ARIA attributes on ordinary elements are true?
+    options:
+      - text: '`role="button"` на `<div>` змінює лише те, що бачить скринридер, а фокус і реакцію на Enter треба додати окремо'
+        text_en: '`role="button"` on a `<div>` changes only what a screen reader sees, so focus and Enter handling must be added separately'
+        correct: true
+      - text: '`aria-hidden="true"` прибирає елемент із дерева доступності, але не робить його нефокусованим'
+        text_en: '`aria-hidden="true"` removes the element from the accessibility tree but does not make it unfocusable'
+        correct: true
+      - text: '`aria-label` на `<button>` задає йому доступне ім''я замість тексту всередині'
+        text_en: '`aria-label` on a `<button>` sets its accessible name instead of the text inside'
+        correct: true
+      - text: '`aria-label` показує підказку при наведенні миші так само, як атрибут `title`'
+        text_en: '`aria-label` shows a tooltip on mouse hover the same way the `title` attribute does'
+      - text: '`role="button"` автоматично додає елементу `tabindex="0"` і обробку клавіші Пробіл'
+        text_en: '`role="button"` automatically adds `tabindex="0"` and Space key handling to the element'
+    explanation: >
+      ARIA змінює лише семантику в дереві доступності, але не поведінку: роль не дає клавіатурної взаємодії, а `aria-hidden` не знімає фокусованість, тож фокусований елемент усередині нього стає «невидимим» для скринридера. `aria-label` стає назвою елемента, але підказку не показує.
+    explanation_en: >
+      ARIA changes only semantics in the accessibility tree, not behavior: a role does not provide keyboard interaction, and `aria-hidden` does not remove focusability, so a focusable element inside it becomes "invisible" to a screen reader. `aria-label` becomes the element's name but shows no tooltip.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/button_role
+      - https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-hidden
+      - https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-label
+
+  - id: html-css-019
+    level: middle
+    type: single
+    text: 'У формі два поля: перше валідне, друге ні (`:invalid`). Коли діє це правило?'
+    text_en: 'A form has two fields: the first is valid, the second is `:invalid`. When does this rule apply?'
+    code:
+      lang: css
+      source: |
+        form:has(input:invalid) button[type="submit"] {
+          opacity: 0.5;
+        }
+    options:
+      - text: Кнопка відправки напівпрозора, доки в формі є хоча б одне невалідне поле
+        text_en: The submit button is semi-transparent as long as the form contains at least one invalid field
+        correct: true
+      - text: Напівпрозорою стає саме невалідне поле, бо `:has` стилізує свій аргумент
+        text_en: The invalid field itself becomes semi-transparent, because `:has` styles its argument
+      - text: Правило не діє, бо кнопка не є наступним сусідом невалідного поля
+        text_en: The rule does not apply, because the button is not the next sibling of the invalid field
+      - text: Кнопка напівпрозора, лише якщо невалідні всі поля форми одночасно
+        text_en: The button is semi-transparent only if all fields of the form are invalid at the same time
+    explanation: >
+      `form:has(input:invalid)` вибирає форму, що містить хоча б один збіг з аргументом, а стилізується елемент, указаний після нього (`button`). Зв'язок «предок-нащадок» не вимагає сусідства, а умова «є хоч один» не потребує, щоб невалідними були всі поля.
+    explanation_en: >
+      `form:has(input:invalid)` selects a form that contains at least one match for its argument, and the element after it (`button`) is what gets styled. The ancestor-descendant relation needs no adjacency, and "at least one" does not require all fields to be invalid.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/:has
+      - https://www.w3.org/TR/selectors-4/#relational
+
+  - id: html-css-020
+    level: middle
+    type: single
+    text: 'Flex-контейнер завширшки 600px без `gap`. Вміст `.a` — блок із фіксованою шириною 100px, вміст `.b` — 300px. Які ширини матимуть елементи?'
+    text_en: 'A 600px wide flex container with no `gap`. The content of `.a` is a block with a fixed width of 100px, and the content of `.b` is 300px. What widths will the items have?'
+    code:
+      lang: css
+      source: |
+        .row { display: flex; width: 600px; }
+        .a   { flex: 1; }
+        .b   { flex: 2; }
+    options:
+      - text: '`.a` — 200px, `.b` — 400px: `flex: N` ставить `flex-basis: 0`, тож увесь простір ділиться 1:2'
+        text_en: '`.a` is 200px, `.b` is 400px: `flex: N` sets `flex-basis: 0`, so all the space is split 1:2'
+        correct: true
+      - text: '`.a` — 167px, `.b` — 433px: до розмірів вмісту додається залишок 200px у пропорції 1:2'
+        text_en: '`.a` is 167px, `.b` is 433px: the leftover 200px is added to the content sizes in a 1:2 ratio'
+      - text: '`.a` — 100px, `.b` — 300px: елементи займають лише розмір вмісту'
+        text_en: '`.a` is 100px, `.b` is 300px: items take only their content size'
+      - text: '`.a` — 300px, `.b` — 300px: `flex-grow` лише вмикає розтягування, а не задає частки'
+        text_en: '`.a` is 300px, `.b` is 300px: `flex-grow` only enables stretching and does not set proportions'
+    explanation: >
+      Скорочення `flex` з одним безрозмірним числом дає `flex-basis: 0%`, тому початкові розміри нульові, а 600px ділиться за коефіцієнтами 1:2, якщо мінімальний розмір вмісту це дозволяє. Розподіл «розмір вмісту + залишок» (167/433) отримали б з `flex: 1 1 auto` для `.a` і `flex: 2 1 auto` для `.b`.
+    explanation_en: >
+      The `flex` shorthand with a single unitless number gives `flex-basis: 0%`, so the starting sizes are zero and 600px is divided by the 1:2 factors, provided the content's minimum size allows it. The "content size + leftover" split (167/433) would come from `flex: 1 1 auto` for `.a` and `flex: 2 1 auto` for `.b`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/flex
+      - https://www.w3.org/TR/css-flexbox-1/#flex-common
+
+  - id: html-css-021
+    level: senior
+    type: multiple
+    text: 'Діалог відкрито методом `showModal()` елемента `<dialog>`. Які твердження про його поведінку правильні?'
+    text_en: 'A dialog is opened with the `showModal()` method of `<dialog>`. Which statements about its behavior are true?'
+    options:
+      - text: Діалог потрапляє в top layer, тож його не потрібно піднімати значенням `z-index`
+        text_en: The dialog goes into the top layer, so it does not need a `z-index` to rise above other content
+        correct: true
+      - text: 'Решта документа стає inert: до неї не дістатися ні кліком, ні Tab-ом, ні скринридером'
+        text_en: 'The rest of the document becomes inert: it cannot be reached by click, Tab, or screen reader'
+        correct: true
+      - text: Натискання Esc запускає закриття діалогу, а підкладку можна стилізувати через `::backdrop`
+        text_en: Pressing Esc triggers closing the dialog, and the backdrop can be styled with `::backdrop`
+        correct: true
+      - text: Метод `show()` дає ту саму модальність, але без затемненої підкладки
+        text_en: The `show()` method gives the same modality, just without a darkened backdrop
+      - text: Решта сторінки лишається доступною для Tab, а кліки мишею поза діалогом блокуються
+        text_en: The rest of the page remains reachable with Tab, while mouse clicks outside the dialog are blocked
+    explanation: >
+      `showModal()` робить діалог модальним: він у top layer, решта документа inert, а Esc дає запит на закриття. `show()` відкриває немодальний діалог без inert і без `::backdrop`, тому фокус і клавіатура лишаються на сторінці.
+    explanation_en: >
+      `showModal()` makes the dialog modal: it is in the top layer, the rest of the document is inert, and Esc issues a close request. `show()` opens a non-modal dialog with no inert effect and no `::backdrop`, so focus and keyboard stay on the page.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
+      - https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
+
+  - id: html-css-022
+    level: senior
+    type: single
+    text: 'Бічне меню в закритому стані лише зсунуте за екран через `transform: translateX(-100%)`. Користувач Tab-ом потрапляє на невидимі посилання, а скринридер їх читає. Яка одна зміна розмітки закриває обидві проблеми, не змінюючи анімацію?'
+    text_en: 'A side menu in its closed state is only moved off-screen with `transform: translateX(-100%)`. Keyboard users Tab into invisible links, and a screen reader reads them. Which single markup change fixes both problems without altering the animation?'
+    options:
+      - text: Додати контейнеру меню атрибут `inert`, поки воно закрите
+        text_en: Add the `inert` attribute to the menu container while it is closed
+        correct: true
+      - text: Додати контейнеру меню `aria-hidden="true"`, поки воно закрите
+        text_en: Add `aria-hidden="true"` to the menu container while it is closed
+      - text: Додати контейнеру меню `tabindex="-1"`, поки воно закрите
+        text_en: Add `tabindex="-1"` to the menu container while it is closed
+      - text: Додати контейнеру меню `role="presentation"`, поки воно закрите
+        text_en: Add `role="presentation"` to the menu container while it is closed
+    explanation: >
+      `inert` на контейнері виключає всі його нащадки з порядку фокусу, з дерева доступності й з взаємодії мишею. `aria-hidden` ховає лише від скринридера, а посилання лишаються фокусованими. `tabindex="-1"` діє на сам контейнер, а не на нащадків, і `role="presentation"` не вимикає посилань.
+    explanation_en: >
+      `inert` on the container removes all its descendants from the focus order, the accessibility tree, and mouse interaction. `aria-hidden` hides only from screen readers, while the links stay focusable. `tabindex="-1"` affects the container itself, not its descendants, and `role="presentation"` does not disable links.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inert
+      - https://html.spec.whatwg.org/multipage/interaction.html#the-inert-attribute
+
+  - id: html-css-023
+    level: senior
+    type: single
+    text: 'У ряду карток заголовки займають то один, то два рядки, тож текст і «підвал» кожної картки починаються на різній висоті. Як вирівняти ці секції між картками, не фіксуючи висот?'
+    text_en: 'In a row of cards, titles take one or two lines, so the text and footer of each card start at different heights. How can these sections be aligned across cards without fixing heights?'
+    code:
+      lang: css
+      source: |
+        .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+        .card  { display: grid; }
+        /* .card: <h3>, <p>, <footer> */
+    options:
+      - text: 'Дати `.card` `grid-row: span 3; grid-template-rows: subgrid`, щоб ділити рядки з батьківською сіткою'
+        text_en: 'Give `.card` `grid-row: span 3; grid-template-rows: subgrid`, so it shares rows with the parent grid'
+        correct: true
+      - text: 'Додати `.cards { align-items: stretch }`, щоб секції всіх карток розтяглися на однакову висоту'
+        text_en: 'Add `.cards { align-items: stretch }` so the sections of all cards stretch to equal height'
+      - text: 'Дати `.card` `grid-template-rows: auto 1fr auto`, щоб заголовки й тексти всіх карток стали на одну висоту'
+        text_en: 'Give `.card` `grid-template-rows: auto 1fr auto` so the titles and text of all cards sit at the same height'
+      - text: 'Задати `.card { display: contents }`, щоб секції стали прямими елементами `.cards`'
+        text_en: 'Set `.card { display: contents }` so the sections become direct items of `.cards`'
+    explanation: >
+      Доріжки лише власної сітки картки не пов'язані з сусідніми картками, тож їх розміри різні. Підсітка успадковує доріжки батьківської сітки, і рядок із двохрядковим заголовком стає вищим для всіх карток. `stretch` розтягує картки як цілі, а не їхні внутрішні секції, а `auto 1fr auto` лише притискає «підвал» донизу: текст усе одно зсувається разом із заголовком.
+    explanation_en: >
+      The tracks of a card's own grid are unrelated to neighboring cards, so their sizes differ. A subgrid takes its tracks from the parent grid, so a row with a two-line title becomes taller for all cards. `stretch` stretches the cards as wholes, not their inner sections, and `auto 1fr auto` only pushes the footer down: the text still shifts with its title.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout/Subgrid
+      - https://www.w3.org/TR/css-grid-2/#subgrids
+
+  - id: html-css-024
+    level: senior
+    type: multiple
+    text: Які твердження про темну тему, зроблену через `color-scheme` і `prefers-color-scheme`, правильні?
+    text_en: Which statements about a dark theme built with `color-scheme` and `prefers-color-scheme` are true?
+    options:
+      - text: '`color-scheme: light dark` на `:root` дозволяє темний вигляд елементів керування й смуг прокрутки'
+        text_en: '`color-scheme: light dark` on `:root` allows a dark look for controls and scrollbars'
+        correct: true
+      - text: '`@media (prefers-color-scheme: dark)` збігається, коли користувач у системі чи браузері вибрав темну тему'
+        text_en: '`@media (prefers-color-scheme: dark)` matches when the user has chosen a dark theme in the system or browser'
+        correct: true
+      - text: 'Кольори, які автор явно задав у CSS, наприклад `background: #fff`, `color-scheme` не змінює'
+        text_en: 'Colors that the author sets explicitly in CSS, such as `background: #fff`, are not changed by `color-scheme`'
+        correct: true
+      - text: '`color-scheme: dark` автоматично інвертує всі кольори тексту й фонів, які автор задав у CSS'
+        text_en: '`color-scheme: dark` automatically inverts all text and background colors the author set in CSS'
+      - text: '`prefers-color-scheme` бере значення з `color-scheme`, який заявлено на самій сторінці'
+        text_en: '`prefers-color-scheme` takes its value from the `color-scheme` declared by the page itself'
+    explanation: >
+      `color-scheme` повідомляє браузеру, які схеми підтримує сторінка, і стосується стандартних кольорів інтерфейсу. Кольори автора воно не чіпає, їх переозначають через `prefers-color-scheme`, який відображає налаштування користувача, а не вибір сторінки.
+    explanation_en: >
+      `color-scheme` tells the browser which schemes the page supports and affects default UI colors. It does not touch author colors; those are redefined via `prefers-color-scheme`, which reflects the user's setting, not the page's choice.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme
+      - https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme

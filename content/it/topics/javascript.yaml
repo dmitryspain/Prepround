@@ -383,3 +383,386 @@ questions:
       give `[object Object]` for every object.
     sources:
       - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakMap
+
+  - id: javascript-013
+    level: junior
+    type: single
+    text: Що виведе код?
+    text_en: What does this code print?
+    code:
+      lang: javascript
+      source: |
+        console.log(typeof null, typeof undefined, typeof [], typeof (() => 1));
+    options:
+      - text: "`object undefined object function`"
+        text_en: '`object undefined object function`'
+        correct: true
+      - text: "`null undefined array function`"
+        text_en: '`null undefined array function`'
+      - text: "`object undefined array function`"
+        text_en: '`object undefined array function`'
+      - text: "`object object object object`"
+        text_en: '`object object object object`'
+    explanation: >
+      `typeof null` дає `'object'` — це історична особливість мови, яку зберігають заради сумісності. Масив теж об'єкт, тому `typeof []` — `'object'`,
+      а для масивів є `Array.isArray`. Функції мають окреме значення `'function'`, а `undefined` — `'undefined'`.
+    explanation_en: >
+      `typeof null` gives `'object'`, a historical quirk kept for compatibility. An array is also an object, so `typeof []` is `'object'`, and
+      `Array.isArray` exists for arrays. Functions have their own result `'function'`, and `undefined` gives `'undefined'`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof
+
+  - id: javascript-014
+    level: junior
+    type: single
+    text: Що виведе код?
+    text_en: What does this code print?
+    code:
+      lang: javascript
+      source: |
+        console.log(0 ?? 5, 0 || 5, null?.x, ''?.length);
+    options:
+      - text: "`0 5 undefined 0`"
+        text_en: '`0 5 undefined 0`'
+        correct: true
+      - text: "`5 5 undefined 0`"
+        text_en: '`5 5 undefined 0`'
+      - text: "`0 0 undefined undefined`"
+        text_en: '`0 0 undefined undefined`'
+      - text: "`0 5 null 0`"
+        text_en: '`0 5 null 0`'
+    explanation: >
+      `??` підставляє праве значення лише для `null` і `undefined`, тому `0 ?? 5` лишається `0`, а `||` реагує на будь-яке хибне значення й дає `5`.
+      Опціональний ланцюжок `null?.x` не кидає помилку, а повертає `undefined`; порожній рядок не `null`, тож `''?.length` — `0`.
+    explanation_en: >
+      `??` falls back to the right-hand value only for `null` and `undefined`, so `0 ?? 5` stays `0`, while `||` reacts to any falsy value and
+      gives `5`. The optional chain `null?.x` does not throw but returns `undefined`; an empty string is not `null`, so `''?.length` is `0`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Optional_chaining
+
+  - id: javascript-015
+    level: junior
+    type: single
+    text: Що виведе код?
+    text_en: What does this code print?
+    code:
+      lang: javascript
+      source: |
+        const a = { n: { v: 1 }, k: 1 };
+        const b = { ...a };
+        b.n.v = 2;
+        b.k = 2;
+        console.log(a.n.v, a.k);
+    options:
+      - text: "`2 1`: копія поверхнева: вкладений об'єкт спільний"
+        text_en: '`2 1`: the copy is shallow: the nested object is shared'
+        correct: true
+      - text: "`1 1`: оператор розгортання робить глибоку копію, тому `a` не змінюється"
+        text_en: '`1 1`: the spread operator makes a deep copy, so `a` does not change'
+      - text: "`2 2`: `b` і `a` — це одне й те саме посилання на один об'єкт"
+        text_en: '`2 2`: `b` and `a` are the same reference to a single object'
+      - text: "`1 2`: змінюється лише верхній рівень, а вкладений об'єкт копіюється"
+        text_en: '`1 2`: only the top level is changed, and the nested object is copied'
+    explanation: >
+      Розгортання `{ ...a }` створює новий об'єкт і копіює його власні властивості, але значення-об'єкти копіюються як посилання. Тому `b.n` і `a.n` —
+      це той самий об'єкт, а `b.k = 2` змінює лише копію. Для глибокої копії потрібен окремий механізм, наприклад `structuredClone`.
+    explanation_en: >
+      Spreading `{ ...a }` creates a new object and copies its own properties, but object values are copied as references. So `b.n` and `a.n`
+      are the same object, while `b.k = 2` changes only the copy. A deep copy needs a separate mechanism, such as `structuredClone`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax
+
+  - id: javascript-016
+    level: junior
+    type: multiple
+    text: Які з методів масиву змінюють сам масив, а не повертають змінену копію?
+    text_en: Which array methods change the array itself instead of returning a changed copy?
+    options:
+      - text: "`sort()` розташовує елементи на місці й повертає той самий масив"
+        text_en: '`sort()` rearranges the elements in place and returns the same array'
+        correct: true
+      - text: "`reverse()` розвертає порядок елементів у вихідному масиві"
+        text_en: '`reverse()` reverses the order of elements in the original array'
+        correct: true
+      - text: "`splice(1, 1)` видаляє елемент із вихідного масиву й повертає видалені"
+        text_en: '`splice(1, 1)` removes an element from the original array and returns the removed ones'
+        correct: true
+      - text: "`slice(1)` забирає елементи з початку вихідного масиву й повертає їх"
+        text_en: '`slice(1)` takes elements from the start of the original array and returns them'
+      - text: "`concat([4])` дописує елементи в кінець вихідного масиву й повертає його"
+        text_en: '`concat([4])` appends elements to the end of the original array and returns it'
+    explanation: >
+      `sort`, `reverse` і `splice` мутують масив. `slice` лише копіює частину, а `concat` будує новий масив, не чіпаючи вихідний. Тому для
+      незмінного стилю використовують `slice`, розгортання або `toSorted` і `toReversed`.
+    explanation_en: >
+      `sort`, `reverse`, and `splice` mutate the array. `slice` only copies a part, and `concat` builds a new array without touching the
+      original. That is why immutable style uses `slice`, spread, or `toSorted` and `toReversed`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array#copying_methods_and_mutating_methods
+
+  - id: javascript-017
+    level: middle
+    type: single
+    text: Що станеться під час виконання коду?
+    text_en: What happens when this code runs?
+    code:
+      lang: javascript
+      source: |
+        console.log(a);
+        var a = 1;
+        console.log(typeof f, typeof g);
+        function f() {}
+        var g = function () {};
+        console.log(b);
+        let b = 2;
+    options:
+      - text: "Виведе `undefined`, потім `function undefined`, а на останньому `console.log` кине `ReferenceError`"
+        text_en: 'It prints `undefined`, then `function undefined`, and the last `console.log` throws a `ReferenceError`'
+        correct: true
+      - text: "Кине `ReferenceError` уже на першому рядку, бо `a` на той момент не оголошена"
+        text_en: 'It throws a `ReferenceError` already on the first line, because `a` is not declared at that point'
+      - text: "Виведе `undefined`, потім `function function`, а далі `undefined` для `b`"
+        text_en: 'It prints `undefined`, then `function function`, and then `undefined` for `b`'
+      - text: "Виведе `undefined`, потім `undefined undefined`, а далі `ReferenceError` на рядку з `b`"
+        text_en: 'It prints `undefined`, then `undefined undefined`, and then a `ReferenceError` on the `b` line'
+    explanation: >
+      Оголошення `var` піднімаються з ініціалізацією `undefined`, а оголошення функцій — разом з тілом, тому `typeof f` — `'function'`, а `g`
+      до присвоєння — `undefined`. `let` теж піднімається, але до рядка оголошення змінна перебуває в «часовій мертвій зоні», і звернення
+      до неї кидає `ReferenceError`.
+    explanation_en: >
+      `var` declarations are hoisted with the value `undefined`, and function declarations are hoisted together with their body, so `typeof f`
+      is `'function'` and `g` is `undefined` before its assignment. `let` is hoisted too, but until its declaration line the variable is in
+      the temporal dead zone, and accessing it throws a `ReferenceError`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Glossary/Hoisting
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/let#temporal_dead_zone_tdz
+
+  - id: javascript-018
+    level: middle
+    type: single
+    text: Що виведе код?
+    text_en: What does this code print?
+    code:
+      lang: javascript
+      source: |
+        console.log(0.1 + 0.2 === 0.3, 2 ** 53 === 2 ** 53 + 1, typeof 10n);
+    options:
+      - text: "`false true bigint`: числа — це 64-бітні дробові, а `BigInt` — окремий тип"
+        text_en: '`false true bigint`: numbers are 64-bit floats, and `BigInt` is a separate type'
+        correct: true
+      - text: "`true false bigint`: сума дробів точна, а ціле після `2 ** 53` розрізняється"
+        text_en: '`true false bigint`: the sum of fractions is exact, and integers beyond `2 ** 53` are told apart'
+      - text: "`false false number`: літерал із суфіксом `n` лишається звичайним числом"
+        text_en: '`false false number`: a literal with the `n` suffix stays an ordinary number'
+      - text: "`false true number`: `10n` — це число, яке лише запам'ятовує, що воно ціле"
+        text_en: '`false true number`: `10n` is a number that merely remembers that it is an integer'
+    explanation: >
+      Тип `Number` — це 64-бітне двійкове дробове число: `0.1 + 0.2` дає `0.30000000000000004`, а цілі, більші за `2 ** 53`, уже не мають кожного
+      значення, тож `2 ** 53 + 1` округлюється назад. Для довільно великих цілих є окремий примітив `BigInt` (`typeof 10n` — `'bigint'`),
+      який не змішується з `Number` в арифметиці.
+    explanation_en: >
+      The `Number` type is a 64-bit binary floating-point value: `0.1 + 0.2` gives `0.30000000000000004`, and integers beyond `2 ** 53` no
+      longer have every value, so `2 ** 53 + 1` rounds back. For arbitrarily large integers there is a separate primitive, `BigInt`
+      (`typeof 10n` is `'bigint'`), which does not mix with `Number` in arithmetic.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number#number_encoding
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt
+
+  - id: javascript-019
+    level: middle
+    type: single
+    text: Що виведе код і що станеться з вихідним масивом?
+    text_en: What does this code print, and what happens to the original array?
+    code:
+      lang: javascript
+      source: |
+        const nums = [10, 9, 1, 100];
+        const sorted = nums.sort();
+        console.log(sorted, sorted === nums);
+    options:
+      - text: "`[ 1, 10, 100, 9 ] true`: порівняння за рядками, і `nums` змінено на місці"
+        text_en: '`[ 1, 10, 100, 9 ] true`: comparison is by strings, and `nums` is changed in place'
+        correct: true
+      - text: "`[ 1, 9, 10, 100 ] true`: без компаратора числа сортуються за значенням"
+        text_en: '`[ 1, 9, 10, 100 ] true`: without a comparator, numbers are sorted by value'
+      - text: "`[ 1, 10, 100, 9 ] false`: `sort` повертає відсортовану копію, а `nums` лишається"
+        text_en: '`[ 1, 10, 100, 9 ] false`: `sort` returns a sorted copy and `nums` stays as is'
+      - text: "`[ 100, 10, 9, 1 ] true`: за замовчуванням порядок спадний за кількістю цифр"
+        text_en: '`[ 100, 10, 9, 1 ] true`: by default the order is descending by the number of digits'
+    explanation: >
+      Без компаратора `sort` перетворює елементи на рядки й порівнює їх за кодами UTF-16, тому `'10' < '9'`. Метод сортує масив на місці й
+      повертає посилання на той самий масив. Для чисел потрібен компаратор `(x, y) => x - y`, а копію дає `toSorted`.
+    explanation_en: >
+      Without a comparator, `sort` converts the elements to strings and compares them by UTF-16 code units, so `'10' < '9'`. The method sorts
+      the array in place and returns a reference to the same array. Numbers need the comparator `(x, y) => x - y`, and `toSorted` gives a copy.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort
+
+  - id: javascript-020
+    level: middle
+    type: multiple
+    text: Які твердження про класи (ES2022) правильні?
+    text_en: Which statements about classes (ES2022) are true?
+    options:
+      - text: "Виклик конструктора класу без `new`, наприклад `A()`, кидає `TypeError`"
+        text_en: 'Calling a class constructor without `new`, for example `A()`, throws a `TypeError`'
+        correct: true
+      - text: "Приватне поле `#p` можна згадувати лише в тілі класу, де це поле оголошено"
+        text_en: 'A private field `#p` can be referred to only in the body of the class where it is declared'
+        correct: true
+      - text: "Поле `f = 3` стає власною властивістю кожного екземпляра, а метод `m() {}` лежить на `prototype`"
+        text_en: 'A field `f = 3` becomes an own property of the instance, while a method `m() {}` lives on the `prototype`'
+        correct: true
+      - text: "Оголошення `class B {}` піднімається, як `function`, тож `new B()` працює вище за це оголошення"
+        text_en: 'A `class B {}` declaration is hoisted like a `function`, so `new B()` works above that declaration'
+      - text: "Статичний член `static s = 2` доступний на екземплярі як `new A().s`, бо лежить на `prototype`"
+        text_en: 'A static member `static s = 2` is available on an instance as `new A().s`, because it lives on the `prototype`'
+    explanation: >
+      Конструктор класу не можна викликати як звичайну функцію, а `#`-імена є синтаксичною помилкою поза класом. Поля створюються на кожному
+      екземплярі, а методи спільні на прототипі. Клас, як `let`, до оголошення перебуває в часовій мертвій зоні, а статичні члени належать самому
+      конструктору, а не прототипу.
+    explanation_en: >
+      A class constructor cannot be called as an ordinary function, and `#` names are a syntax error outside the class. Fields are created on
+      each instance, while methods are shared on the prototype. A class, like `let`, is in the temporal dead zone before its declaration, and
+      static members belong to the constructor itself, not to the prototype.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Classes/Private_elements
+
+  - id: javascript-021
+    level: senior
+    type: single
+    text: Що виведе код в ES-модулі і чому результати різні?
+    text_en: What does this code print in an ES module, and why do the results differ?
+    code:
+      lang: javascript
+      source: |
+        async function a() {
+          try { return Promise.reject(new Error('x')); } catch { return 'caught'; }
+        }
+        async function b() {
+          try { return await Promise.reject(new Error('x')); } catch { return 'caught'; }
+        }
+        console.log(await a().catch(() => 'outer'), await b());
+    options:
+      - text: "`outer caught`: без `await` проміс покидає `try` невиконаним"
+        text_en: '`outer caught`: without `await`, the promise leaves the `try` unsettled'
+        correct: true
+      - text: "`caught caught`: `return` усередині `try` завжди підпорядковується його `catch`"
+        text_en: '`caught caught`: a `return` inside `try` is always handled by its `catch`'
+      - text: "`outer outer`: `async`-функція не вміє перехоплювати відмови власних промісів"
+        text_en: '`outer outer`: an `async` function cannot catch rejections of its own promises'
+      - text: "`caught outer`: `await` лише затримує повернення, тож `b` відхиляється"
+        text_en: '`caught outer`: `await` only delays the return, so `b` rejects'
+    explanation: >
+      `return promise` без `await` не чекає проміс усередині `try`: функція повертає його як є, і відмова приходить уже після виходу з блоку,
+      тому `catch` не бачить її. З `await` відмова перетворюється на виняток саме в точці очікування, всередині `try`, і `catch` спрацьовує.
+    explanation_en: >
+      `return promise` without `await` does not wait for the promise inside `try`: the function returns it as is, and the rejection arrives
+      after the block has been left, so `catch` does not see it. With `await`, the rejection becomes an exception at the await point, inside
+      `try`, and `catch` fires.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function
+
+  - id: javascript-022
+    level: senior
+    type: multiple
+    text: Які твердження про ітератори й генератори правильні?
+    text_en: Which statements about iterators and generators are true?
+    options:
+      - text: "Вихід із `for...of` через `break` викликає метод `return()` ітератора, і `finally` генератора виконується"
+        text_en: 'Leaving a `for...of` via `break` calls the iterator''s `return()` method, and the generator''s `finally` runs'
+        correct: true
+      - text: "Виклик функції-генератора ще не виконує її тіло: код стартує з першим `next()`"
+        text_en: 'Calling a generator function does not run its body yet: the code starts with the first `next()`'
+        correct: true
+      - text: "Вичерпаний генератор не можна ітерувати вдруге: другий `[...it]` дає порожній масив"
+        text_en: 'An exhausted generator cannot be iterated again: a second `[...it]` gives an empty array'
+        correct: true
+      - text: "Звичайний об'єкт `{ a: 1 }` придатний до `for...of` так само, як `Map`, і дає пари ключ-значення"
+        text_en: 'A plain object `{ a: 1 }` works with `for...of` just like a `Map` and yields key-value pairs'
+      - text: "Виклик `next()` після `done: true` перезапускає генератор з першого `yield`"
+        text_en: 'Calling `next()` after `done: true` restarts the generator from the first `yield`'
+    explanation: >
+      Генератор — одноразовий ітератор: тіло ліниво виконується від `next()` до `next()`, а після завершення лишає `{ done: true }`. Дострокове
+      закриття циклу викликає `return()`, що запускає `finally`. Звичайний об'єкт не має `Symbol.iterator`, тож `for...of` по ньому кидає `TypeError`.
+    explanation_en: >
+      A generator is a one-shot iterator: the body runs lazily from `next()` to `next()` and stays at `{ done: true }` afterwards. Closing a
+      loop early calls `return()`, which runs `finally`. A plain object has no `Symbol.iterator`, so `for...of` over it throws a `TypeError`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Generator
+
+  - id: javascript-023
+    level: senior
+    type: single
+    text: Що виведе код і яка з цього випливає проблема?
+    text_en: What does this code print, and what problem follows from it?
+    code:
+      lang: javascript
+      source: |
+        let n = 0;
+        function spin() { if (n++ < 100000) queueMicrotask(spin); }
+        setTimeout(() => console.log('timer', n), 0);
+        spin();
+    options:
+      - text: "`timer 100001`: таймер чекає, поки ланцюжок мікрозадач спорожніє"
+        text_en: '`timer 100001`: the timer waits until the microtask chain drains'
+        correct: true
+      - text: "`timer 0`: таймер із затримкою `0` виконується раніше за будь-яку мікрозадачу"
+        text_en: '`timer 0`: a timer with delay `0` runs before any microtask'
+      - text: "`timer 1024`: рушій уступає таймеру після певної кількості мікрозадач поспіль"
+        text_en: '`timer 1024`: the engine yields to the timer after a certain number of consecutive microtasks'
+      - text: "`RangeError`: рекурсивне планування мікрозадач переповнює стек викликів"
+        text_en: '`RangeError`: recursively scheduling microtasks overflows the call stack'
+    explanation: >
+      Після кожної макрозадачі рушій виконує всю чергу мікрозадач, включно з тими, що додано під час цього виконання, і лише тоді береться за
+      наступну макрозадачу, зокрема таймер. Ліміту «чесності» немає, тож нескінченний ланцюжок мікрозадач «голодує» таймери й рендер. Стек не росте,
+      бо кожна мікрозадача запускається з порожнього стека.
+    explanation_en: >
+      After each macrotask the engine runs the whole microtask queue, including microtasks added while it runs, and only then takes the next
+      macrotask, such as a timer. There is no fairness limit, so an endless chain of microtasks starves timers and rendering. The stack does
+      not grow, because each microtask starts from an empty stack.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises#task_queues_vs._microtasks
+      - https://tc39.es/ecma262/#sec-jobs
+
+  - id: javascript-024
+    level: senior
+    type: single
+    text: У якому порядку код виведе рядки в ES-модулі?
+    text_en: In what order does this code print the lines in an ES module?
+    code:
+      lang: javascript
+      source: |
+        const task = (n, ms, fail) => new Promise((resolve, reject) => {
+          setTimeout(() => {
+            console.log('done', n);
+            fail ? reject(new Error('x')) : resolve(n);
+          }, ms);
+        });
+        try {
+          await Promise.all([task(1, 10, true), task(2, 30)]);
+        } catch {
+          console.log('caught');
+        }
+    options:
+      - text: "`done 1`, `caught`, `done 2`: відмова не скасовує другу задачу, вона просто втрачає споживача"
+        text_en: '`done 1`, `caught`, `done 2`: the rejection does not cancel the second task, it just loses its consumer'
+        correct: true
+      - text: "`done 1`, `caught`: `Promise.all` скасовує решту входів після першої відмови"
+        text_en: '`done 1`, `caught`: `Promise.all` cancels the remaining inputs after the first rejection'
+      - text: "`done 1`, `done 2`, `caught`: `catch` спрацьовує, лише коли завершились усі входи"
+        text_en: '`done 1`, `done 2`, `caught`: `catch` fires only when all inputs have finished'
+      - text: "`caught`, `done 1`, `done 2`: відмова виявляється ще до запуску таймерів"
+        text_en: '`caught`, `done 1`, `done 2`: the rejection is detected before the timers fire'
+    explanation: >
+      Проміси не скасовуються: `Promise.all` лише відхиляє свій результат на першій відмові, а решта операцій виконується далі й
+      ігнорується. Тому побічні ефекти другої задачі відбудуться після `caught`. Скасування потребує окремого механізму, наприклад `AbortSignal`.
+    explanation_en: >
+      Promises cannot be canceled: `Promise.all` only rejects its result on the first rejection, while the other operations keep running and
+      are ignored. So the side effects of the second task happen after `caught`. Cancellation needs a separate mechanism, such as `AbortSignal`.
+    sources:
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all

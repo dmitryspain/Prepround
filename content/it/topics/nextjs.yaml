@@ -323,3 +323,361 @@ questions:
     sources:
       - https://nextjs.org/docs/app/api-reference/functions/updateTag
       - https://nextjs.org/docs/app/api-reference/functions/revalidateTag
+
+  - id: nextjs-013
+    level: junior
+    type: single
+    text: "Чим `<Link href=\"/pricing\">` із `next/link` у продакшн-збірці Next.js 16 відрізняється від звичайного `<a href=\"/pricing\">`?"
+    text_en: "How does `<Link href=\"/pricing\">` from `next/link` differ from a plain `<a href=\"/pricing\">` in a production build of Next.js 16?"
+    options:
+      - text: "Link підвантажує маршрут наперед, коли посилання потрапляє у видиму область, і переходить без повного перезавантаження сторінки"
+        text_en: "Link preloads the route when the link enters the viewport and navigates without a full page reload"
+        correct: true
+      - text: "Link рендерить посилання лише на клієнті, тож пошукові роботи бачать у HTML порожній елемент замість `<a>`"
+        text_en: "Link renders the link only on the client, so crawlers see an empty element instead of an `<a>` in the HTML"
+      - text: "Link завантажує повний HTML цільової сторінки лише після кліку й скидає стан усіх layout, як це робить `<a>`"
+        text_en: "Link loads the full HTML of the target page only after the click and resets the state of all layouts, as `<a>` does"
+      - text: "Link потрібен лише для зовнішніх адрес, а для внутрішніх маршрутів `<a>` працює так само швидко"
+        text_en: "Link is needed only for external URLs, while for internal routes `<a>` works just as fast"
+    explanation: >
+      `<Link>` розширює `<a>`: коли посилання з'являється у вʼюпорті, Next.js у фоні підвантажує маршрут і його дані, а клік виконує клієнтську навігацію без перезавантаження, тож layout зберігають стан. HTML посилання при цьому звичайний, з `<a>`, тож роботи його бачать.
+    explanation_en: >
+      `<Link>` extends `<a>`: when the link appears in the viewport, Next.js loads the route and its data in the background, and a click performs client-side navigation without a reload, so layouts keep their state. The rendered HTML is an ordinary `<a>`, so crawlers see it.
+    sources:
+      - https://nextjs.org/docs/app/getting-started/linking-and-navigating
+      - https://nextjs.org/docs/app/api-reference/components/link
+
+  - id: nextjs-014
+    level: junior
+    type: single
+    text: "У Next.js 16 зображення виведено так. Що роблять `width` і `height` у `next/image`?"
+    text_en: "In Next.js 16, an image is rendered like this. What do `width` and `height` do in `next/image`?"
+    code:
+      lang: tsx
+      source: |
+        import Image from 'next/image';
+
+        export default function Avatar() {
+          return <Image src="/me.jpg" alt="Me" width={800} height={600} className="w-24" />;
+        }
+    options:
+      - text: "Задають внутрішній розмір для співвідношення сторін і резерву місця, а розмір на екрані задає CSS"
+        text_en: "They give the intrinsic size for the aspect ratio and reserved space, while CSS sets the on-screen size"
+        correct: true
+      - text: "Вони задають відображуваний розмір у пікселях, тож `className=\"w-24\"` ігнорується"
+        text_en: "They set the displayed size in pixels, so `className=\"w-24\"` is ignored"
+      - text: "Вони змушують сервер завжди віддавати файл рівно 800 на 600 пікселів, без оптимізації під пристрій"
+        text_en: "They force the server to always serve a file of exactly 800 by 600 pixels, without optimizing for the device"
+      - text: "Вони потрібні лише для SEO-метаданих і не впливають на рендер самого елемента"
+        text_en: "They are needed only for SEO metadata and do not affect rendering of the element itself"
+    explanation: >
+      `width` і `height` описують внутрішній розмір зображення: з них виводиться співвідношення сторін, і браузер резервує місце ще до завантаження. Реальний розмір на екрані визначає CSS, а розміри файлів у відповідях добираються окремо через `sizes` та оптимізатор.
+    explanation_en: >
+      `width` and `height` describe the intrinsic size of the image: the aspect ratio is derived from them and the browser reserves space before the file loads. The size on screen is determined by CSS, while the served file sizes are chosen separately through `sizes` and the optimizer.
+    sources:
+      - https://nextjs.org/docs/app/api-reference/components/image#width-and-height
+
+  - id: nextjs-015
+    level: junior
+    type: multiple
+    text: "Застосунок на Next.js 16 читає змінні середовища через `process.env`. Які твердження про змінні з префіксом `NEXT_PUBLIC_` і без нього правильні?"
+    text_en: "A Next.js 16 app reads environment variables through `process.env`. Which statements about variables with and without the `NEXT_PUBLIC_` prefix are true?"
+    options:
+      - text: "Значення `NEXT_PUBLIC_*` підставляється в JavaScript-бандл для браузера під час збірки й далі не змінюється"
+        text_en: "The value of `NEXT_PUBLIC_*` is inlined into the browser JavaScript bundle at build time and stays fixed afterwards"
+        correct: true
+      - text: "Змінна без префікса недоступна в браузері, її читає лише код, що виконується в Node.js на сервері"
+        text_en: "A variable without the prefix is not available in the browser; only code running in Node.js can read it"
+        correct: true
+      - text: "Одну й ту саму збірку з `NEXT_PUBLIC_*` можна розгорнути в кількох середовищах із різними значеннями під час запуску"
+        text_en: "The same build with `NEXT_PUBLIC_*` can be deployed to several environments, with different values at startup"
+      - text: "Значення `NEXT_PUBLIC_*` читається браузером із сервера під час кожного запиту, тож змінюється без нової збірки"
+        text_en: "The `NEXT_PUBLIC_*` value is read by the browser from the server on each request, so it changes without a rebuild"
+    explanation: >
+      Префікс `NEXT_PUBLIC_` каже Next.js підставити значення в клієнтський код під час збірки, тому воно «заморожене» до наступної збірки, а один образ для кількох середовищ матиме те саме значення. Решта змінних лишаються на сервері й у браузері недоступні.
+    explanation_en: >
+      The `NEXT_PUBLIC_` prefix tells Next.js to inline the value into client code at build time, so it is frozen until the next build, and one image for several environments carries the same value. All other variables stay on the server and are not available in the browser.
+    sources:
+      - https://nextjs.org/docs/app/guides/environment-variables#bundling-environment-variables-for-the-browser
+
+  - id: nextjs-016
+    level: junior
+    type: single
+    text: "У Next.js 16 (App Router) файли розташовані так. За якою адресою відкриється сторінка `about`?"
+    text_en: "In Next.js 16 (App Router), the files are laid out like this. At which URL does the `about` page open?"
+    code:
+      lang: text
+      source: |
+        app/
+          (marketing)/
+            about/
+              page.tsx
+            layout.tsx
+          (shop)/
+            cart/
+              page.tsx
+    options:
+      - text: "`/about`: назва групи в дужках лише організує файли й не входить у шлях"
+        text_en: "`/about`: the group name in parentheses only organizes files and is not part of the path"
+        correct: true
+      - text: "`/(marketing)/about`: дужки екрануються в URL, а назва групи лишається в шляху"
+        text_en: "`/(marketing)/about`: the parentheses are escaped in the URL and the group name stays in the path"
+      - text: "`/marketing/about`: Next.js прибирає дужки й перетворює групу на звичайний сегмент"
+        text_en: "`/marketing/about`: Next.js strips the parentheses and turns the group into an ordinary segment"
+      - text: "Сторінка недоступна за жодною адресою, бо `layout.tsx` у групі приховує маршрути всередині"
+        text_en: "The page is not reachable at any URL, because the `layout.tsx` in the group hides the routes inside it"
+    explanation: >
+      Тека в круглих дужках є route group: вона групує маршрути за командою чи темою й не додає сегмента до URL. Окрім того, до групи можна підключити власний `layout.tsx`, що діє лише на її маршрути. Два маршрути з різних груп не повинні вказувати на одну адресу.
+    explanation_en: >
+      A folder in parentheses is a route group: it groups routes by team or topic and adds no segment to the URL. A group can also have its own `layout.tsx` that applies only to its routes. Two routes from different groups must not resolve to the same URL.
+    sources:
+      - https://nextjs.org/docs/app/api-reference/file-conventions/route-groups
+
+  - id: nextjs-017
+    level: middle
+    type: single
+    text: "У Next.js 16 Server Action створює допис і переспрямовує користувача. Що не так із цим кодом?"
+    text_en: "In Next.js 16, a Server Action creates a post and redirects the user. What is wrong with this code?"
+    code:
+      lang: ts
+      source: |
+        'use server';
+        import { redirect } from 'next/navigation';
+
+        export async function createPost(formData: FormData) {
+          try {
+            const post = await db.post.create({ title: String(formData.get('title')) });
+            redirect(`/posts/${post.id}`);
+          } catch (e) {
+            console.error('Failed to create post', e);
+            return { error: 'Could not save the post' };
+          }
+        }
+    options:
+      - text: "`redirect` працює, викидаючи спеціальну помилку, тож `catch` перехоплює її, і переспрямування не відбувається"
+        text_en: "`redirect` works by throwing a special error, so `catch` intercepts it and the redirect does not happen"
+        correct: true
+      - text: "`redirect` не можна викликати в Server Action, для цього є лише `useRouter().push` на клієнті"
+        text_en: "`redirect` cannot be called in a Server Action; only `useRouter().push` on the client exists for that"
+      - text: "`redirect` вимагає `await`, тож без нього код виконується далі, а потім усе одно переспрямовує"
+        text_en: "`redirect` requires `await`, so without it the code continues and then redirects anyway"
+      - text: "`redirect` у `try` працює, але повертає статус 308 замість 307, і браузер кешує його назавжди"
+        text_en: "`redirect` inside `try` works, but returns status 308 instead of 307, and the browser caches it forever"
+    explanation: >
+      `redirect` завершує виконання, кидаючи службову помилку, яку обробляє Next.js. Якщо виклик стоїть усередині `try`, вона потрапляє в `catch`, і замість переспрямування дія повертає об’єкт із помилкою. Тож `redirect` викликають поза `try` або перекидають помилку далі. Статус 308 дає `permanentRedirect`, а не `redirect`.
+    explanation_en: >
+      `redirect` ends execution by throwing an internal error that Next.js handles. If the call sits inside `try`, the error lands in `catch`, and the action returns an error object instead of redirecting. So `redirect` is called outside `try` or the error is rethrown. The 308 status comes from `permanentRedirect`, not from `redirect`.
+    sources:
+      - https://nextjs.org/docs/app/api-reference/functions/redirect
+
+  - id: nextjs-018
+    level: middle
+    type: single
+    text: "У Next.js 16 серверна сторінка огортає серверний компонент `Cart` у клієнтський `Modal`. Що станеться з `Cart`?"
+    text_en: "In Next.js 16, a server page wraps the Server Component `Cart` inside the Client Component `Modal`. What happens to `Cart`?"
+    code:
+      lang: tsx
+      source: |
+        // app/page.tsx (Server Component)
+        import Modal from './modal';
+        import Cart from './cart';
+
+        export default function Page() {
+          return (
+            <Modal>
+              <Cart />
+            </Modal>
+          );
+        }
+
+        // app/modal.tsx
+        'use client';
+        export default function Modal({ children }: { children: React.ReactNode }) {
+          return <dialog open>{children}</dialog>;
+        }
+    options:
+      - text: "`Cart` лишається серверним компонентом: рендериться на сервері, а `Modal` отримує вже готовий результат як `children`"
+        text_en: "`Cart` stays a Server Component: it is rendered on the server, and `Modal` receives the finished result as `children`"
+        correct: true
+      - text: "`Cart` стає клієнтським, бо опиняється всередині компонента з `'use client'`, і його код потрапляє в бандл"
+        text_en: "`Cart` becomes a Client Component because it ends up inside a `'use client'` component, and its code lands in the bundle"
+      - text: "Збірка падає: серверний компонент не може бути дочірнім елементом клієнтського"
+        text_en: "The build fails: a Server Component cannot be a child of a Client Component"
+      - text: "`Cart` рендериться двічі, на сервері й на клієнті, а потім Next.js порівнює результати під час гідрації"
+        text_en: "`Cart` is rendered twice, on the server and on the client, and then Next.js compares the results during hydration"
+    explanation: >
+      Клієнтські компоненти можуть приймати серверні як `children` чи інші пропси: сторінка сама рендерить `Cart` на сервері, а `Modal` лише вставляє результат у розмітку. Клієнтським стає те, що імпортується в клієнтський файл, а не те, що передається йому ззовні. Саме так «острівці» інтерактивності не втягують серверний код у бандл.
+    explanation_en: >
+      Client Components can accept Server Components as `children` or other props: the page itself renders `Cart` on the server, and `Modal` only places the result into the markup. What an imported client file pulls in becomes client code, not what is passed to it from outside. This is how interactive islands avoid dragging server code into the bundle.
+    sources:
+      - https://nextjs.org/docs/app/getting-started/server-and-client-components#interleaving-server-and-client-components
+
+  - id: nextjs-019
+    level: middle
+    type: multiple
+    text: "У Next.js 16 (App Router, без Cache Components) команда додає Route Handler `app/api/products/route.ts` з експортом `GET`. Які твердження правильні?"
+    text_en: "In Next.js 16 (App Router, without Cache Components), a team adds a Route Handler `app/api/products/route.ts` exporting `GET`. Which statements are true?"
+    options:
+      - text: "Обробник `GET` за замовчуванням не кешується, і відповідь будується на кожен запит"
+        text_en: "The `GET` handler is not cached by default, and the response is built on every request"
+        correct: true
+      - text: "Кешування `GET` вмикають явно, наприклад `export const dynamic = 'force-static'` у файлі `route.ts`"
+        text_en: "Caching of `GET` is enabled explicitly, for example with `export const dynamic = 'force-static'` in `route.ts`"
+        correct: true
+      - text: "`route.ts` не може лежати в одному сегменті з `page.tsx`, бо вони обслуговують той самий шлях"
+        text_en: "`route.ts` cannot sit in the same segment as `page.tsx`, because both would serve the same path"
+        correct: true
+      - text: "Відповідь обробника автоматично обгортається найближчим `layout.tsx` сегмента"
+        text_en: "The handler's response is automatically wrapped by the nearest `layout.tsx` of the segment"
+    explanation: >
+      Route Handler повертає сирий `Response`, тож layout до нього непричетний. `GET`-обробники в Next.js 15+ не кешуються без явного вмикання, а `route.ts` і `page.tsx` на одному рівні конфліктують, бо обидва претендують на той самий шлях.
+    explanation_en: >
+      A Route Handler returns a raw `Response`, so layouts are not involved. In Next.js 15+, `GET` handlers are not cached unless explicitly enabled, and `route.ts` and `page.tsx` at the same level conflict because both claim the same path.
+    sources:
+      - https://nextjs.org/docs/app/getting-started/route-handlers
+      - https://nextjs.org/docs/app/api-reference/file-conventions/route
+
+  - id: nextjs-020
+    level: middle
+    type: single
+    text: "У Next.js 16 серверна сторінка робить два незалежні запити, кожен близько 800 мс. Сторінка віддається приблизно за 1,6 с. Що виправить це найпростіше?"
+    text_en: "In Next.js 16, a server page makes two independent requests, each taking about 800 ms. The page is served in about 1.6 s. What is the simplest fix?"
+    code:
+      lang: tsx
+      source: |
+        export default async function Page() {
+          const user = await getUser();
+          const posts = await getPosts();
+          return <Feed user={user} posts={posts} />;
+        }
+    options:
+      - text: "Запустити обидва запити одразу й дочекатися їх через `Promise.all`, тож час дорівнюватиме найповільнішому"
+        text_en: "Start both requests at once and await them with `Promise.all`, so the time equals the slowest one"
+        correct: true
+      - text: "Додати `'use client'` угорі файлу, бо клієнтські компоненти виконують запити паралельно"
+        text_en: "Add `'use client'` at the top of the file, because Client Components run requests in parallel"
+      - text: "Замінити `await` на `.then()` в обох рядках: ланцюжки промісів завжди виконуються паралельно"
+        text_en: "Replace `await` with `.then()` on both lines: promise chains always run in parallel"
+      - text: "Обгорнути сторінку у `<Suspense>`, тоді Next.js сам розпаралелить `await` усередині одного компонента"
+        text_en: "Wrap the page in `<Suspense>`, and Next.js will parallelize the `await`s inside a single component on its own"
+    explanation: >
+      Другий `await` починається лише після завершення першого, тож час додається (водоспад). Якщо запити незалежні, їх запускають разом, а потім чекають спільно через `Promise.all`. `Suspense` розбиває сторінку на частини, що стримляться окремо, але не змінює порядок `await` усередині одного компонента.
+    explanation_en: >
+      The second `await` starts only after the first finishes, so the times add up (a waterfall). When requests are independent, you start them together and then await them jointly with `Promise.all`. `Suspense` splits the page into parts that stream separately but does not change the order of `await`s inside one component.
+    sources:
+      - https://nextjs.org/docs/app/getting-started/fetching-data
+
+  - id: nextjs-021
+    level: senior
+    type: single
+    text: "Дашборд у Next.js 16 викликає з клієнтського компонента п'ять Server Actions паралельно, щоб швидко завантажити дані віджетів, але загальний час дорівнює сумі викликів. Чому і що варто змінити?"
+    text_en: "A dashboard in Next.js 16 calls five Server Actions in parallel from a Client Component to load widget data fast, but the total time equals the sum of the calls. Why, and what should change?"
+    code:
+      lang: tsx
+      source: |
+        'use client';
+        const [a, b, c, d, e] = await Promise.all([
+          loadSales(), loadUsers(), loadOrders(), loadStock(), loadRefunds(),
+        ]);
+    options:
+      - text: "Клієнт надсилає Server Actions по одній, тож дані читають у Server Components або в одній дії чи Route Handler, що збирає все паралельно"
+        text_en: "The client dispatches Server Actions one at a time, so data is read in Server Components or in one action or Route Handler gathering it in parallel"
+        correct: true
+      - text: "Next.js виконує Server Actions паралельно, але ліміт запитів браузера до одного хоста змушує їх чекати; ліміт піднімають у `next.config.ts`"
+        text_en: "Next.js runs Server Actions in parallel, but the browser's per-host request limit makes them wait; the limit is raised in `next.config.ts`"
+      - text: "`Promise.all` у клієнтських компонентах не підтримується, тож замість нього використовують послідовні `await` у циклі"
+        text_en: "`Promise.all` is not supported in Client Components, so sequential `await`s in a loop are used instead"
+      - text: "Кожна дія стартує нове з'єднання з БД, тож проблему розв'язує пул з'єднань, а код дашборда не змінюють"
+        text_en: "Each action opens a new database connection, so a connection pool solves the problem and the dashboard code stays unchanged"
+    explanation: >
+      Server Functions призначені для мутацій: клієнт ставить їх у чергу й надсилає одну за одною, тож паралельність `Promise.all` не дає виграшу. Для читання даних використовують Server Components (де запити стартують разом) або одну дію чи Route Handler, що всередині виконує роботу паралельно.
+    explanation_en: >
+      Server Functions are designed for mutations: the client queues them and dispatches one after another, so `Promise.all` gives no parallelism. For reading data, use Server Components (where requests start together) or a single action or Route Handler that does the work in parallel on the server.
+    sources:
+      - https://nextjs.org/docs/app/getting-started/mutating-data
+      - https://nextjs.org/docs/app/guides/data-security
+
+  - id: nextjs-022
+    level: senior
+    type: single
+    text: "Самохостований Next.js 16 працює на двох інстансах за балансувальником. Після деплою частина викликів Server Action, оголошеної всередині компонента й зі змінною з замикання, падає, хоча сторінка відкрилась. Яка причина і що робити?"
+    text_en: "A self-hosted Next.js 16 app runs on two instances behind a load balancer. After a deploy, some calls to a Server Action declared inside a component and using a closed-over variable fail, even though the page opened. What is the cause and what should be done?"
+    options:
+      - text: "Ключ шифрування замикань генерується на кожну збірку, тож задають спільний `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`"
+        text_en: "The closure encryption key is generated per build, so a shared `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` is set"
+        correct: true
+      - text: "Server Actions не можуть працювати на двох інстансах одночасно, тому балансувальник налаштовують на один сервер без резервного"
+        text_en: "Server Actions cannot work on two instances at once, so the balancer is configured to use a single server"
+      - text: "Змінні із замикання зберігаються в памʼяті першого інстанса, що їх віддав, тож потрібна sticky session на рівні cookie балансувальника"
+        text_en: "Closed-over variables are stored in the memory of the first instance, so a cookie-level sticky session is needed"
+      - text: "Дію оголошують у файлі без `'use server'` угорі, тоді шифрування замикань вимикається й проблема зникає"
+        text_en: "The action is declared in a file without `'use server'` at the top, which disables encryption and removes the problem"
+    explanation: >
+      Змінні, захоплені замиканням inline-дії, Next.js шифрує, і клієнт повертає їх на сервер у зашифрованому вигляді. Ключ за замовчуванням створюється заново на кожну збірку, тож інстанс, що не може розшифрувати значення, відхиляє виклик. `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` робить ключ однаковим для всіх інстансів і збірок.
+    explanation_en: >
+      Next.js encrypts the variables captured by the closure of an inline action, and the client sends them back to the server in encrypted form. By default the key is generated anew for each build, so an instance that cannot decrypt the value rejects the call. `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` makes the key identical across all instances and builds.
+    sources:
+      - https://nextjs.org/docs/app/guides/data-security#overwriting-encryption-keys-advanced
+
+  - id: nextjs-023
+    level: senior
+    type: single
+    text: "У Next.js 16 з `cacheComponents: true` розробник додає `'use cache'` до функції з параметрами. Яка з реалізацій коректна?"
+    text_en: "In Next.js 16 with `cacheComponents: true`, a developer adds `'use cache'` to functions with parameters. Which implementation is correct?"
+    code:
+      lang: tsx
+      source: |
+        async function A({ children }: { children: React.ReactNode }) {
+          'use cache';
+          return <section>{children}</section>;
+        }
+
+        async function B({ render }: { render: () => string }) {
+          'use cache';
+          return <section>{render()}</section>;
+        }
+
+        async function C({ id }: { id: string }) {
+          'use cache';
+          return <section>{await loadItem(id)}</section>;
+        }
+    options:
+      - text: "A і C: `children` лише передають далі, `id` — рядок, а функція в B не серіалізується"
+        text_en: "A and C: `children` is only passed through, `id` is a string, and the function in B is not serializable"
+        correct: true
+      - text: "Лише C: `children` у кешованій функції заборонені, бо їх не можна використати як частину ключа кешу"
+        text_en: "Only C: `children` are forbidden in a cached function, because they cannot be used as part of the cache key"
+      - text: "Усі три: Next.js серіалізує будь-який аргумент, а функцію з B зберігає за хешем її тіла в ключі кешу"
+        text_en: "All three: Next.js serializes any argument and stores the function from B by a hash of its body"
+      - text: "Лише B: функція-пропс дозволяє кешу звернутися до значення на сервері під час кожного виклику"
+        text_en: "Only B: a function prop lets the cache reach the value on the server on every call"
+    explanation: >
+      Аргументи кешованих функцій входять до ключа кешу, тож мають бути серіалізовними. Виняток: значення, які функція не читає й лише передає далі, наприклад `children`. Тому A працює, а B падає, бо `render` викликається всередині й не серіалізується. C стабільний, бо `id` — рядок.
+    explanation_en: >
+      Arguments of cached functions are part of the cache key, so they must be serializable. The exception is values the function does not read and only passes through, such as `children`. So A works and B fails, because `render` is called inside and cannot be serialized. C is fine, since `id` is a string.
+    sources:
+      - https://nextjs.org/docs/app/api-reference/directives/use-cache
+
+  - id: nextjs-024
+    level: senior
+    type: multiple
+    text: "Команда захищає застосунок на Next.js 16 і планує перевірку сесії у `proxy.ts`. Які твердження про такий підхід правильні?"
+    text_en: "A team is securing a Next.js 16 app and plans a session check in `proxy.ts`. Which statements about this approach are true?"
+    options:
+      - text: "Перевірка в `proxy` оптимістична: вона лише читає сесію з cookie, тож не замінює авторизацію біля самих даних"
+        text_en: "The check in `proxy` is optimistic: it only reads the session from the cookie, so it does not replace authorization next to the data itself"
+        correct: true
+      - text: "`proxy` виконується для кожного маршруту, зокрема для префетчів, тож запити до БД у ньому створюють зайве навантаження"
+        text_en: "`proxy` runs for every route, including prefetches, so database queries in it create unnecessary load"
+        correct: true
+      - text: "Остаточну перевірку прав розташовують у шарі доступу до даних, який викликають Server Components і Server Actions"
+        text_en: "The final permission check is placed in the data access layer called by Server Components and Server Actions"
+        correct: true
+      - text: "Якщо `proxy` перевіряє cookie, то перевірку в Server Actions можна прибрати: до них запит без сесії не дійде"
+        text_en: "If `proxy` checks the cookie, the check in Server Actions can be removed: a request without a session never reaches them"
+    explanation: >
+      `proxy` зручний для швидких оптимістичних перевірок і переспрямувань, але виконується на кожному маршруті, зокрема на префетчах, тож важкі виклики БД йому не місце. Він не гарантує захисту: маршрут можуть не покрити через matcher, а Server Actions — окремі POST-ендпоінти, тож авторизація потрібна ближче до даних.
+    explanation_en: >
+      `proxy` is handy for quick optimistic checks and redirects, but it runs on every route, including prefetches, so heavy database calls do not belong there. It does not guarantee protection: a route may be missed by the matcher, and Server Actions are separate POST endpoints, so authorization is needed close to the data.
+    sources:
+      - https://nextjs.org/docs/app/guides/authentication

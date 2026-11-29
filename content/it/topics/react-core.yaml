@@ -386,3 +386,400 @@ questions:
     sources:
       - https://react.dev/learn/render-and-commit#step-3-react-commits-changes-to-the-dom
       - https://react.dev/learn/render-and-commit#epilogue-browser-paint
+
+  - id: react-core-013
+    level: junior
+    type: single
+    text: Що станеться з цим компонентом (React 19)?
+    text_en: What happens with this component (React 19)?
+    code:
+      lang: jsx
+      source: |
+        function SaveButton() {
+          function save() {
+            console.log('saved');
+          }
+          return <button onClick={save()}>Зберегти</button>;
+        }
+    options:
+      - text: "`save` викликається під час рендеру, а в `onClick` потрапляє його результат `undefined`, тож клік нічого не робить"
+        text_en: "`save` is called during rendering, and its result `undefined` ends up in `onClick`, so clicking does nothing"
+        correct: true
+      - text: "`save` викликається лише після кліку, бо React сам відкладає виклик усіх функцій у атрибутах `on…`"
+        text_en: "`save` is called only after a click, because React itself defers every function call in `on…` attributes"
+      - text: "Виклик `save()` відбувається двічі: один раз під час рендеру й ще раз після кожного кліку по кнопці"
+        text_en: "`save()` is called twice: once during rendering and once more after every click on the button"
+      - text: "React кине помилку, бо в `onClick` дозволено лише стрілкову функцію, а не посилання на іменовану"
+        text_en: "React throws an error, because `onClick` accepts only an arrow function, not a reference to a named one"
+    explanation: >
+      Вираз у фігурних дужках обчислюється під час рендеру, тож `save()` виконується одразу, а в `onClick` лишається `undefined`. Обробник треба передавати, а не
+      викликати: `onClick={save}` або `onClick={() => save()}`. Іменована функція в `onClick` цілком допустима.
+    explanation_en: >
+      The expression in curly braces is evaluated during rendering, so `save()` runs immediately and `onClick` ends up as `undefined`. A handler must be passed,
+      not called: `onClick={save}` or `onClick={() => save()}`. A named function is perfectly valid in `onClick`.
+    sources:
+      - https://react.dev/learn/responding-to-events#adding-event-handlers
+
+  - id: react-core-014
+    level: junior
+    type: multiple
+    text: Які твердження про обробку подій у React 19 правильні?
+    text_en: Which statements about event handling in React 19 are true?
+    options:
+      - text: "Клік по кнопці спершу запускає її `onClick`, а потім `onClick` предків: подія спливає вгору по дереву"
+        text_en: "A click on a button first runs its `onClick` and then the `onClick` of its ancestors: the event bubbles up the tree"
+        correct: true
+      - text: "Виклик `e.stopPropagation()` в обробнику дочірнього елемента не дає спрацювати `onClick` його предків"
+        text_en: "Calling `e.stopPropagation()` in a child's handler prevents the `onClick` of its ancestors from running"
+        correct: true
+      - text: "Обробник `onClickCapture` на предку виконується до `onClick` кнопки, навіть якщо кнопка зупиняє спливання"
+        text_en: "An `onClickCapture` handler on an ancestor runs before the button's `onClick`, even if the button stops propagation"
+        correct: true
+      - text: "Значення `false`, яке повертає обробник, скасовує типову дію браузера так само, як `e.preventDefault()`"
+        text_en: "A `false` value returned from a handler cancels the browser's default action just like `e.preventDefault()`"
+      - text: "Подія `onScroll` спливає до предків так само, як `onClick`, тож батьківський `div` теж її отримає"
+        text_en: "The `onScroll` event bubbles to ancestors just like `onClick`, so a parent `div` receives it as well"
+    explanation: >
+      React проганяє подію фазою перехоплення (`…Capture`), потім фазою спливання, і `stopPropagation` зупиняє лише спливання. Повернене значення обробника ігнорується,
+      тож скасувати дію браузера можна лише через `e.preventDefault()`. `onScroll` у React не спливає.
+    explanation_en: >
+      React runs an event through the capture phase (`…Capture`) and then the bubbling phase, and `stopPropagation` stops only bubbling. The value returned by a handler is
+      ignored, so the browser's default action can be cancelled only via `e.preventDefault()`. `onScroll` does not bubble in React.
+    sources:
+      - https://react.dev/learn/responding-to-events#event-propagation
+      - https://react.dev/learn/responding-to-events#stopping-propagation
+
+  - id: react-core-015
+    level: junior
+    type: single
+    text: Що відрендерять ці два компоненти (React 19)?
+    text_en: What will these two components render (React 19)?
+    code:
+      lang: jsx
+      source: |
+        function Avatar({ size = 40 }) {
+          return <p>{String(size)}</p>;
+        }
+
+        const ui = (
+          <>
+            <Avatar size={undefined} />
+            <Avatar size={null} />
+          </>
+        );
+    options:
+      - text: "Перший покаже `40`, другий `null`: значення за замовчуванням підставляється лише для `undefined`"
+        text_en: "The first shows `40`, the second `null`: the default value is used only for `undefined`"
+        correct: true
+      - text: "Обидва покажуть `40`, бо і `undefined`, і `null` означають, що значення пропа не вказано"
+        text_en: "Both show `40`, because both `undefined` and `null` mean the prop has no value"
+      - text: "Перший покаже `undefined`, другий `null`: значення за замовчуванням діє лише коли проп взагалі не вказано"
+        text_en: "The first shows `undefined`, the second `null`: the default applies only when the prop is not written at all"
+      - text: "Перший покаже `40`, другий порожній рядок: React прибирає `null` із пропсів перед викликом функції"
+        text_en: "The first shows `40`, the second an empty string: React strips `null` from the props before calling the function"
+    explanation: >
+      Значення за замовчуванням у деструктуризації — це звичайна поведінка JavaScript: воно діє, коли поле відсутнє або дорівнює `undefined`, а `null` вважається
+      наявним значенням. Явно передане `size={undefined}` теж запускає значення за замовчуванням.
+    explanation_en: >
+      A default value in destructuring is plain JavaScript behavior: it applies when the property is missing or equals `undefined`, while `null` counts as an existing
+      value. An explicitly passed `size={undefined}` also triggers the default.
+    sources:
+      - https://react.dev/learn/passing-props-to-a-component#specifying-a-default-value-for-a-prop
+      - https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters
+
+  - id: react-core-016
+    level: junior
+    type: single
+    text: Що таке `children` у компоненті `Card` (React 19)?
+    text_en: What is `children` in the `Card` component (React 19)?
+    code:
+      lang: jsx
+      source: |
+        function Card({ title, children }) {
+          return (
+            <section>
+              <h2>{title}</h2>
+              {children}
+            </section>
+          );
+        }
+
+        const ui = (
+          <Card title="Профіль">
+            <p>Ім'я</p>
+            <p>Email</p>
+          </Card>
+        );
+    options:
+      - text: "Проп, у який React сам кладе вкладений між тегами `<Card>` вміст, тут масив із двох елементів `<p>`"
+        text_en: "A prop into which React itself puts the content nested between the `<Card>` tags, here an array of two `<p>` elements"
+        correct: true
+      - text: "Окремий механізм слотів, і `children` не є пропом: його не видно в об'єкті `props` компонента"
+        text_en: "A separate slot mechanism, and `children` is not a prop: it is not visible in the component's `props` object"
+      - text: "Проп, який треба передати явно як `children={...}`, бо вкладений вміст React у `Card` не передає"
+        text_en: "A prop that must be passed explicitly as `children={...}`, because React does not pass nested content to `Card`"
+      - text: "Рядок із HTML-розміткою вкладених тегів, який потрібно вставляти через `dangerouslySetInnerHTML`"
+        text_en: "A string with the HTML markup of the nested tags, which has to be inserted via `dangerouslySetInnerHTML`"
+    explanation: >
+      JSX-вміст між відкривним і закривним тегами компонента потрапляє в його проп `children`. Для кількох вкладених елементів це масив, для одного
+      елемента або рядка — він сам. Такий проп можна просто вивести як `{children}`.
+    explanation_en: >
+      JSX content between a component's opening and closing tags lands in its `children` prop. For several nested elements it is an array, for a single
+      element or string it is that value itself. Such a prop can simply be rendered as `{children}`.
+    sources:
+      - https://react.dev/learn/passing-props-to-a-component#passing-jsx-as-children
+
+  - id: react-core-017
+    level: middle
+    type: single
+    text: Користувач клікає кнопку, яку `createPortal` виводить у `document.body`, поза коренем застосунку (React 19). Чи спрацює `onClick` на `div` у `Toolbar`?
+    text_en: A user clicks a button that `createPortal` renders into `document.body`, outside the app root (React 19). Will the `onClick` on the `div` in `Toolbar` run?
+    code:
+      lang: jsx
+      source: |
+        import { createPortal } from 'react-dom';
+
+        function Toolbar() {
+          return (
+            <div onClick={() => console.log('toolbar')}>
+              {createPortal(<button>Закрити</button>, document.body)}
+            </div>
+          );
+        }
+    options:
+      - text: "Так: подія спливає за деревом React, а не за DOM, тож обробник `div` отримає клік із порталу"
+        text_en: "Yes: the event bubbles along the React tree, not the DOM, so the `div` handler receives the click from the portal"
+        correct: true
+      - text: "Ні: кнопка в DOM не є нащадком `div`, тому нативна подія до нього не дійде й React нічого не викличе"
+        text_en: "No: the button is not a DOM descendant of the `div`, so the native event never reaches it and React calls nothing"
+      - text: "Ні: `createPortal` навмисно ізолює піддерево, тож його події ніколи не доходять до компонентів-предків"
+        text_en: "No: `createPortal` deliberately isolates the subtree, so its events never reach ancestor components"
+      - text: "Так, але лише тоді, коли контейнер порталу лежить усередині того самого кореня, що й `Toolbar`"
+        text_en: "Yes, but only if the portal container lies inside the same root as `Toolbar`"
+    explanation: >
+      Портал змінює лише фізичне місце вузлів у DOM. Для React вміст порталу лишається нащадком `Toolbar`, тому контекст і спливання подій ідуть за деревом
+      компонентів. Тому одна й та сама кнопка в модальному вікні може «підняти» клік до батьківського обробника, якого немає в DOM-предках.
+    explanation_en: >
+      A portal changes only the physical place of nodes in the DOM. To React the portal content remains a descendant of `Toolbar`, so context and event bubbling follow
+      the component tree. That is why a button in a modal can send a click up to a parent handler that is not among its DOM ancestors.
+    sources:
+      - https://react.dev/reference/react-dom/createPortal#rendering-a-modal-dialog-with-a-portal
+
+  - id: react-core-018
+    level: middle
+    type: single
+    text: Бічна панель (React 19.3) має поле пошуку. З умовним `{open && <Sidebar />}` введений текст губиться після закриття. Яка заміна збереже стан панелі і що станеться з її ефектами, поки вона прихована?
+    text_en: A sidebar (React 19.3) has a search field. With a conditional `{open && <Sidebar />}` the typed text is lost after closing. Which replacement keeps the sidebar's state, and what happens to its Effects while it is hidden?
+    options:
+      - text: "`<Activity mode={open ? 'visible' : 'hidden'}>`: стан лишається, DOM ховається, а ефекти знищуються з cleanup"
+        text_en: "`<Activity mode={open ? 'visible' : 'hidden'}>`: state is kept, the DOM is hidden, and Effects are destroyed with cleanup"
+        correct: true
+      - text: "`<Activity mode=\"hidden\">`: стан лишається й ефекти далі працюють, бо компонент залишається змонтованим"
+        text_en: "`<Activity mode=\"hidden\">`: state is kept and Effects keep running, because the component stays mounted"
+      - text: "`<Suspense fallback={null}>`: прихований вміст зберігає стан, а ефекти після закриття панелі лишаються активними"
+        text_en: "`<Suspense fallback={null}>`: hidden content keeps its state, and its Effects stay active after the panel closes"
+      - text: "`<Activity mode=\"hidden\">`: стан лишається, але прихована панель не перерендерюється навіть за зміни пропсів"
+        text_en: "`<Activity mode=\"hidden\">`: state is kept, but the hidden panel does not re-render even when its props change"
+    explanation: >
+      `Activity` у режимі `hidden` ховає дітей через `display: none`, зберігає їхній стан і знищує ефекти, а в режимі `visible` створює їх знову. Прихований вміст
+      і далі перерендерюється з нижчим пріоритетом, коли змінюються пропси. Тож підписки й таймери панелі не працюють, поки її не видно.
+    explanation_en: >
+      `Activity` in `hidden` mode hides its children with `display: none`, keeps their state, and destroys their Effects, creating them again in `visible` mode. Hidden
+      content still re-renders at a lower priority when props change. So the panel's subscriptions and timers do not run while it is out of sight.
+    sources:
+      - https://react.dev/reference/react/Activity#restoring-the-state-of-hidden-components
+      - https://react.dev/reference/react/Activity
+
+  - id: react-core-019
+    level: middle
+    type: multiple
+    text: Форма (React 19) передає функцію в `<form action={save}>`. Які твердження правильні?
+    text_en: A form (React 19) passes a function to `<form action={save}>`. Which statements are true?
+    options:
+      - text: "React викликає функцію з об'єктом `FormData`, у якому лежать значення полів з атрибутом `name`"
+        text_en: "React calls the function with a `FormData` object holding the values of fields that have a `name` attribute"
+        correct: true
+      - text: "Для цього не потрібні ні `onSubmit`, ні `e.preventDefault()`: React сам обробляє надсилання форми"
+        text_en: "Neither `onSubmit` nor `e.preventDefault()` is needed for this: React handles form submission itself"
+        correct: true
+      - text: "Після успішної дії React скидає некеровані поля, а керовані лишаються зі значенням, яке тримає їхній стан"
+        text_en: "After the action succeeds, React resets uncontrolled fields, while controlled ones keep the value held by their state"
+        correct: true
+      - text: "Функція отримує подію `submit`, тож значення полів треба читати з `e.target.elements` у самій функції"
+        text_en: "The function receives the `submit` event, so field values must be read from `e.target.elements` inside it"
+      - text: "Після успішної дії React очищає й керовані поля, бо скидає їхній стан у початкове значення"
+        text_en: "After the action succeeds, React clears controlled fields too, because it resets their state to the initial value"
+    explanation: >
+      Для функції в `action` React сам збирає `FormData` із полів з `name` і скасовує типове надсилання, тому `e.preventDefault()` не потрібен. Скидання
+      після успіху стосується некерованих полів: керованими володіє стан, до якого React не торкається.
+    explanation_en: >
+      For a function in `action`, React itself collects `FormData` from the fields with a `name` and cancels the default submission, so `e.preventDefault()` is not needed.
+      The reset after success applies to uncontrolled fields: controlled ones are owned by state, which React does not touch.
+    sources:
+      - https://react.dev/reference/react-dom/components/form#handle-form-submission-with-an-action-prop
+      - https://react.dev/reference/react-dom/components/form#caveats
+
+  - id: react-core-020
+    level: middle
+    type: single
+    text: Компонент у React 19 приймає `ref` як звичайний проп і передає його в `input`. Що буде під час натискання кнопки?
+    text_en: A component in React 19 takes `ref` as an ordinary prop and passes it to an `input`. What happens when the button is clicked?
+    code:
+      lang: jsx
+      source: |
+        function FancyInput({ ref, ...rest }) {
+          return <input ref={ref} {...rest} />;
+        }
+
+        function Form() {
+          const inputRef = useRef(null);
+          return (
+            <>
+              <FancyInput ref={inputRef} />
+              <button onClick={() => inputRef.current.focus()}>Фокус</button>
+            </>
+          );
+        }
+    options:
+      - text: "Фокус перейде на поле: від React 19 функційний компонент отримує `ref` як проп, без `forwardRef`"
+        text_en: "Focus moves to the field: since React 19 a function component receives `ref` as a prop, without `forwardRef`"
+        correct: true
+      - text: "`inputRef.current` дорівнює `null` і код кине помилку: `ref` не потрапляє в `props` без `forwardRef`"
+        text_en: "`inputRef.current` is `null` and the code throws: `ref` does not reach `props` without `forwardRef`"
+      - text: "Фокус перейде на поле, але лише якщо проп назвати інакше, наприклад `inputRef`, бо `ref` зарезервований"
+        text_en: "Focus moves to the field, but only if the prop is named differently, such as `inputRef`, because `ref` is reserved"
+      - text: "Фокус не перейде: `ref` працює лише на вбудованих DOM-елементах, а не на власних компонентах"
+        text_en: "Focus does not move: `ref` works only on built-in DOM elements, not on your own components"
+    explanation: >
+      У React 19 `ref` для функційних компонентів є звичайним пропом, тож його можна деструктурувати й передати далі. `forwardRef` стає непотрібним, а
+      у React 18 цей самий код дав би `null`, бо `ref` туди не доходив. Для класових компонентів `ref` посилається на екземпляр, а не на проп.
+    explanation_en: >
+      In React 19 `ref` is an ordinary prop for function components, so it can be destructured and passed on. `forwardRef` is no longer needed, whereas
+      in React 18 the same code would give `null`, because `ref` never reached it. For class components `ref` points to the instance, not to a prop.
+    sources:
+      - https://react.dev/blog/2024/12/05/react-19#ref-as-a-prop
+      - https://react.dev/reference/react/forwardRef
+
+  - id: react-core-021
+    level: senior
+    type: single
+    text: У проєкті на React 19 (`createRoot`) компонент вішає нативний слухач `click` на `document`. Користувач клікає кнопку, чий `onClick` викликає `e.stopPropagation()`. Чи спрацює слухач на `document`?
+    text_en: In a React 19 project (`createRoot`), a component attaches a native `click` listener to `document`. A user clicks a button whose `onClick` calls `e.stopPropagation()`. Does the `document` listener run?
+    code:
+      lang: jsx
+      source: |
+        useEffect(() => {
+          const onDocClick = () => console.log('document');
+          document.addEventListener('click', onDocClick);
+          return () => document.removeEventListener('click', onDocClick);
+        }, []);
+
+        // somewhere below:
+        <button onClick={(e) => e.stopPropagation()}>OK</button>
+    options:
+      - text: "Ні: React слухає події на кореневому контейнері, і `stopPropagation` зупиняє нативну подію ще до `document`"
+        text_en: "No: React listens for events on the root container, and `stopPropagation` stops the native event before it reaches `document`"
+        correct: true
+      - text: "Так: `e.stopPropagation()` діє лише на синтетичні обробники React, а нативні слухачі отримують подію завжди"
+        text_en: "Yes: `e.stopPropagation()` affects only React's synthetic handlers, and native listeners always receive the event"
+      - text: "Так: React вішає свої слухачі на `document`, тож порядок залежить від того, хто зареєструвався першим"
+        text_en: "Yes: React attaches its listeners to `document`, so the order depends on which one was registered first"
+      - text: "Ні, але лише якщо додатково викликати `e.nativeEvent.stopPropagation()`, бо без нього зупиняється один рівень"
+        text_en: "No, but only if `e.nativeEvent.stopPropagation()` is also called, because without it only one level is stopped"
+    explanation: >
+      Від React 17 обробники подій прив'язані до кореневого контейнера, а не до `document`. Нативна подія доходить до кореня, там React викликає `onClick`, і
+      `stopPropagation` зупиняє її на цьому вузлі, тож слухачі на `document` вище не бачать кліку. До React 17 було навпаки: слухач React сидів на `document`.
+    explanation_en: >
+      Since React 17 event handlers are attached to the root container, not to `document`. The native event reaches the root, React calls `onClick` there, and
+      `stopPropagation` stops it at that node, so listeners on `document` above never see the click. Before React 17 it was the opposite: React's listener sat on `document`.
+    sources:
+      - https://legacy.reactjs.org/blog/2020/08/10/react-v17-rc.html#changes-to-event-delegation
+      - https://react.dev/learn/responding-to-events#stopping-propagation
+
+  - id: react-core-022
+    level: senior
+    type: multiple
+    text: Які твердження про error boundaries (межі помилок) у React 19 правильні?
+    text_en: Which statements about error boundaries in React 19 are true?
+    options:
+      - text: "Помилку, кинуту в обробнику події, межа не перехопить: там потрібен звичайний `try/catch`"
+        text_en: "An error thrown in an event handler is not caught by a boundary: an ordinary `try/catch` is needed there"
+        correct: true
+      - text: "Помилка в самій межі не показує її fallback: вона йде до найближчої межі вище по дереву"
+        text_en: "An error in the boundary itself does not show its fallback: it goes to the nearest boundary above in the tree"
+        correct: true
+      - text: "Опція `onCaughtError` у `createRoot` викликається для помилок, які перехопила межа, а `onUncaughtError` для решти"
+        text_en: "The `onCaughtError` option of `createRoot` is called for errors a boundary caught, and `onUncaughtError` for the rest"
+        correct: true
+      - text: "Межа перехоплює й помилки з колбеків `setTimeout`, запущених усередині її піддерева компонентів"
+        text_en: "A boundary also catches errors from `setTimeout` callbacks started inside its component subtree"
+      - text: "Межа ловить помилки лише безпосередніх дітей, а з глибше вкладених компонентів вони йдуть далі нагору"
+        text_en: "A boundary catches errors only from direct children, and errors from deeper components go further up"
+    explanation: >
+      Межа ловить помилки рендеру, життєвого циклу й конструкторів усього свого піддерева. Обробники подій і асинхронний код (наприклад `setTimeout`)
+      лежать поза рендером, тому їх межа не бачить. Помилки самої межі переходять до вищої, а в React 19 їх можна журналювати через опції кореня.
+    explanation_en: >
+      A boundary catches errors from rendering, lifecycle methods, and constructors across its whole subtree. Event handlers and async code (such as `setTimeout`)
+      lie outside rendering, so the boundary does not see them. A boundary's own errors move up to a higher one, and in React 19 they can be logged via root options.
+    sources:
+      - https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary
+      - https://react.dev/reference/react-dom/client/createRoot#parameters
+
+  - id: react-core-023
+    level: senior
+    type: single
+    text: "У React 19 після додавання пункту треба одразу прокрутити до нового останнього елемента, але прокрутка йде до попереднього. Чому так і що це виправить?"
+    text_en: "In React 19, after adding an item you must immediately scroll to the new last element, but the scroll goes to the previous one. Why is that and what fixes it?"
+    code:
+      lang: jsx
+      source: |
+        function add(text) {
+          setTodos([...todos, { id: nextId++, text }]);
+          listRef.current.lastChild.scrollIntoView();
+        }
+    options:
+      - text: "`setTodos` лише планує оновлення, тож DOM ще старий; `flushSync` застосує його до наступного рядка"
+        text_en: "`setTodos` only schedules an update, so the DOM is still old; `flushSync` applies it before the next line"
+        correct: true
+      - text: "`setTodos` повертає проміс, тому перед прокруткою треба зробити `await setTodos(…)`, і DOM оновиться"
+        text_en: "`setTodos` returns a promise, so you must `await setTodos(…)` before scrolling, and the DOM will be updated"
+      - text: "В обробнику події оновлення стану синхронні, тож вина `ref`, і його треба замінити на `useState`"
+        text_en: "Inside an event handler state updates are synchronous, so the `ref` is to blame and must be replaced with `useState`"
+      - text: "Оновлення групуються автоматично, тому треба вимкнути групування, обгорнувши виклик у `startTransition`"
+        text_en: "Updates are batched automatically, so batching must be turned off by wrapping the call in `startTransition`"
+    explanation: >
+      Виклик сеттера не змінює DOM одразу: React застосує оновлення після завершення обробника. `flushSync(() => setTodos(…))` примусово виконує рендер
+      і коміт синхронно, тож наступний рядок уже бачить новий вузол. Це запасний вихід, який послаблює групування, а не стандартний інструмент. `startTransition` робить оновлення відкладеним.
+    explanation_en: >
+      Calling a setter does not change the DOM right away: React applies the update after the handler finishes. `flushSync(() => setTodos(…))` forces the render
+      and commit synchronously, so the next line already sees the new node. It is an escape hatch that weakens batching, not a standard tool. `startTransition` makes the update deferred.
+    sources:
+      - https://react.dev/reference/react-dom/flushSync#flushing-updates-for-third-party-integrations
+      - https://react.dev/reference/react-dom/flushSync
+
+  - id: react-core-024
+    level: senior
+    type: single
+    text: "Компонент (React 19), який гідратується через `hydrateRoot` після SSR, бере тему з `localStorage`. У рендері стоїть `typeof window === 'undefined' ? 'light' : localStorage.getItem('theme')`, і React повідомляє про розбіжність гідратації. Що робити?"
+    text_en: "A component (React 19) hydrated via `hydrateRoot` after SSR takes its theme from `localStorage`. The render has `typeof window === 'undefined' ? 'light' : localStorage.getItem('theme')`, and React reports a hydration mismatch. What should you do?"
+    options:
+      - text: "Рендерити на першому проході те саме, що й на сервері, а збережену тему прочитати в ефекті й записати в стан"
+        text_en: "Render on the first pass the same as on the server, then read the saved theme in an Effect and put it into state"
+        correct: true
+      - text: "Додати `suppressHydrationWarning` на кореневий елемент застосунку: тоді React виправить усі розбіжності всередині"
+        text_en: "Add `suppressHydrationWarning` to the app's root element: then React will fix every mismatch inside it"
+      - text: "Нічого не змінювати: React сам замінить текст із розбіжністю на клієнтський варіант під час гідратації"
+        text_en: "Change nothing: React itself replaces the mismatched text with the client version during hydration"
+      - text: "Залишити `typeof window` у рендері, але перенести його у `useMemo`, бо мемоізоване значення не береться до уваги"
+        text_en: "Keep `typeof window` in rendering but move it into `useMemo`, because a memoized value is not taken into account"
+    explanation: >
+      Під час гідратації перший клієнтський рендер має дати ту саму розмітку, що й сервер. Рендер із різними гілками для сервера й клієнта цю умову порушує.
+      Стандартний вихід — двопрохідний рендер: спершу спільне значення, а справжнє читають в ефекті, який після гідратації запускає ще один рендер. `suppressHydrationWarning` діє на один
+      рівень і не латає текст.
+    explanation_en: >
+      During hydration the first client render must produce the same markup as the server. A render with different branches for server and client breaks this.
+      The standard way out is two-pass rendering: a shared value first, and the real one read in an Effect, which triggers another render after hydration. `suppressHydrationWarning` works one
+      level deep and does not patch text.
+    sources:
+      - https://react.dev/reference/react-dom/client/hydrateRoot#handling-different-client-and-server-content
+      - https://react.dev/reference/react-dom/client/hydrateRoot#suppressing-unavoidable-hydration-mismatch-errors

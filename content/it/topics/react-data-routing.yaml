@@ -365,3 +365,352 @@ questions:
     sources:
       - https://reactrouter.com/start/data/route-object#loader
       - https://reactrouter.com/explanation/state-management
+
+  - id: react-data-routing-013
+    level: junior
+    type: single
+    text: 'Запит (TanStack Query 5) вимкнено опцією `enabled: false`, компонент щойно змонтовано. Який стан побачить код?'
+    text_en: 'A query (TanStack Query 5) is disabled with `enabled: false`, and the component has just mounted. What state does the code see?'
+    code:
+      lang: jsx
+      source: |
+        const { status, fetchStatus } = useQuery({
+          queryKey: ['user', id],
+          queryFn: () => fetchUser(id),
+          enabled: false,
+        });
+    options:
+      - text: "`queryFn` не викликається, `status` дорівнює `'pending'`, а `fetchStatus` — `'idle'`"
+        text_en: "`queryFn` is not called, `status` is `'pending'`, and `fetchStatus` is `'idle'`"
+        correct: true
+      - text: "`queryFn` викликається один раз, а `status` одразу стає `'success'` з порожніми даними"
+        text_en: "`queryFn` is called once, and `status` immediately becomes `'success'` with empty data"
+      - text: "`queryFn` не викликається, а `status` дорівнює `'error'`, бо вимкнений запит вважається невдалим"
+        text_en: "`queryFn` is not called, and `status` is `'error'`, because a disabled query counts as failed"
+      - text: "`queryFn` викликається один раз, а `fetchStatus` дорівнює `'paused'`, доки не з'явиться мережа"
+        text_en: "`queryFn` is called once, and `fetchStatus` is `'paused'` until the network is available"
+    explanation: >
+      Вимкнений запит без даних в кеші лишається в статусі `pending` (даних ще немає), а `fetchStatus` дорівнює `idle`, бо `queryFn` не виконується. Він не стає ні `success`, ні `error`. Запит запуститься, коли `enabled` стане `true` або коли викликати `refetch()`.
+    explanation_en: >
+      A disabled query with no cached data stays in the `pending` status (there is no data yet), and `fetchStatus` is `idle` because `queryFn` is not running. It becomes neither `success` nor `error`. The query runs when `enabled` becomes `true` or when `refetch()` is called.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/disabling-queries
+      - https://tanstack.com/query/latest/docs/framework/react/guides/queries#fetchstatus
+
+  - id: react-data-routing-014
+    level: junior
+    type: single
+    text: Маршрут `/users/:id` відкрито за адресою `/users/5` (React Router 8). Що поверне `useParams()` для `id` і чому перевірка в коді не спрацює?
+    text_en: The route `/users/:id` is opened at the URL `/users/5` (React Router 8). What does `useParams()` return for `id`, and why does the check in the code not work?
+    code:
+      lang: jsx
+      source: |
+        function UserPage() {
+          const { id } = useParams();
+          return id === 5 ? <Admin /> : <Guest />;
+        }
+    options:
+      - text: "Рядок `'5'`, тож `id === 5` хибне й завжди рендериться `Guest`"
+        text_en: "The string `'5'`, so `id === 5` is false and `Guest` is always rendered"
+        correct: true
+      - text: "Число `5`, бо роутер приводить числові сегменти шляху до `number`, а хибним буде інший бік перевірки"
+        text_en: "The number `5`, because the router converts numeric path segments to `number`, and the other side of the check is what fails"
+      - text: "Об'єкт `{ value: '5' }`, бо кожен параметр загортається для подальшої типізації"
+        text_en: "An object `{ value: '5' }`, because each param is wrapped for later typing"
+      - text: "Значення `undefined` у першому рендері, а `'5'` з'являється лише після завершення навігації"
+        text_en: "The value `undefined` on the first render, and `'5'` appears only after the navigation completes"
+    explanation: >
+      Параметри маршруту беруться з адреси, а адреса є рядком, тому `useParams` завжди повертає рядки (або `undefined` для відсутнього параметра). Строге порівняння з числом `5` хибне, тож число слід порівнювати як `'5'` або перетворити через `Number(id)`.
+    explanation_en: >
+      Route params come from the URL, and the URL is a string, so `useParams` always returns strings (or `undefined` for a missing param). A strict comparison with the number `5` is false, so compare with `'5'` or convert with `Number(id)`.
+    sources:
+      - https://reactrouter.com/api/hooks/useParams
+
+  - id: react-data-routing-015
+    level: junior
+    type: multiple
+    text: Які твердження про `Link` і `NavLink` у React Router 8 правильні?
+    text_en: Which statements about `Link` and `NavLink` in React Router 8 are true?
+    options:
+      - text: "`Link` переходить на нову адресу без повного перезавантаження сторінки, тож стан застосунку не губиться"
+        text_en: "`Link` navigates to a new URL without a full page reload, so the application state is not lost"
+        correct: true
+      - text: "`NavLink to=\"/users\"` отримує клас `active` і `aria-current=\"page\"` також на адресі `/users/5`"
+        text_en: "`NavLink to=\"/users\"` gets the `active` class and `aria-current=\"page\"` on the URL `/users/5` as well"
+        correct: true
+      - text: "`Link` кожного разу робить повний запит документа до сервера, тож стан React-компонентів скидається"
+        text_en: "`Link` makes a full document request to the server every time, so the React component state is reset"
+      - text: "Проп `end` робить `NavLink` активним і на вкладених адресах, як-от `/users/5`, а не лише на `/users`"
+        text_en: "The `end` prop makes `NavLink` active on nested URLs like `/users/5` too, not only on `/users`"
+    explanation: >
+      `Link` рендерить `<a>`, але обробляє клік у роутері, тож перезавантаження немає. `NavLink` вважає себе активним на адресі, що збігається з `to` або починається з нього, а `end` саме обмежує збіг точною адресою, тож діє навпаки.
+    explanation_en: >
+      `Link` renders an `<a>` but handles the click in the router, so there is no reload. `NavLink` counts itself active on a URL that matches `to` or starts with it, and `end` restricts the match to the exact URL, so it works the other way round.
+    sources:
+      - https://reactrouter.com/api/components/NavLink
+      - https://reactrouter.com/api/components/Link
+
+  - id: react-data-routing-016
+    level: junior
+    type: single
+    text: Компонент (TanStack Query 5) створює мутацію так. Коли виконається `mutationFn`?
+    text_en: A component (TanStack Query 5) creates a mutation like this. When does `mutationFn` run?
+    code:
+      lang: jsx
+      source: |
+        const addTodo = useMutation({ mutationFn: createTodo });
+
+        return (
+          <button onClick={() => addTodo.mutate({ title })}>
+            Add
+          </button>
+        );
+    options:
+      - text: "Лише після виклику `addTodo.mutate(...)`, а під час монтування компонента жодного запиту немає"
+        text_en: "Only after `addTodo.mutate(...)` is called, and there is no request when the component mounts"
+        correct: true
+      - text: "Одразу після монтування, як `queryFn` у `useQuery`, а `mutate` лише повторює вже виконаний виклик"
+        text_en: "Right after mounting, like `queryFn` in `useQuery`, and `mutate` only repeats the call already made"
+      - text: "Один раз після монтування й ще раз на кожну зміну `title`, бо значення потрапляє в замикання"
+        text_en: "Once after mounting and again on each change of `title`, because the value is captured in the closure"
+      - text: "Після монтування, коли мережа з'явиться, а `mutate` лише скидає результат попередньої мутації"
+        text_en: "After mounting, once the network is available, and `mutate` only resets the result of the previous mutation"
+    explanation: >
+      На відміну від запитів, `useMutation` нічого не виконує сам: функція `mutationFn` викликається лише через `mutate` або `mutateAsync`. Тому мутації підходять для дій користувача (створити, змінити, видалити), а не для читання даних.
+    explanation_en: >
+      Unlike queries, `useMutation` does not run anything on its own: `mutationFn` is called only through `mutate` or `mutateAsync`. That is why mutations suit user actions (create, update, delete) rather than reading data.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/mutations
+
+  - id: react-data-routing-017
+    level: middle
+    type: single
+    text: Таблиця з пагінацією (TanStack Query 5) змінює `page` з `1` на `2`, відповіді для другої сторінки в кеші ще немає. Що поверне хук, поки йде запит?
+    text_en: A paginated table (TanStack Query 5) changes `page` from `1` to `2`, and the response for the second page is not in the cache yet. What does the hook return while the request is in flight?
+    code:
+      lang: jsx
+      source: |
+        const { data, isPlaceholderData } = useQuery({
+          queryKey: ['projects', page],
+          queryFn: () => fetchProjects(page),
+          placeholderData: keepPreviousData,
+        });
+    options:
+      - text: "`data` сторінки 1 з `isPlaceholderData: true`, а статус лишається `'success'`, доки не прийде сторінка 2"
+        text_en: "The `data` of page 1 with `isPlaceholderData: true`, and the status stays `'success'` until page 2 arrives"
+        correct: true
+      - text: "`data` дорівнює `undefined`, а статус `'pending'`, бо новий ключ завжди починає запис з порожнього стану"
+        text_en: "`data` is `undefined` and the status is `'pending'`, because a new key always starts an entry from an empty state"
+      - text: "`data` сторінки 1 записується в кеш під ключем сторінки 2 і потім перезаписується відповіддю сервера"
+        text_en: "The page 1 `data` is written to the cache under the page 2 key and then overwritten by the server response"
+      - text: "`data` сторінки 1 з `isFetching: false`, бо запит сторінки 2 стартує лише після рендеру з ключем `2`"
+        text_en: "The page 1 `data` with `isFetching: false`, because the page 2 request starts only after the render with key `2`"
+    explanation: >
+      `keepPreviousData` показує дані попереднього запиту як тимчасові (`isPlaceholderData`), тому таблиця не блимає порожнім станом. У кеш ці дані не потрапляють, а `isFetching` справжній, бо запит нового ключа вже йде.
+    explanation_en: >
+      `keepPreviousData` shows the previous query's data as temporary (`isPlaceholderData`), so the table does not flash an empty state. This data does not enter the cache, and `isFetching` is true because the request for the new key is already running.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries
+      - https://tanstack.com/query/latest/docs/framework/react/guides/placeholder-query-data
+
+  - id: react-data-routing-018
+    level: middle
+    type: single
+    text: 'API повертає 404 з JSON-тілом `{ "message": "Not found" }` (TanStack Query 5, `queryFn` на `fetch`). Який стан матиме запит?'
+    text_en: 'The API returns 404 with the JSON body `{ "message": "Not found" }` (TanStack Query 5, `queryFn` based on `fetch`). What state does the query get?'
+    code:
+      lang: jsx
+      source: |
+        const { status, data } = useQuery({
+          queryKey: ['user', id],
+          queryFn: () =>
+            fetch(`/api/users/${id}`).then((res) => res.json()),
+        });
+    options:
+      - text: "`status` дорівнює `'success'`, а `data` — об'єкт з `message`, бо проміс `fetch` не відхиляється на 404"
+        text_en: "`status` is `'success'` and `data` is the object with `message`, because the `fetch` promise does not reject on 404"
+        correct: true
+      - text: "`status` дорівнює `'error'`, бо бібліотека сама перевіряє `res.ok` і кидає помилку для відповідей 4xx"
+        text_en: "`status` is `'error'`, because the library checks `res.ok` itself and throws an error for 4xx responses"
+      - text: "`status` дорівнює `'error'`, бо `res.json()` кидає виняток, коли код відповіді не 2xx"
+        text_en: "`status` is `'error'`, because `res.json()` throws an exception when the response code is not 2xx"
+      - text: "`status` лишається `'pending'` до завершення повторів, а потім стає `'error'` з тим самим тілом"
+        text_en: "`status` stays `'pending'` until the retries finish, and then becomes `'error'` with the same body"
+    explanation: >
+      Запит стає помилковим лише тоді, коли `queryFn` кидає виняток або повертає відхилений проміс. `fetch` відхиляється тільки на мережевих збоях, а для 404 просто повертає `Response`, і `json()` його розбирає. Тому треба самому перевірити `res.ok` і кинути помилку.
+    explanation_en: >
+      A query becomes an error only when `queryFn` throws or returns a rejected promise. `fetch` rejects only on network failures, and for 404 it simply returns a `Response`, which `json()` parses. So you must check `res.ok` yourself and throw an error.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/query-functions#usage-with-fetch-and-other-clients-that-do-not-throw-by-default
+
+  - id: react-data-routing-019
+    level: middle
+    type: multiple
+    text: React Router 8, data mode. Форму `<Form method="post">` відправлено на маршрут, що має і `action`, і `loader`. Які твердження правильні?
+    text_en: React Router 8, data mode. A `<Form method="post">` is submitted to a route that has both an `action` and a `loader`. Which statements are true?
+    options:
+      - text: "Спершу виконується `action`, а після нього роутер сам повторно викликає loader'и активних маршрутів"
+        text_en: "The `action` runs first, and after it the router itself calls the loaders of the active routes again"
+        correct: true
+      - text: "Стан `useNavigation().state` проходить `'idle'`, `'submitting'`, `'loading'` і знову `'idle'`"
+        text_en: "The `useNavigation().state` goes through `'idle'`, `'submitting'`, `'loading'` and back to `'idle'`"
+        correct: true
+      - text: "Форма з `method=\"get\"` теж спершу викликає `action`, а вже потім loader'и з новими параметрами пошуку"
+        text_en: "A form with `method=\"get\"` also calls the `action` first, and only then the loaders with the new search params"
+      - text: "Loader'и повторно не викликаються, доки в `action` явно не виконати `revalidator.revalidate()`"
+        text_en: "Loaders are not called again until `revalidator.revalidate()` is executed explicitly in the `action`"
+    explanation: >
+      Після успішного `action` роутер автоматично ревалідує дані сторінки, а `submitting` змінюється на `loading`, коли `action` завершився і триває перезавантаження loader'ів. Форма з `get` — це звичайна навігація з пошуковими параметрами, тож `action` не викликається, лише loader'и.
+    explanation_en: >
+      After a successful `action`, the router revalidates the page data automatically, and `submitting` changes to `loading` when the `action` has finished and the loaders are reloading. A `get` form is an ordinary navigation with search params, so the `action` is not called, only the loaders.
+    sources:
+      - https://reactrouter.com/start/data/actions
+      - https://reactrouter.com/api/hooks/useNavigation
+
+  - id: react-data-routing-020
+    level: middle
+    type: single
+    text: Який варіант дає два ключі, що ведуть до одного запису в кеші (TanStack Query 5)?
+    text_en: Which option gives two keys that lead to the same cache entry (TanStack Query 5)?
+    options:
+      - text: "`['todos', { status: 'done', page: 1 }]` і `['todos', { page: 1, status: 'done' }]`"
+        text_en: "`['todos', { status: 'done', page: 1 }]` and `['todos', { page: 1, status: 'done' }]`"
+        correct: true
+      - text: "`['todos', 'done', 'page', 1]` і `['todos', 'page', 'done', 1]`"
+        text_en: "`['todos', 'done', 'page', 1]` and `['todos', 'page', 'done', 1]`"
+      - text: "`['todos', 1]` і `['todos', '1']`"
+        text_en: "`['todos', 1]` and `['todos', '1']`"
+      - text: "`['todos', { page: undefined, size: 10 }]` і `['todos', { page: null, size: 10 }]`"
+        text_en: "`['todos', { page: undefined, size: 10 }]` and `['todos', { page: null, size: 10 }]`"
+    explanation: >
+      Ключ хешується детерміновано: порядок властивостей в об'єктах не впливає на хеш, тож перша пара збігається. Порядок елементів масиву важливий, а число й рядок серіалізуються по-різному (`1` і `"1"`), тому це різні записи.
+    explanation_en: >
+      The key is hashed deterministically: the order of properties in objects does not affect the hash, so the first pair matches. The order of array elements matters, and a number and a string serialize differently (`1` and `"1"`), so those are different entries.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/query-keys#query-keys-are-hashed-deterministically
+
+  - id: react-data-routing-021
+    level: senior
+    type: single
+    text: React Router 8, data mode. Маршрут `/products` вкладено в кореневий маршрут із дорогим loader'ом меню. Пагінація змінює `?page=1` на `?page=2`, і меню щоразу перезавантажується. Чому і що робити?
+    text_en: React Router 8, data mode. The `/products` route is nested in a root route with an expensive menu loader. Pagination changes `?page=1` to `?page=2`, and the menu reloads each time. Why, and what should be done?
+    code:
+      lang: jsx
+      source: |
+        const router = createBrowserRouter([
+          {
+            path: '/',
+            loader: loadMenu,
+            Component: Layout,
+            children: [
+              { path: 'products', loader: loadProducts, Component: Products },
+            ],
+          },
+        ]);
+    options:
+      - text: "Зміна пошукових параметрів ревалідує loader'и активних маршрутів; на корені `shouldRevalidate` може повернути `false`"
+        text_en: "A search params change revalidates the loaders of active routes; on the root `shouldRevalidate` can return `false`"
+        correct: true
+      - text: "Роутер вважає `?page=2` частиною `path`, тож `/products` нова сторінка; перенесіть `page` у сегмент шляху"
+        text_en: "The router treats `?page=2` as part of the `path`, so `/products` is a new page; move `page` into a path segment"
+      - text: "Меню перезавантажує `useSearchParams`, бо примусово ревалідує всі маршрути; замініть його на `useLocation`"
+        text_en: "The menu is reloaded by `useSearchParams`, because it forces revalidation of all routes; replace it with `useLocation`"
+      - text: "Корінь перезавантажується через дочірній `loadProducts`, який чекає батьківського; задайте обом маршрутам `id`"
+        text_en: "The root is reloaded because the child `loadProducts` waits for the parent; give both routes an `id`"
+    explanation: >
+      За замовчуванням loader маршруту ревалідується, коли змінилися його параметри шляху або будь-які параметри пошуку (і після `action`). Функція `shouldRevalidate` на самому маршруті вмикає чи вимикає це для його loader'а, а батьківські й сусідні не чіпає, тому її ставлять саме на корінь.
+    explanation_en: >
+      By default a route loader is revalidated when its path params or any search params change (and after an `action`). The `shouldRevalidate` function on a route opts its own loader in or out and does not touch parent or sibling loaders, so it is placed on the root itself.
+    sources:
+      - https://reactrouter.com/start/data/route-object#shouldrevalidate
+
+  - id: react-data-routing-022
+    level: senior
+    type: single
+    text: Компонент (TanStack Query 5, без `notifyOnChangeProps`) читає лише `data`. Після `invalidateQueries` йде фоновий перезапит, що повертає ті самі дані. Скільки разів компонент перерендериться через цей перезапит?
+    text_en: A component (TanStack Query 5, without `notifyOnChangeProps`) reads only `data`. After `invalidateQueries`, a background refetch runs and returns the same data. How many times does the component re-render because of this refetch?
+    code:
+      lang: jsx
+      source: |
+        function Todos() {
+          const { data } = useQuery({
+            queryKey: ['todos'],
+            queryFn: fetchTodos,
+          });
+          return <List items={data} />;
+        }
+    options:
+      - text: "Жодного разу: бібліотека стежить, які поля результату читає компонент, а `data` лишається тим самим посиланням"
+        text_en: "Not at all: the library tracks which result fields the component reads, and `data` stays the same reference"
+        correct: true
+      - text: "Двічі: коли `isFetching` стає `true` на старті перезапиту і коли він знову стає `false` по завершенні"
+        text_en: "Twice: when `isFetching` becomes `true` at the start of the refetch and when it becomes `false` again at the end"
+      - text: "Один раз по завершенні, бо оновлюється `dataUpdatedAt`, а нове значення `data` лише ще раз порівнюється"
+        text_en: "Once at the end, because `dataUpdatedAt` is updated, while the `data` value is merely compared once more"
+      - text: "Один раз на старті, бо `fetchStatus` змінюється для кожного спостерігача незалежно від прочитаних полів"
+        text_en: "Once at the start, because `fetchStatus` changes for every observer regardless of the fields read"
+    explanation: >
+      Результат `useQuery` типово відстежується: компонент оновлюється лише тоді, коли змінилося поле, яке він справді прочитав. `isFetching` і `dataUpdatedAt` не читаються, а структурне спільне використання (structural sharing) зберігає посилання на `data`, якщо вміст не змінився. Rest-деструктуризація (`...rest`) чи `notifyOnChangeProps: 'all'` вимикає цю оптимізацію.
+    explanation_en: >
+      The `useQuery` result is tracked by default: the component updates only when a field it actually read has changed. `isFetching` and `dataUpdatedAt` are not read, and structural sharing keeps the `data` reference if the content did not change. Object rest destructuring (`...rest`) or `notifyOnChangeProps: 'all'` turns this optimization off.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/render-optimizations#tracked-properties
+      - https://tanstack.com/query/latest/docs/framework/react/guides/render-optimizations#structural-sharing
+
+  - id: react-data-routing-023
+    level: senior
+    type: single
+    text: Пошук (TanStack Query 5) із ключем `['search', term]` породжує кілька запитів, поки користувач друкує. Старі запити лишаються в польоті й вантажать API. Що змінює передача `signal` у `fetch`?
+    text_en: A search (TanStack Query 5) with the key `['search', term]` fires several requests while the user types. Old requests stay in flight and load the API. What does passing `signal` to `fetch` change?
+    code:
+      lang: jsx
+      source: |
+        useQuery({
+          queryKey: ['search', term],
+          queryFn: ({ signal }) =>
+            fetch(`/api/search?q=${term}`, { signal })
+              .then((res) => res.json()),
+        });
+    options:
+      - text: "Запит, що втратив усіх спостерігачів після зміни ключа, скасовується, а браузер перериває HTTP-запит"
+        text_en: "A query that lost all its observers after the key change is cancelled, and the browser aborts the HTTP request"
+        correct: true
+      - text: "Нічого: бібліотека й без `signal` скасовує запити без спостерігачів, а він потрібен лише для `cancelQueries`"
+        text_en: "Nothing: the library cancels queries without observers even without `signal`, and it is needed only for `cancelQueries`"
+      - text: "`signal` перериває запит лише після спливу `gcTime`, а не одразу після зміни ключа"
+        text_en: "`signal` aborts the request only after `gcTime` has elapsed, not immediately after the key changes"
+      - text: "`signal` вимикає кешування відповіді, бо скасований запит неможливо потім дозавантажити"
+        text_en: "`signal` turns off caching of the response, because a cancelled request cannot be completed later"
+    explanation: >
+      Типово запит без спостерігачів не скасовується: він завершується, а результат потрапляє в кеш. Якщо `queryFn` читає `signal`, бібліотека скасовує запит, коли той став непотрібним (зміна ключа, розмонтування), і браузер перериває мережевий виклик. Без читання `signal` скасувати нічого.
+    explanation_en: >
+      By default a query without observers is not cancelled: it finishes and the result lands in the cache. If `queryFn` reads `signal`, the library cancels the request when it is no longer needed (key change, unmount) and the browser aborts the network call. Without reading `signal` there is nothing to cancel.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation
+
+  - id: react-data-routing-024
+    level: senior
+    type: multiple
+    text: 'Сторінка (TanStack Query 5, `retry: false`) читає дані через `useSuspenseQuery` усередині Error Boundary. Які твердження про помилку запиту правильні?'
+    text_en: 'A page (TanStack Query 5, `retry: false`) reads data through `useSuspenseQuery` inside an Error Boundary. Which statements about the query error are true?'
+    options:
+      - text: "Помилка кидається в найближчий Error Boundary, а не повертається з хука, тож стану помилки в компонент не доходить"
+        text_en: "The error is thrown to the nearest Error Boundary rather than returned by the hook, so the component never receives an error state"
+        correct: true
+      - text: "Якщо кнопка «Спробувати ще» лише скидає межу, повторний рендер знову кидає ту саму помилку без нового запиту"
+        text_en: "If the “Try again” button only resets the boundary, the re-render throws the same error again without a new request"
+        correct: true
+      - text: "Після `reset()` з `QueryErrorResetBoundary` наступний рендер знову виконає невдалий запит"
+        text_en: "After `reset()` from `QueryErrorResetBoundary`, the next render executes the failed query again"
+        correct: true
+      - text: "Будь-яке повторне монтування компонента запускає новий запит, бо `useSuspenseQuery` не зберігає помилок у кеші"
+        text_en: "Any re-mount of the component starts a new request, because `useSuspenseQuery` does not keep errors in the cache"
+      - text: "Хук повертає `error`, тож компонент може показати помилку сам, а межа потрібна лише для стану завантаження"
+        text_en: "The hook returns `error`, so the component can show the error itself, and the boundary is needed only for the loading state"
+    explanation: >
+      У режимі suspense статуси й помилки замінюються `Suspense` та Error Boundary. Помилка лишається в кеші, тож без повідомлення бібліотеці, що користувач хоче повторити, перерендер кидає ту саму помилку, а виклик `reset()` з `QueryErrorResetBoundary` дозволяє запит повторити.
+    explanation_en: >
+      In suspense mode, statuses and errors are replaced by `Suspense` and Error Boundaries. The error stays in the cache, so without telling the library that the user wants to retry, a re-render throws the same error, while calling `reset()` from `QueryErrorResetBoundary` allows the query to run again.
+    sources:
+      - https://tanstack.com/query/latest/docs/framework/react/guides/suspense
+      - https://tanstack.com/query/latest/docs/framework/react/reference/QueryErrorResetBoundary
