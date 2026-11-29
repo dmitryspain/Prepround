@@ -499,6 +499,33 @@
 - **Результат (2026-11-29):** PASS з першого кола; перевірено в Chrome 1456×839 uk/en; власник попросив +8 % до клітинок — оболонка 84rem (59c144d); Azure — офіційний знак `microsoftazure`. У проді.
 - **Хвости:** на ширині ~1152–1216 px ще 6 колонок (клітинки до ~126 px, сторінка вища); «120 questions» у найвужчій 8-колонковій клітинці — впритул; телефон візуально не перевірено.
 
+### PRP-041 · Дві нові теми: Grid («Міліметрівка», світла) і Dots («Крапки», темна)
+- **Статус:** in-progress
+- **Виконавець:** coder, tester
+- **Пріоритет:** P1
+- **Область:** frontend (`PreproundWeb`)
+- **Навіщо (слово власника 2026-11-29):** з макетів https://claude.ai/artifact/TKAg5pq1JtCwXCtrXWffWi власник вибрав «Міліметрівку» і «Крапки» — нейтральні теми з легким фоном, що не кидається в очі.
+- **Що зробити** (зразок — наявні `aurora`, `daylight`, `terminal`; тема — лише набір токенів, `_themes.scss` шапка файлу):
+  1. `ThemeId` + `THEMES` у `core/themes.ts`: `{ id: 'grid', name: 'Grid', scheme: 'light' }`, `{ id: 'dots', name: 'Dots', scheme: 'dark' }` (назви латиницею, як інші), після наявних. `AUTO_DARK`/`AUTO_LIGHT`, `DEFAULT_THEME` не змінювати. Якщо є дзеркала (`DEFAULT_HUES`, список у `public/theme-init.js`, перелік тем у валідації prefs) — додати обидві.
+  2. i18n uk/en: `theme.grid.description` — uk «Світла, тонка сітка, як на міліметровому папері», en «Light, with a faint graph-paper grid»; `theme.dots.description` — uk «Темна, з дрібною крапковою сіткою», en «Dark, with a fine dot grid».
+  3. `_themes.scss`, токени (з макета):
+     - **grid** (`color-scheme: light`): `--meta`/`--bg` #f7f7f4; `--surface` #ffffff; `--surface-solid` #ffffff; `--surface-2` #f1f1ec; `--surface-3` #e6e6e0; `--line` #dfdfd8; `--line-strong` #cbcbc3; `--ink` #1b1d21; `--ink-2` #474b53; `--ink-3` #63676f; `--accent-h-default` 225; `--accent-l` 0.52; `--accent-c` 0.1; `--accent-text-l` 0.45; `--accent-ink` #ffffff; viz/pos/neg/warn/радіуси/тіні — як у daylight (радіуси можна менші: 6/10/14), `--card-backdrop: none`, `--chart-surface` #ffffff.
+     - **dots** (`color-scheme: dark`): `--meta`/`--bg` #121315; `--surface` #1a1b1e; `--surface-solid` #1a1b1e; `--surface-2` #202125; `--surface-3` #2a2c31; `--line` #2a2c31; `--line-strong` #3a3c42; `--ink` #ededee; `--ink-2` #b3b4b9; `--ink-3` #8e9096; `--accent-h-default` 80; `--accent-l` 0.79; `--accent-c` 0.12; `--accent-text-l` 0.83; `--accent-ink` #1a1406; viz/pos/neg/warn/тіні — як у aurora, але без скла: `--card-backdrop: none`, `--chart-surface` #1a1b1e.
+  4. Фон сторінки (`html[data-theme='…'] body::before`, як у daylight, `position: fixed; inset: 0; z-index: -1; pointer-events: none`):
+     - grid: `background-image: linear-gradient(rgb(40 50 70 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(40 50 70 / 0.06) 1px, transparent 1px); background-size: 24px 24px;`
+     - dots: `background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.4px); background-size: 20px 20px;`
+     Без анімацій. Картки/клітинки/панель лишаються непрозорими (`--surface`), щоб фон був лише між ними.
+  5. Вибір теми на `/settings` показує дві нові теми з описом; якщо там є прев'ю/свотчі на теми — вони працюють і для нових.
+  6. Контраст тексту ≥ 4.5:1 (`--ink-3` на `--surface` і `--bg` обох тем) — перевір числами в звіті.
+  7. Spec (`backend/.claude/pm/spec.md`, рядок про теми ~84): додати Grid і Dots.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] на `/settings` 5 тем + «Авто»; вибір Grid / Dots змінює `data-theme` одразу й зберігається; `theme-init.js` приймає збережені `grid`/`dots` без блимання
+  - [ ] фон-сітка/крапки видно між клітинками на `/`, на `/setup`, `/test`, `/result` нічого не нечитабельне
+  - [ ] `npx ng test --watch=false && npm run build` зелені
+- **Контракт API:** без змін
+- **Поза скоупом:** зміна `DEFAULT_THEME`, акцентів-пресетів, наявних тем.
+
 ## Відкладено: iOS
 
 > Рішення власника 2026-11-14: iOS-застосунок відкладено повністю, без дати. ADR 001 не змінюється (Capacitor лишається в стеку на майбутнє), змінено лише пріоритет. Оболонка житиме в репо `PreproundWeb` (рішення 003). Сюди зібрано все, що вирізано з PRP-002, PRP-007 і PRP-009–PRP-011, а також колишній етап «iPhone власника».
