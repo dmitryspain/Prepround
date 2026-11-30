@@ -333,3 +333,370 @@ questions:
     sources:
       - https://angular.dev/guide/routing/customizing-route-behavior
       - https://angular.dev/api/router/PreloadingStrategy
+  - id: angular-routing-forms-013
+    level: junior
+    type: single
+    text: Що станеться з цією конфігурацією маршрутів у Angular 22 під час навігації?
+    text_en: What happens with this route configuration in Angular 22 during navigation?
+    code:
+      lang: typescript
+      source: |
+        const routes: Routes = [
+          { path: '', redirectTo: 'home' },
+          { path: 'home', component: Home },
+        ];
+    options:
+      - text: Роутер відхилить конфігурацію з помилкою NG04014 і вимагатиме явно вказати `pathMatch` для редіректу
+        text_en: The router rejects the configuration with error NG04014 and requires an explicit `pathMatch` for the redirect
+        correct: true
+      - text: Редірект спрацює лише для точного URL `/`, бо для порожнього шляху `pathMatch` типово дорівнює `'full'`
+        text_en: The redirect fires only for the exact URL `/`, because `pathMatch` defaults to `'full'` for an empty path
+      - text: Редірект працюватиме для будь-якого URL, бо `pathMatch` типово дорівнює `'prefix'`, і помилки не буде
+        text_en: The redirect works for any URL because `pathMatch` defaults to `'prefix'`, and no error is raised
+      - text: Маршрут із порожнім шляхом буде проігноровано, бо `redirectTo` дозволено лише разом із `component`
+        text_en: The empty-path route is ignored, because `redirectTo` is allowed only together with `component`
+    explanation: >
+      Типове значення `pathMatch` — `'prefix'`, а порожній шлях є префіксом будь-якого URL, тому роутер не вгадує намір і вимагає явного вибору (NG04014). Для редіректу з кореня потрібно `pathMatch: 'full'`: тоді він спрацює, лише коли весь URL порожній.
+    explanation_en: >
+      The default `pathMatch` is `'prefix'`, and an empty path is a prefix of every URL, so the router does not guess the intent and demands an explicit choice (NG04014). For a redirect from the root you need `pathMatch: 'full'`, which fires only when the whole URL is empty.
+    sources:
+      - https://angular.dev/guide/routing/redirects
+  - id: angular-routing-forms-014
+    level: junior
+    type: single
+    text: Користувач відкрив `/about` (Angular 22). Які з цих посилань отримають клас `active`?
+    text_en: The user opened `/about` (Angular 22). Which of these links get the `active` class?
+    code:
+      lang: html
+      source: |
+        <a routerLink="/" routerLinkActive="active">Home</a>
+        <a routerLink="/about" routerLinkActive="active">About</a>
+    options:
+      - text: Обидва, бо без `exact` посилання `/` збігається з будь-яким URL за префіксом
+        text_en: Both, because without `exact` the link `/` matches any URL by prefix
+        correct: true
+      - text: Лише `/about`, бо `routerLinkActive` порівнює повний шлях посилання з поточним URL
+        text_en: Only `/about`, because `routerLinkActive` compares the full link path with the current URL
+      - text: Лише `/`, бо роутер позначає активним перше посилання в порядку шаблону, що збіглося
+        text_en: Only `/`, because the router marks the first link in template order that matched
+      - text: Жодне, бо клас додається лише після виклику `Router.isActive` з коду компонента
+        text_en: Neither, because the class is added only after `Router.isActive` is called from component code
+    explanation: >
+      За замовчуванням `routerLinkActive` перевіряє збіг за піддеревом URL, тому `/` збігається з усіма адресами. Щоб підсвічувати «Home» лише на кореневій сторінці, додають `[routerLinkActiveOptions]="{ exact: true }"`.
+    explanation_en: >
+      By default `routerLinkActive` matches by URL subtree, so `/` matches every address. To highlight "Home" only on the root page, add `[routerLinkActiveOptions]="{ exact: true }"`.
+    sources:
+      - https://angular.dev/guide/routing/read-route-state#only-apply-routerlinkactive-on-exact-route-matches
+  - id: angular-routing-forms-015
+    level: junior
+    type: single
+    text: Що станеться під час першого рендеру цього компонента (Angular 22, template-driven forms)?
+    text_en: What happens when this component first renders (Angular 22, template-driven forms)?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          imports: [FormsModule],
+          template: `<form><input [(ngModel)]="city"></form>`,
+        })
+        export class CityForm {
+          city = 'Kyiv';
+        }
+    options:
+      - text: 'Помилка NG01352: `ngModel` усередині `<form>` потребує атрибута `name` або `standalone: true`'
+        text_en: 'Error NG01352: `ngModel` inside a `<form>` needs a `name` attribute or `standalone: true`'
+        correct: true
+      - text: Поле зареєструється у формі під ключем `city`, який Angular бере з виразу в `[(ngModel)]`
+        text_en: The field registers in the form under the key `city`, which Angular takes from the `[(ngModel)]` expression
+      - text: Поле працюватиме, але не потрапить у `form.value`, тож помилки не буде
+        text_en: The field works but does not appear in `form.value`, so no error occurs
+      - text: Angular підставить порожній ключ, і всі такі поля формі зіллються в одне значення
+        text_en: Angular uses an empty key, and all such fields merge into a single value in the form
+    explanation: >
+      Директива `ngModel` реєструє контрол у батьківській формі за ім'ям з атрибута `name`, а вгадувати його з виразу вона не вміє, тому кидає NG01352. Окреме поле поза логікою форми позначають `[ngModelOptions]="{ standalone: true }"`.
+    explanation_en: >
+      The `ngModel` directive registers the control in the parent form under the name from the `name` attribute and cannot infer it from the expression, so it throws NG01352. A field outside the form logic is marked with `[ngModelOptions]="{ standalone: true }"`.
+    sources:
+      - https://angular.dev/api/forms/NgModel
+  - id: angular-routing-forms-016
+    level: junior
+    type: multiple
+    text: Які твердження про вбудовані валідатори класу `Validators` в Angular 22 правильні?
+    text_en: Which statements about the built-in `Validators` class validators in Angular 22 are correct?
+    options:
+      - text: '`Validators.required` повертає помилку для порожнього рядка `''''`'
+        text_en: '`Validators.required` returns an error for an empty string `''''`'
+        correct: true
+      - text: '`Validators.minLength(3)` повертає `null` для порожнього значення, тож для обов''язкового поля його поєднують із `required`'
+        text_en: '`Validators.minLength(3)` returns `null` for an empty value, so for a mandatory field it is combined with `required`'
+        correct: true
+      - text: '`Validators.required` вважає число `0` порожнім значенням і повертає для нього помилку'
+        text_en: '`Validators.required` treats the number `0` as empty and returns an error for it'
+      - text: '`Validators.email` повертає помилку для порожнього рядка, навіть якщо поле не позначене `required`'
+        text_en: '`Validators.email` returns an error for an empty string even if the field is not marked `required`'
+    explanation: >
+      `required` вважає порожніми `null`, порожній рядок і порожній масив, а `0` проходить. Решта форматних валідаторів, як-от `minLength` чи `email`, пропускають порожнє значення, щоб поле могло бути необов'язковим.
+    explanation_en: >
+      `required` treats `null`, an empty string, and an empty array as empty, while `0` passes. The other format validators such as `minLength` or `email` let an empty value through so that a field can be optional.
+    sources:
+      - https://angular.dev/api/forms/Validators#minLength
+      - https://angular.dev/api/forms/Validators#required
+  - id: angular-routing-forms-017
+    level: middle
+    type: single
+    text: Що станеться під час цих викликів (Angular 22; перевірку типів обійдено через `as never`)?
+    text_en: What happens with these calls (Angular 22; type checking bypassed with `as never`)?
+    code:
+      lang: typescript
+      source: |
+        const form = new FormGroup({
+          name: new FormControl('Ann'),
+          city: new FormControl('Kyiv'),
+        });
+        form.patchValue({ name: 'Bob' });
+        form.setValue({ name: 'Eve' } as never);
+    options:
+      - text: '`patchValue` змінить лише `name`, а `setValue` кине помилку NG01002, бо для контролу `city` не передано значення'
+        text_en: '`patchValue` changes only `name`, while `setValue` throws NG01002 because no value is supplied for the `city` control'
+        correct: true
+      - text: Обидва виклики змінять `name`, а в другому випадку `city` стане `null`, бо `setValue` скидає відсутні поля
+        text_en: Both calls change `name`, and in the second case `city` becomes `null`, because `setValue` resets missing fields
+      - text: '`patchValue` кине помилку через неповний об''єкт, а `setValue` змінить лише `name` і залишить `city`'
+        text_en: '`patchValue` throws because of the incomplete object, while `setValue` changes only `name` and keeps `city`'
+      - text: Обидва виклики успішно змінять лише `name`, бо `setValue` так само ігнорує відсутні ключі
+        text_en: Both calls successfully change only `name`, because `setValue` also ignores missing keys
+    explanation: >
+      `setValue` вимагає значення для кожного контролу групи й кидає помилку, якщо воно відсутнє чи є зайвий ключ. `patchValue` оновлює лише передані ключі й мовчки пропускає решту, тому його використовують для часткових даних.
+    explanation_en: >
+      `setValue` requires a value for every control in the group and throws if one is missing or an extra key is present. `patchValue` updates only the keys it receives and silently skips the rest, so it is used for partial data.
+    sources:
+      - https://angular.dev/api/forms/FormGroup#setValue
+      - https://angular.dev/api/forms/FormGroup#patchValue
+  - id: angular-routing-forms-018
+    level: middle
+    type: single
+    text: Де Angular 22 збереже помилку `mismatch` і що поверне `form.get('confirm')?.hasError('mismatch')`?
+    text_en: Where does Angular 22 store the `mismatch` error, and what does `form.get('confirm')?.hasError('mismatch')` return?
+    code:
+      lang: typescript
+      source: |
+        const form = new FormGroup(
+          { password: new FormControl('a'), confirm: new FormControl('b') },
+          {
+            validators: (g) =>
+              g.get('password')?.value === g.get('confirm')?.value ? null : { mismatch: true },
+          },
+        );
+    options:
+      - text: Помилка лежить у `form.errors`, а `confirm` лишається валідним, тож його `hasError('mismatch')` поверне `false`
+        text_en: The error is in `form.errors` while `confirm` stays valid, so its `hasError('mismatch')` returns `false`
+        correct: true
+      - text: Помилка потрапить в `errors` обох контролів, бо валідатор групи поширюється на всі дочірні контроли
+        text_en: The error lands in the `errors` of both controls, because a group validator propagates to all child controls
+      - text: Помилка лежить у `confirm.errors`, бо валідатор читає значення цього контролу останнім
+        text_en: The error is in `confirm.errors`, because the validator reads the value of this control last
+      - text: Помилка лежить у `form.errors`, а `confirm.hasError('mismatch')` теж `true`, бо метод шукає помилку вгору по дереву
+        text_en: The error is in `form.errors`, and `confirm.hasError('mismatch')` is also `true`, because the method looks up the tree
+    explanation: >
+      Валідатор групи працює на самій групі, тому помилка записується в `form.errors`, а дочірні контроли свого стану не міняють. У шаблоні перевіряють `form.hasError('mismatch')`; `hasError` без шляху дивиться лише на власні помилки контролу.
+    explanation_en: >
+      A group validator runs on the group itself, so the error is written to `form.errors` and the child controls keep their own state. In the template you check `form.hasError('mismatch')`; `hasError` without a path looks only at the control's own errors.
+    sources:
+      - https://angular.dev/guide/forms/form-validation#cross-field-validation
+  - id: angular-routing-forms-019
+    level: middle
+    type: multiple
+    text: Контрол створено з `updateOn` (Angular 22). Користувач набрав `xyz` і ще не прибрав фокус. Які твердження правильні?
+    text_en: The control is created with `updateOn` (Angular 22). The user typed `xyz` and has not left the field yet. Which statements are correct?
+    code:
+      lang: typescript
+      source: |
+        name = new FormControl('a', { updateOn: 'blur' });
+        // template: <input [formControl]="name">
+    options:
+      - text: '`name.value` досі дорівнює `''a''`, а `valueChanges` ще нічого не емітував'
+        text_en: '`name.value` is still `''a''`, and `valueChanges` has emitted nothing yet'
+        correct: true
+      - text: Після втрати фокусу значення стане `'xyz'` і `valueChanges` емітує його
+        text_en: After the field loses focus the value becomes `'xyz'` and `valueChanges` emits it
+        correct: true
+      - text: Програмний виклик `name.setValue('b')` оновлює значення одразу, `updateOn` його не відкладає
+        text_en: A programmatic `name.setValue('b')` updates the value immediately, and `updateOn` does not defer it
+        correct: true
+      - text: '`name.value` уже дорівнює `''xyz''`, а на подію `blur` Angular лише запускає валідатори'
+        text_en: '`name.value` is already `''xyz''`, and on `blur` Angular only runs the validators'
+      - text: Програмний `name.setValue('b')` теж чекає на `blur` поля, інакше значення не застосується
+        text_en: A programmatic `name.setValue('b')` also waits for the field's `blur`, otherwise the value is not applied
+    explanation: >
+      `updateOn: 'blur'` відкладає перенесення введеного користувачем значення з поля в контрол до втрати фокусу, тож до цього `value` і `valueChanges` не змінюються. Програмні `setValue` та `patchValue` на це налаштування не зважають і діють негайно.
+    explanation_en: >
+      `updateOn: 'blur'` defers moving the user's input from the field into the control until the field loses focus, so until then `value` and `valueChanges` do not change. Programmatic `setValue` and `patchValue` ignore this setting and act immediately.
+    sources:
+      - https://angular.dev/api/forms/AbstractControl#updateOn
+  - id: angular-routing-forms-020
+    level: middle
+    type: single
+    text: Що отримає `orgId` у компоненті `Teams` на URL `/org/7/teams` (Angular 22, `provideRouter(routes)` без додаткових опцій)?
+    text_en: What does `orgId` get in the `Teams` component at the URL `/org/7/teams` (Angular 22, `provideRouter(routes)` with no extra options)?
+    code:
+      lang: typescript
+      source: |
+        const routes: Routes = [
+          {
+            path: 'org/:orgId',
+            component: OrgShell,
+            children: [{ path: 'teams', component: Teams }],
+          },
+        ];
+
+        // inside Teams
+        const orgId = inject(ActivatedRoute).snapshot.params['orgId'];
+    options:
+      - text: Рядок `'7'`, бо дочірній маршрут типово успадковує параметри від усіх батьківських
+        text_en: The string `'7'`, because a child route inherits parameters from all parent routes by default
+        correct: true
+      - text: '`undefined`, бо параметр батьківського маршруту з компонентом і непорожнім шляхом доступний лише через `parent`'
+        text_en: '`undefined`, because a parameter of a parent route with a component and a non-empty path is available only through `parent`'
+      - text: '`undefined`, бо без `withComponentInputBinding()` роутер не передає параметри в `ActivatedRoute` дочірніх маршрутів'
+        text_en: '`undefined`, because without `withComponentInputBinding()` the router does not pass parameters to the `ActivatedRoute` of child routes'
+      - text: 'Рядок `''7''`, але лише якщо в `provideRouter` додано `withRouterConfig({ paramsInheritanceStrategy: ''always'' })`'
+        text_en: 'The string `''7''`, but only if `withRouterConfig({ paramsInheritanceStrategy: ''always'' })` is added to `provideRouter`'
+    explanation: >
+      Стратегія `paramsInheritanceStrategy` має значення `'always'` за замовчуванням, тож параметри, `data` і результати resolver-ів проходять униз по всьому дереву. Поведінку, коли дочірній маршрут успадковував їх лише за порожнього шляху чи батька без компонента, повертає `'emptyOnly'`.
+    explanation_en: >
+      The `paramsInheritanceStrategy` option defaults to `'always'`, so parameters, `data`, and resolver results flow down the whole tree. The older behavior, where a child inherited them only with an empty path or a component-less parent, comes back with `'emptyOnly'`.
+    sources:
+      - https://angular.dev/guide/routing/customizing-route-behavior#control-parameter-inheritance
+  - id: angular-routing-forms-021
+    level: senior
+    type: single
+    text: Користувачі подвійним кліком на `Save` інколи створюють дубль запису. Що відбувається з другим викликом, поки перший `submit()` ще виконує дію (Angular 22.3, Signal Forms, поле `name` валідне)?
+    text_en: Users sometimes create a duplicate record by double-clicking `Save`. What happens to the second call while the first `submit()` is still running its action (Angular 22.3, Signal Forms, the `name` field is valid)?
+    code:
+      lang: typescript
+      source: |
+        protected readonly model = signal({ name: 'Ann' });
+        protected readonly profile = form(this.model, (p) => required(p.name));
+
+        protected save() {
+          return submit(this.profile, async () => {
+            await this.api.create(this.model()); // takes about a second
+            return undefined;
+          });
+        }
+    options:
+      - text: Другий виклик одразу повертає `false`, а дія виконується один раз, бо паралельні відправлення форми заборонені
+        text_en: The second call returns `false` immediately and the action runs once, because concurrent submissions of the form are prohibited
+        correct: true
+      - text: Обидва виклики виконують дію, тож запит піде двічі, доки кнопку не заблоковано вручну через власний прапорець
+        text_en: Both calls run the action, so two requests are sent unless the button is disabled by hand with your own flag
+      - text: Другий виклик ставиться в чергу, чекає завершення першого й після цього виконує дію вдруге
+        text_en: The second call is queued, waits for the first one to finish, and then runs the action a second time
+      - text: Другий виклик кидає виняток про вже розпочате відправлення, який треба перехопити в `catch`
+        text_en: The second call throws an exception about a submission already in progress, which has to be caught in `catch`
+    explanation: >
+      `submit()` не запускає дію, якщо відправлення цієї форми чи її батьківської вже триває: він одразу повертає `false`. Тож захист від дубля вбудований, а стан відправлення для індикатора й вимкненої кнопки читають із сигналу `submitting()` стану поля.
+    explanation_en: >
+      `submit()` does not run the action if a submission of this form or of a parent is already in progress: it returns `false` right away. So protection against duplicates is built in, and the submission state for a spinner and a disabled button is read from the `submitting()` signal of the field state.
+    sources:
+      - https://angular.dev/api/forms/signals/submit
+      - https://angular.dev/guide/forms/signals/form-submission
+  - id: angular-routing-forms-022
+    level: senior
+    type: multiple
+    text: Власний компонент реалізує `ControlValueAccessor` і підключений через `[formControl]` (Angular 22). Які твердження про взаємодію з контролом правильні?
+    text_en: A custom component implements `ControlValueAccessor` and is attached via `[formControl]` (Angular 22). Which statements about its interaction with the control are correct?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          selector: 'rating',
+          template: '<button (click)="pick(5)">5</button>',
+          providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => Rating), multi: true }],
+        })
+        export class Rating implements ControlValueAccessor {
+          private onChange: (v: number) => void = () => {};
+          writeValue(v: number) { /* show v */ }
+          registerOnChange(fn: (v: number) => void) { this.onChange = fn; }
+          registerOnTouched(fn: () => void) { /* never stored */ }
+          setDisabledState(disabled: boolean) { /* block clicks */ }
+          pick(v: number) { this.onChange(v); }
+        }
+    options:
+      - text: Значення й стан `dirty` контрол отримує лише тому, що `pick` викликає функцію, передану в `registerOnChange`
+        text_en: The control gets the value and the `dirty` state only because `pick` calls the function passed to `registerOnChange`
+        correct: true
+      - text: 'Виклик `control.setValue(1)` приводить до виклику `writeValue(1)`, якщо не передано `emitModelToViewChange: false`'
+        text_en: 'Calling `control.setValue(1)` leads to `writeValue(1)` unless `emitModelToViewChange: false` is passed'
+        correct: true
+      - text: Після `control.disable()` Angular викликає `setDisabledState(true)`, і компонент мусить сам заблокувати ввід
+        text_en: After `control.disable()` Angular calls `setDisabledState(true)`, and the component must block input itself
+        correct: true
+      - text: Після кожного `onChange` Angular викликає `writeValue` зі щойно переданим значенням, щоб синхронізувати поле
+        text_en: After every `onChange` Angular calls `writeValue` with the value just passed, to synchronize the field
+      - text: Контрол стає `touched` автоматично після першого виклику `onChange`, окремий колбек для цього не потрібен
+        text_en: The control becomes `touched` automatically after the first `onChange` call, so no separate callback is needed
+    explanation: >
+      `ControlValueAccessor` — двосторонній міст: зміни з моделі приходять через `writeValue` і `setDisabledState`, а зміни від користувача компонент сам передає колбеком із `registerOnChange`. `touched` теж виставляє лише колбек із `registerOnTouched`, який у цьому коді не викликається, тож `touched` ніколи не стане `true`.
+    explanation_en: >
+      `ControlValueAccessor` is a two-way bridge: changes from the model arrive through `writeValue` and `setDisabledState`, while the component itself passes user changes through the callback from `registerOnChange`. `touched` is also set only by the callback from `registerOnTouched`, which this code never calls, so `touched` never becomes `true`.
+    sources:
+      - https://angular.dev/api/forms/ControlValueAccessor
+  - id: angular-routing-forms-023
+    level: senior
+    type: single
+    text: Підписка форматує введене значення, і функція `format` ідемпотентна (повторний виклик на вже відформатованому рядку дає той самий рядок). Після першого введення вкладка падає з `RangeError` (Angular 22). Чому і що це виправляє?
+    text_en: A subscription formats the typed value, and `format` is idempotent (calling it again on an already formatted string returns the same string). After the first input the tab fails with a `RangeError` (Angular 22). Why, and what fixes it?
+    code:
+      lang: typescript
+      source: |
+        this.phone.valueChanges.subscribe((v) => {
+          this.phone.setValue(format(v ?? ''));
+        });
+    options:
+      - text: 'Кожен `setValue` емітує `valueChanges` знову навіть без зміни значення, тож підписка викликає себе рекурсивно; цикл розриває `{ emitEvent: false }`'
+        text_en: 'Each `setValue` re-emits `valueChanges` even if the value is unchanged, so the subscription recurses; `{ emitEvent: false }` breaks it'
+        correct: true
+      - text: '`valueChanges` емітує лише за фактичної зміни значення, тож цикл можливий, тільки якщо `format` неідемпотентна'
+        text_en: '`valueChanges` emits only when the value actually changes, so a loop is possible only if `format` is not idempotent'
+      - text: 'Повторні емісії ставляться в чергу мікрозадач, тож це нескінченний async-цикл, який розриває `{ onlySelf: true }`'
+        text_en: 'Repeated emissions are queued as microtasks, so this is an endless async loop, and `{ onlySelf: true }` breaks it'
+      - text: Програмний `setValue` емітує лише `statusChanges`, а `valueChanges` для нього не спрацьовує, тож рекурсія йде через валідатори
+        text_en: A programmatic `setValue` emits only `statusChanges` and never `valueChanges`, so the recursion goes through validators
+    explanation: >
+      `setValue` без `emitEvent: false` синхронно емітує `valueChanges` щоразу, навіть коли нове значення збігається зі старим, тому підписка, що викликає `setValue`, зациклюється, поки не переповниться стек. З `emitEvent: false` значення й валідність контролу оновлюються, але подія не емітується, і цикл зупиняється.
+    explanation_en: >
+      Without `emitEvent: false`, `setValue` synchronously emits `valueChanges` every time, even when the new value equals the old one, so a subscription that calls `setValue` loops until the stack overflows. With `emitEvent: false` the control's value and validity are updated but no event is emitted, and the loop stops.
+    sources:
+      - https://angular.dev/api/forms/FormControl#setValue
+      - https://angular.dev/api/forms/AbstractControl#valueChanges
+  - id: angular-routing-forms-024
+    level: senior
+    type: single
+    text: Resolver профілю кидає помилку (бекенд відповів 404), коли користувач переходить зі сторінки `/home` на `/user/1` (Angular 22, `provideRouter(routes)` без додаткових опцій). Що станеться і як показати сторінку `/not-found`?
+    text_en: The profile resolver throws an error (the backend responded 404) when the user navigates from `/home` to `/user/1` (Angular 22, `provideRouter(routes)` with no extra options). What happens, and how do you show the `/not-found` page?
+    code:
+      lang: typescript
+      source: |
+        const routes: Routes = [
+          { path: 'home', component: Home },
+          { path: 'not-found', component: NotFound },
+          { path: 'user/:id', component: UserPage, resolve: { user: userResolver } },
+        ];
+    options:
+      - text: Навігація завершується помилкою, а URL лишається `/home`; обробник `withNavigationErrorHandler` може повернути `RedirectCommand` на `/not-found`
+        text_en: The navigation fails with an error and the URL stays `/home`; a `withNavigationErrorHandler` handler can return a `RedirectCommand` to `/not-found`
+        correct: true
+      - text: Роутер сам перенаправляє на `/not-found`, бо маршрут із таким шляхом уже зареєстровано, а `UserPage` отримує `undefined`
+        text_en: The router redirects to `/not-found` by itself because a route with that path is registered, and `UserPage` receives `undefined`
+      - text: Роутер активує `UserPage` з порожніми даними, а помилку resolver-а записує в `ActivatedRoute.data` як `null`
+        text_en: The router activates `UserPage` with empty data and stores the resolver error in `ActivatedRoute.data` as `null`
+      - text: Навігація тихо скасовується без помилки, бо необроблений збій resolver-а трактується як `false` від guard
+        text_en: The navigation is silently canceled without an error, because an unhandled resolver failure is treated as `false` from a guard
+    explanation: >
+      Помилка в resolver-і — це помилка навігації: нова URL не застосовується, поточна сторінка лишається, а проміс навігації відхиляється. Перенаправлення на сторінку помилки роблять або через `catchError` у самому resolver-і, або обробником `withNavigationErrorHandler`, що повертає `RedirectCommand`.
+    explanation_en: >
+      A resolver failure is a navigation error: the new URL is not applied, the current page stays, and the navigation promise rejects. Redirecting to an error page is done either with `catchError` inside the resolver or with a `withNavigationErrorHandler` handler that returns a `RedirectCommand`.
+    sources:
+      - https://angular.dev/api/router/withNavigationErrorHandler
+      - https://angular.dev/api/router/RedirectCommand

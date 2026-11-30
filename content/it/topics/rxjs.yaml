@@ -340,3 +340,389 @@ questions:
     sources:
       - https://rxjs.dev/api/operators/mergeMap
       - https://rxjs.dev/api/operators/concatMap
+  - id: rxjs-013
+    level: junior
+    type: single
+    text: Що виведе цей код (RxJS 7.8)?
+    text_en: What does this code print (RxJS 7.8)?
+    code:
+      lang: javascript
+      source: |
+        import { zip, of } from 'rxjs';
+
+        zip(of(1, 2, 3), of('a', 'b')).subscribe({
+          next: v => console.log(v),
+          complete: () => console.log('done')
+        });
+    options:
+      - text: '`[1, ''a'']`, `[2, ''b'']`, потім `done`'
+        text_en: '`[1, ''a'']`, `[2, ''b'']`, then `done`'
+        correct: true
+      - text: '`[1, ''a'']`, `[2, ''b'']`, `[3, ''b'']`, потім `done`'
+        text_en: '`[1, ''a'']`, `[2, ''b'']`, `[3, ''b'']`, then `done`'
+      - text: '`[3, ''b'']`, потім `done`'
+        text_en: '`[3, ''b'']`, then `done`'
+      - text: '`[1, ''a'']`, `[2, ''b'']`, `[3, undefined]`, потім `done`'
+        text_en: '`[1, ''a'']`, `[2, ''b'']`, `[3, undefined]`, then `done`'
+    explanation: >
+      `zip` склеює значення за порядковим номером: перше з першого джерела з першим з другого й так далі. Коли одне з джерел завершилось і його черга порожня, нових пар уже не буде, тому `zip` завершується, а `3` губиться. На відміну від `combineLatest`, останнє значення коротшого джерела не повторюється.
+    explanation_en: >
+      `zip` pairs values by position: the first of one source with the first of the other, and so on. Once one source has completed and its queue is empty, no more pairs can form, so `zip` completes and `3` is dropped. Unlike `combineLatest`, it does not reuse the last value of the shorter source.
+    sources:
+      - https://rxjs.dev/api/index/function/zip
+  - id: rxjs-014
+    level: junior
+    type: single
+    text: Що виведе цей код (RxJS 7.8)?
+    text_en: What does this code print (RxJS 7.8)?
+    code:
+      lang: javascript
+      source: |
+        import { of, scan } from 'rxjs';
+
+        of(1, 2, 3)
+          .pipe(scan((acc, x) => acc + x, 0))
+          .subscribe(v => console.log(v));
+    options:
+      - text: '`1`, `3`, `6`: кожна проміжна сума'
+        text_en: '`1`, `3`, `6`: every intermediate running sum'
+        correct: true
+      - text: 'Лише `6`: підсумок після завершення'
+        text_en: 'Only `6`: the total after completion'
+      - text: '`0`, `1`, `3`, `6`: разом зі стартовим значенням'
+        text_en: '`0`, `1`, `3`, `6`: including the seed value'
+      - text: '`1`, `2`, `3`: самі вхідні значення'
+        text_en: '`1`, `2`, `3`: the input values themselves'
+    explanation: >
+      `scan` застосовує акумулятор до кожного значення й одразу видає проміжний результат: 1, 1+2, 3+3. Початкове значення `0` лише стартує акумулятор і саме не видається. Якби потрібен був тільки підсумок після завершення, використали б `reduce`.
+    explanation_en: >
+      `scan` applies the accumulator to every value and emits each intermediate result right away: 1, 1+2, 3+3. The seed `0` only starts the accumulator and is not emitted itself. If only the final total after completion were needed, you would use `reduce`.
+    sources:
+      - https://rxjs.dev/api/operators/scan
+  - id: rxjs-015
+    level: junior
+    type: single
+    text: Що виведе цей код (RxJS 7.8)?
+    text_en: What does this code print (RxJS 7.8)?
+    code:
+      lang: javascript
+      source: |
+        import { ReplaySubject } from 'rxjs';
+
+        const s = new ReplaySubject(2);
+        s.next(1);
+        s.next(2);
+        s.next(3);
+
+        s.subscribe(v => console.log('A', v));
+        s.next(4);
+        s.subscribe(v => console.log('B', v));
+    options:
+      - text: '`A 2`, `A 3`, `A 4`, `B 3`, `B 4`'
+        text_en: '`A 2`, `A 3`, `A 4`, `B 3`, `B 4`'
+        correct: true
+      - text: '`A 4`, `B 4`'
+        text_en: '`A 4`, `B 4`'
+      - text: '`A 1`, `A 2`, `A 3`, `A 4`, `B 1`, `B 2`, `B 3`, `B 4`'
+        text_en: '`A 1`, `A 2`, `A 3`, `A 4`, `B 1`, `B 2`, `B 3`, `B 4`'
+      - text: '`A 3`, `A 4`, `B 4`'
+        text_en: '`A 3`, `A 4`, `B 4`'
+    explanation: >
+      `ReplaySubject(2)` пам'ятає два останні значення й повторює їх кожному новому підписникові. Тому `A` отримує `2` і `3` з буфера, а потім наживо `4`, а `B` підписується, коли буфер уже містить `3` і `4`. На відміну від `BehaviorSubject`, буфер може бути довшим за одне значення.
+    explanation_en: >
+      `ReplaySubject(2)` remembers the last two values and replays them to every new subscriber. So `A` gets `2` and `3` from the buffer and then `4` live, while `B` subscribes when the buffer already holds `3` and `4`. Unlike `BehaviorSubject`, the buffer can hold more than one value.
+    sources:
+      - https://rxjs.dev/api/index/class/ReplaySubject
+  - id: rxjs-016
+    level: junior
+    type: multiple
+    text: Які твердження про `forkJoin` у RxJS 7.8 правильні?
+    text_en: Which statements about `forkJoin` in RxJS 7.8 are true?
+    options:
+      - text: Він видає один масив з останніми значеннями всіх джерел після того, як усі вони завершились
+        text_en: It emits a single array of the last values of all sources after every one of them has completed
+        correct: true
+      - text: Якщо одне з джерел завершилось, не видавши жодного значення, `forkJoin` завершується без жодного значення
+        text_en: If one source completes without emitting any value, `forkJoin` completes without emitting anything
+        correct: true
+      - text: Якщо одне з джерел видало помилку, `forkJoin` також видає помилку, а решту джерел відписує
+        text_en: If one source errors, `forkJoin` errors too and unsubscribes from the remaining sources
+        correct: true
+      - text: Він видає масив щоразу, коли будь-яке джерело видає нове значення, щойно кожне вже щось видало
+        text_en: It emits an array every time any source emits a new value, once each source has emitted at least once
+      - text: Він запускає джерела по черзі, і наступне починається, коли попереднє завершилось
+        text_en: It runs the sources one after another, and the next starts when the previous one has completed
+    explanation: >
+      `forkJoin` чекає завершення всіх джерел і видає один підсумковий масив, тому підходить для кількох скінченних запитів на кшталт `HttpClient`. Спрацьовування на кожне нове значення — це `combineLatest`, а послідовний запуск — `concat`: `forkJoin` підписується на всі джерела одразу.
+    explanation_en: >
+      `forkJoin` waits for all sources to complete and emits one final array, which suits several finite requests such as `HttpClient` calls. Emitting on every new value is `combineLatest`, and running in sequence is `concat`: `forkJoin` subscribes to all sources at once.
+    sources:
+      - https://rxjs.dev/api/index/function/forkJoin
+  - id: rxjs-017
+    level: middle
+    type: single
+    text: >
+      Що виведе цей код (RxJS 7.8)? Обидва `Promise` вже виконані до першого `console.log`, а `n` і `m` починаються з нуля.
+    text_en: >
+      What does this code print (RxJS 7.8)? Both `Promise` objects are already settled before the first `console.log`, and `n` and `m` start at zero.
+    code:
+      lang: javascript
+      source: |
+        import { from, defer } from 'rxjs';
+
+        let n = 0;
+        const a$ = from(Promise.resolve(++n));
+        a$.subscribe(v => console.log('from', v));
+        a$.subscribe(v => console.log('from', v));
+
+        let m = 0;
+        const b$ = defer(() => Promise.resolve(++m));
+        b$.subscribe(v => console.log('defer', v));
+        b$.subscribe(v => console.log('defer', v));
+    options:
+      - text: '`from 1`, `from 1`, `defer 1`, `defer 2`'
+        text_en: '`from 1`, `from 1`, `defer 1`, `defer 2`'
+        correct: true
+      - text: '`from 1`, `from 2`, `defer 1`, `defer 2`'
+        text_en: '`from 1`, `from 2`, `defer 1`, `defer 2`'
+      - text: '`from 1`, `from 1`, `defer 1`, `defer 1`'
+        text_en: '`from 1`, `from 1`, `defer 1`, `defer 1`'
+      - text: '`from 1`, `defer 1`, тоді `from 2`, `defer 2`'
+        text_en: '`from 1`, `defer 1`, then `from 2`, `defer 2`'
+    explanation: >
+      `Promise` виконується одразу, коли його створено, а не коли хтось підписується. `Promise.resolve(++n)` обчислюється один раз до `from`, тому обидві підписки бачать `1`. `defer` викликає фабрику на кожну підписку, тож для кожного підписника створюється новий `Promise` і `m` росте.
+    explanation_en: >
+      A `Promise` runs eagerly when it is created, not when someone subscribes. `Promise.resolve(++n)` is evaluated once before `from`, so both subscriptions see `1`. `defer` calls the factory for each subscription, so every subscriber gets a fresh `Promise` and `m` grows.
+    sources:
+      - https://rxjs.dev/api/index/function/defer
+      - https://rxjs.dev/api/index/function/from
+  - id: rxjs-018
+    level: middle
+    type: single
+    text: >
+      Що станеться, коли виконати цей код (RxJS 7.8)? Фабрика в `defer` викликається на кожну спробу підписки.
+    text_en: >
+      What happens when this code runs (RxJS 7.8)? The factory inside `defer` is called on every subscription attempt.
+    code:
+      lang: javascript
+      source: |
+        import { defer, of, throwError, retry } from 'rxjs';
+
+        let attempts = 0;
+        const source$ = defer(() => {
+          attempts++;
+          return attempts < 3
+            ? throwError(() => new Error('fail'))
+            : of('ok');
+        });
+
+        source$.pipe(retry(1)).subscribe({
+          next: v => console.log(v),
+          error: e => console.log(e.message, attempts)
+        });
+    options:
+      - text: Виводиться `fail 2`, бо `retry(1)` дозволяє одну повторну спробу після першої
+        text_en: It prints `fail 2`, because `retry(1)` allows one retry after the first attempt
+        correct: true
+      - text: Виводиться `ok`, бо `retry` повторює, доки джерело не стане успішним
+        text_en: It prints `ok`, because `retry` keeps going until the source succeeds
+      - text: Виводиться `fail 1`, бо `retry(1)` означає, що спроба лише одна
+        text_en: It prints `fail 1`, because `retry(1)` means a single attempt in total
+      - text: Виводиться `fail 3`, бо `retry(1)` дозволяє дві повторні спроби після першої
+        text_en: It prints `fail 3`, because `retry(1)` allows two retries after the first attempt
+    explanation: >
+      Число в `retry(count)` — це кількість повторних підписок після першої невдачі, а не загальна кількість спроб. Тут перша спроба й одна повторна падають, лічильник дорівнює 2, а помилка доходить до `error`. Із `retry(2)` третя спроба повернула б `ok`.
+    explanation_en: >
+      The number in `retry(count)` is how many resubscriptions are allowed after the first failure, not the total number of attempts. Here the first attempt and one retry both fail, the counter is 2, and the error reaches `error`. With `retry(2)` the third attempt would return `ok`.
+    sources:
+      - https://rxjs.dev/api/operators/retry
+  - id: rxjs-019
+    level: middle
+    type: multiple
+    text: >
+      Які твердження про `debounceTime(300)`, `throttleTime(300)` і `auditTime(300)` у RxJS 7.8 правильні (`throttleTime` з типовою конфігурацією)?
+    text_en: >
+      Which statements about `debounceTime(300)`, `throttleTime(300)` and `auditTime(300)` in RxJS 7.8 are true (`throttleTime` with its default configuration)?
+    options:
+      - text: Якщо значення йдуть частіше ніж раз на 300 мс, `debounceTime` мовчить, доки потік не стихне
+        text_en: If values come more often than every 300 ms, `debounceTime` stays silent until the stream goes quiet
+        correct: true
+      - text: '`throttleTime` пропускає перше значення вікна одразу й ігнорує решту до кінця вікна'
+        text_en: '`throttleTime` lets the first value of a window through immediately and ignores the rest until the window ends'
+        correct: true
+      - text: '`auditTime` чекає 300 мс після першого значення й видає найновіше з цього вікна'
+        text_en: '`auditTime` waits 300 ms after the first value and emits the latest one from that window'
+        correct: true
+      - text: '`throttleTime` з типовою конфігурацією видає останнє значення вікна наприкінці'
+        text_en: '`throttleTime` with its default configuration emits the last value of the window at the end'
+      - text: '`debounceTime` пропускає перше значення одразу, а наступні ігнорує 300 мс'
+        text_en: '`debounceTime` lets the first value through immediately and ignores the following ones for 300 ms'
+    explanation: >
+      `debounceTime` скидає таймер із кожним значенням і видає лише останнє після тиші. `throttleTime` типово працює на передньому фронті (`leading: true`, `trailing: false`) і видає перше значення вікна. `auditTime` — дзеркало: вікно стартує від першого значення, а видається найновіше наприкінці.
+    explanation_en: >
+      `debounceTime` resets its timer on every value and emits only the last one after silence. `throttleTime` works on the leading edge by default (`leading: true`, `trailing: false`) and emits the first value of the window. `auditTime` is the mirror image: the window starts at the first value and the most recent one is emitted at the end.
+    sources:
+      - https://rxjs.dev/api/operators/debounceTime
+      - https://rxjs.dev/api/operators/throttleTime
+      - https://rxjs.dev/api/operators/auditTime
+  - id: rxjs-020
+    level: middle
+    type: single
+    text: Що виведе цей код (RxJS 7.8)?
+    text_en: What does this code print (RxJS 7.8)?
+    code:
+      lang: javascript
+      source: |
+        import { Subject, withLatestFrom } from 'rxjs';
+
+        const click$ = new Subject();
+        const value$ = new Subject();
+
+        click$
+          .pipe(withLatestFrom(value$))
+          .subscribe(v => console.log(v));
+
+        click$.next('c1');
+        value$.next('v1');
+        click$.next('c2');
+        value$.next('v2');
+        value$.next('v3');
+        click$.next('c3');
+    options:
+      - text: '`[''c2'', ''v1'']`, потім `[''c3'', ''v3'']`'
+        text_en: '`[''c2'', ''v1'']`, then `[''c3'', ''v3'']`'
+        correct: true
+      - text: '`[''c1'', ''v1'']`, `[''c2'', ''v1'']`, `[''c2'', ''v2'']`, `[''c3'', ''v3'']`'
+        text_en: '`[''c1'', ''v1'']`, `[''c2'', ''v1'']`, `[''c2'', ''v2'']`, `[''c3'', ''v3'']`'
+      - text: '`[''c2'', ''v1'']`, `[''c2'', ''v2'']`, `[''c2'', ''v3'']`, `[''c3'', ''v3'']`'
+        text_en: '`[''c2'', ''v1'']`, `[''c2'', ''v2'']`, `[''c2'', ''v3'']`, `[''c3'', ''v3'']`'
+      - text: '`[''c1'', undefined]`, `[''c2'', ''v1'']`, `[''c3'', ''v3'']`'
+        text_en: '`[''c1'', undefined]`, `[''c2'', ''v1'']`, `[''c3'', ''v3'']`'
+    explanation: >
+      `withLatestFrom` видає лише тоді, коли емітує основне джерело, і додає до нього останнє значення другого. Значення `c1` губиться, бо `value$` ще нічого не видав, а нові значення `value$` самі нічого не запускають. `combineLatest` спрацьовував би й на `v1`, `v2`, `v3`.
+    explanation_en: >
+      `withLatestFrom` emits only when the main source emits, pairing the value with the latest one from the other source. `c1` is dropped because `value$` has not emitted yet, and new `value$` values do not trigger anything themselves. `combineLatest` would also fire on `v1`, `v2` and `v3`.
+    sources:
+      - https://rxjs.dev/api/operators/withLatestFrom
+  - id: rxjs-021
+    level: senior
+    type: single
+    text: >
+      Що станеться, коли виконати цей код (RxJS 7.8)? Джерело видає `0` одразу, потім кожні 50 мс.
+    text_en: >
+      What happens when this code runs (RxJS 7.8)? The source emits `0` immediately, then every 50 ms.
+    code:
+      lang: javascript
+      source: |
+        import { timer, timeout } from 'rxjs';
+
+        timer(0, 50)
+          .pipe(timeout({ first: 100, each: 20 }))
+          .subscribe({
+            next: v => console.log('next', v),
+            error: e => console.log('error', e.name)
+          });
+    options:
+      - text: Виводиться `next 0`, а потім `error TimeoutError`, бо між значеннями 50 мс, а `each` дозволяє 20
+        text_en: It prints `next 0`, then `error TimeoutError`, because values are 50 ms apart and `each` allows 20
+        correct: true
+      - text: Виводяться `next 0`, `next 1`, `next 2` і далі, бо `first` ліпше за `each` для всього потоку
+        text_en: It prints `next 0`, `next 1`, `next 2` and on, because `first` overrides `each` for the whole stream
+      - text: Виводиться лише `error TimeoutError`, бо потік стартує швидше, ніж спрацьовує `first`
+        text_en: It prints only `error TimeoutError`, because the stream starts faster than `first` can take effect
+      - text: Виводиться `next 0`, а потім потік тихо завершується без помилки, коли спливає `each`
+        text_en: It prints `next 0`, then the stream completes quietly with no error when `each` expires
+    explanation: >
+      `first` обмежує очікування лише першого значення, а `each` — проміжок між кожними двома наступними значеннями. Нуль приходить одразу, тож `first` не спрацьовує, але наступне значення з'являється через 50 мс, довше за 20 мс з `each`. `timeout` без `with` завершується помилкою `TimeoutError`, а не тихим завершенням.
+    explanation_en: >
+      `first` limits only the wait for the first value, and `each` limits the gap between every two following values. The zero arrives at once, so `first` does not fire, but the next value comes after 50 ms, longer than the 20 ms of `each`. `timeout` without `with` ends with a `TimeoutError`, not a quiet completion.
+    sources:
+      - https://rxjs.dev/api/operators/timeout
+  - id: rxjs-022
+    level: senior
+    type: multiple
+    text: Які твердження про `AsyncSubject` і `ReplaySubject` у RxJS 7.8 правильні?
+    text_en: Which statements about `AsyncSubject` and `ReplaySubject` in RxJS 7.8 are true?
+    options:
+      - text: '`AsyncSubject` видає підписникам лише останнє значення і лише коли завершується'
+        text_en: '`AsyncSubject` delivers only its last value to subscribers, and only when it completes'
+        correct: true
+      - text: Якщо `AsyncSubject` завершується помилкою, підписники отримують її, а накопичене значення не віддається
+        text_en: If an `AsyncSubject` ends with an error, subscribers receive it and the stored value is not delivered
+        correct: true
+      - text: '`ReplaySubject` без аргументів зберігає всі значення без обмеження, тож у довгоживучому потоці його буфер росте'
+        text_en: '`ReplaySubject` with no arguments stores every value with no limit, so its buffer keeps growing in a long-lived stream'
+        correct: true
+      - text: Підписник, який підписується на `AsyncSubject` після його завершення, не отримує нічого
+        text_en: A subscriber that subscribes to an `AsyncSubject` after it completed receives nothing
+      - text: '`ReplaySubject(1)` і `BehaviorSubject` рівноцінні, бо обидва мають початкове значення до першого `next`'
+        text_en: '`ReplaySubject(1)` and `BehaviorSubject` are equivalent, because both hold an initial value before the first `next`'
+    explanation: >
+      `AsyncSubject` схожий на `Promise`: значення з'являється разом із завершенням, і пізній підписник усе одно його отримує. `ReplaySubject()` з типовим буфером нескінченний, тому для довгих потоків задають `bufferSize` або `windowTime`. `BehaviorSubject` має початкове значення й завжди віддає поточне, а `ReplaySubject(1)` до першого `next` мовчить.
+    explanation_en: >
+      `AsyncSubject` behaves like a `Promise`: the value arrives with completion, and a late subscriber still gets it. A default `ReplaySubject()` has an unbounded buffer, so long-running streams set `bufferSize` or `windowTime`. `BehaviorSubject` has an initial value and always hands out the current one, while `ReplaySubject(1)` stays silent until the first `next`.
+    sources:
+      - https://rxjs.dev/api/index/class/AsyncSubject
+      - https://rxjs.dev/api/index/class/ReplaySubject
+  - id: rxjs-023
+    level: senior
+    type: single
+    text: >
+      Що виведе цей код (RxJS 7.8)? Дивіться на кількість і порядок значень.
+    text_en: >
+      What does this code print (RxJS 7.8)? Pay attention to the number and order of values.
+    code:
+      lang: javascript
+      source: |
+        import { BehaviorSubject, combineLatest, map } from 'rxjs';
+
+        const a$ = new BehaviorSubject(1);
+        const b$ = a$.pipe(map(x => x * 2));
+
+        combineLatest([a$, b$]).subscribe(v => console.log(v));
+
+        a$.next(2);
+    options:
+      - text: '`[1, 2]`, `[2, 2]`, `[2, 4]`: між оновленнями видно неузгоджену пару'
+        text_en: '`[1, 2]`, `[2, 2]`, `[2, 4]`: an inconsistent pair appears between updates'
+        correct: true
+      - text: '`[1, 2]`, `[2, 4]`: `combineLatest` об''єднує оновлення спільного джерела в одне'
+        text_en: '`[1, 2]`, `[2, 4]`: `combineLatest` merges updates from a shared source into one'
+      - text: '`[1, 2]`, `[2, 4]`, `[2, 4]`: кожне джерело повторно видає свою пару'
+        text_en: '`[1, 2]`, `[2, 4]`, `[2, 4]`: each source re-emits its own pair'
+      - text: '`[1, 2]`, `[2, 4]`, `[2, 2]`: `b$` оновлюється раніше за `a$`'
+        text_en: '`[1, 2]`, `[2, 4]`, `[2, 2]`: `b$` updates before `a$`'
+    explanation: >
+      `combineLatest` підписується на `a$` першим, тож під час `a$.next(2)` спершу спрацьовує вхід `a$` і видає `[2, 2]` зі старим `2` від `b$`, а потім `map` дає `4` і з'являється `[2, 4]`. Це «glitch» залежних потоків: RxJS не має транзакцій, які б згладили такі проміжні стани, тож залежну величину краще виводити з одного джерела.
+    explanation_en: >
+      `combineLatest` subscribes to `a$` first, so during `a$.next(2)` the `a$` input fires first and emits `[2, 2]` with the stale `2` from `b$`, and only then `map` produces `4` and `[2, 4]` appears. This is the glitch of dependent streams: RxJS has no transactions to smooth over such intermediate states, so derive the dependent value from a single source.
+    sources:
+      - https://rxjs.dev/api/index/function/combineLatest
+  - id: rxjs-024
+    level: senior
+    type: multiple
+    text: >
+      Які твердження про `firstValueFrom` і `lastValueFrom` у RxJS 7.8 правильні?
+    text_en: >
+      Which statements about `firstValueFrom` and `lastValueFrom` in RxJS 7.8 are true?
+    options:
+      - text: Якщо джерело завершилось без значень, `firstValueFrom` відхиляє проміс із `EmptyError`
+        text_en: If the source completes without values, `firstValueFrom` rejects its promise with `EmptyError`
+        correct: true
+      - text: З `defaultValue` у конфігурації порожнє завершення джерела дає успішний проміс із цим значенням
+        text_en: With `defaultValue` in the config, an empty completion of the source gives a fulfilled promise with that value
+        correct: true
+      - text: '`lastValueFrom(interval(1000))` ніколи не виконається, бо `interval` не завершується'
+        text_en: '`lastValueFrom(interval(1000))` never settles, because `interval` never completes'
+        correct: true
+      - text: '`firstValueFrom` чекає завершення джерела, а вже потім віддає перше значення'
+        text_en: '`firstValueFrom` waits for the source to complete and only then hands out the first value'
+      - text: '`lastValueFrom` віддає останнє значення, яке джерело встигло видати до першої помилки'
+        text_en: '`lastValueFrom` hands out the last value the source managed to emit before its first error'
+    explanation: >
+      `firstValueFrom` розв'язується на першому значенні й одразу відписується, а `lastValueFrom` мусить дочекатися завершення, тому нескінченний потік його зависить. Порожнє завершення без `defaultValue` — це `EmptyError`. Помилка джерела завжди відхиляє проміс, а раніше видані значення не віддаються.
+    explanation_en: >
+      `firstValueFrom` resolves on the first value and unsubscribes at once, while `lastValueFrom` has to wait for completion, so an infinite stream leaves it hanging. An empty completion without `defaultValue` is an `EmptyError`. A source error always rejects the promise, and earlier values are not handed out.
+    sources:
+      - https://rxjs.dev/api/index/function/firstValueFrom
+      - https://rxjs.dev/api/index/function/lastValueFrom

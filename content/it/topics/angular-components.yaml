@@ -422,3 +422,480 @@ questions:
       reorder the typed text ends up in the wrong row.
     sources:
       - https://angular.dev/guide/templates/control-flow
+
+  - id: angular-components-013
+    level: junior
+    type: single
+    text: >
+      Angular 22. Компонент `Btn` оголошує `disabled = input(false, { transform: booleanAttribute })`, а шаблон
+      виводить `[{{ disabled() }}]`. Що відрендерить батьківський шаблон з рядка нижче?
+    text_en: >
+      Angular 22. The `Btn` component declares `disabled = input(false, { transform: booleanAttribute })`, and its
+      template prints `[{{ disabled() }}]`. What will the parent template below render?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          selector: 'app-host',
+          imports: [Btn],
+          template: `<app-btn disabled /><app-btn disabled="false" /><app-btn />`,
+        })
+        export class Host {}
+    options:
+      - text: "`[true][false][false]`: порожній атрибут дає `true`, рядок `\"false\"` дає `false`, а відсутній атрибут лишає значення за замовчуванням"
+        text_en: "`[true][false][false]`: an empty attribute gives `true`, the string `\"false\"` gives `false`, and a missing attribute keeps the default"
+        correct: true
+      - text: "`[true][true][false]`: будь-який непорожній рядок, зокрема `\"false\"`, перетворюється на `true`"
+        text_en: "`[true][true][false]`: any non-empty string, including `\"false\"`, is converted to `true`"
+      - text: "`[][false][false]`: без явного значення атрибут лишається порожнім рядком, а `transform` застосовується лише до біндингів у квадратних дужках"
+        text_en: "`[][false][false]`: without an explicit value the attribute stays an empty string, and `transform` applies only to bindings in square brackets"
+      - text: "`[true][true][true]`: сам факт наявності атрибута вмикає прапорець, а відсутній елемент береться з першого `<app-btn>`"
+        text_en: "`[true][true][true]`: the mere presence of the attribute turns the flag on, and the missing one is taken from the first `<app-btn>`"
+    explanation: >
+      `booleanAttribute` імітує HTML-атрибути-прапорці: порожній рядок означає `true`, але літерал `"false"` Angular
+      виокремлює й перетворює на `false`. Трансформація працює і для статичного атрибута без квадратних дужок. Якщо атрибута
+      немає, перетворення не викликається, і діє значення за замовчуванням `false`.
+    explanation_en: >
+      `booleanAttribute` imitates HTML flag attributes: an empty string means `true`, but Angular treats the literal
+      `"false"` specially and converts it to `false`. The transform works for a static attribute without square
+      brackets too. If the attribute is absent, no transform runs and the default `false` applies.
+    sources:
+      - https://angular.dev/guide/components/inputs
+
+  - id: angular-components-014
+    level: junior
+    type: single
+    text: >
+      Angular 22. Спочатку `price()` дорівнює `10`, `qty()` дорівнює `2`. Що покаже `<p>` у шаблоні нижче після того,
+      як користувач натисне кнопку й застосунок перевірить зміни?
+    text_en: >
+      Angular 22. Initially `price()` is `10` and `qty()` is `2`. What will the `<p>` in the template below show after
+      the user clicks the button and the application checks for changes?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          selector: 'app-total',
+          template: `
+            @let total = price() * qty();
+            <p>{{ total }}</p>
+            <button (click)="price.set(20)">Raise</button>
+          `,
+        })
+        export class Total {
+          price = signal(10);
+          qty = signal(2);
+        }
+    options:
+      - text: "`40`: `@let` лишається прив'язаним до виразу й оновлюється разом зі зміною сигналів, які той читає"
+        text_en: "`40`: `@let` stays bound to its expression and updates when the signals it reads change"
+        correct: true
+      - text: "`20`: значення `@let` обчислюється один раз під час створення вигляду й далі лишається зафіксованим"
+        text_en: "`20`: the `@let` value is computed once when the view is created and stays fixed afterwards"
+      - text: "`20`: оновлення `total` потребує окремого виклику `markForCheck()` після `price.set(20)` у обробнику"
+        text_en: "`20`: updating `total` needs a separate `markForCheck()` call after `price.set(20)` in the handler"
+      - text: "Помилка під час виконання: `@let` не можна читати з кількох сигналів в одному виразі"
+        text_en: "A runtime error: `@let` cannot read several signals in one expression"
+    explanation: >
+      Angular сам підтримує значення змінної `@let` актуальним: вираз перераховується під час кожної перевірки вигляду, тож
+      після зміни `price` у `<p>` буде `40`. Зафіксованим значенням є звичайне поле класу, а не `@let`. Ручний `markForCheck()`
+      тут не потрібен: оновлення сигналу, прочитаного в шаблоні, і так планує перевірку.
+    explanation_en: >
+      Angular itself keeps the value of a `@let` variable up to date: the expression is re-evaluated on every view
+      check, so after `price` changes the `<p>` shows `40`. A fixed value is what a plain class field would give, not
+      `@let`. A manual `markForCheck()` is not needed here: updating a signal read in the template already schedules a
+      check.
+    sources:
+      - https://angular.dev/guide/templates/variables
+
+  - id: angular-components-015
+    level: junior
+    type: single
+    text: >
+      Angular 22. Користувач вперше клікає по елементу `<app-tab>`, до кліку в DOM було лише `<app-tab role="tab">`. Яким стане
+      хост-елемент після кліку?
+    text_en: >
+      Angular 22. The user clicks the `<app-tab>` element for the first time; before the click the DOM had only
+      `<app-tab role="tab">`. What will the host element look like after the click?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          selector: 'app-tab',
+          template: '',
+          host: {
+            role: 'tab',
+            '[class.active]': 'active()',
+            '(click)': 'select()',
+          },
+        })
+        export class Tab {
+          active = signal(false);
+          select() { this.active.set(true); }
+        }
+    options:
+      - text: "`<app-tab role=\"tab\" class=\"active\">`: слухач у `host` викликає `select()`, а прив'язка класу перераховується після зміни сигналу"
+        text_en: "`<app-tab role=\"tab\" class=\"active\">`: the `host` listener calls `select()`, and the class binding is re-evaluated after the signal changes"
+        correct: true
+      - text: "`<app-tab role=\"tab\">`: клас не з'явиться, бо прив'язки у `host` обчислюються лише один раз під час створення компонента"
+        text_en: "`<app-tab role=\"tab\">`: the class will not appear, because bindings in `host` are evaluated only once when the component is created"
+      - text: "`<app-tab class=\"active\">`: прив'язка `[class.active]` перезаписує атрибути хоста, тож `role` зникає"
+        text_en: "`<app-tab class=\"active\">`: the `[class.active]` binding overwrites the host attributes, so `role` disappears"
+      - text: "`<app-tab role=\"tab\">`: слухач `(click)` у `host` спрацьовує лише для подій від дочірніх елементів шаблону компонента"
+        text_en: "`<app-tab role=\"tab\">`: the `(click)` listener in `host` fires only for events from child elements of the component template"
+    explanation: >
+      Властивість `host` задає статичні атрибути, прив'язки властивостей, класів і слухачів події самого хост-елемента. Прив'язки
+      перевіряються під час кожної перевірки вигляду, а не лише при створенні. Клас додається окремо й не стирає статичний
+      `role`.
+    explanation_en: >
+      The `host` property defines static attributes, bindings for properties and classes, and event listeners of the
+      host element itself. The bindings are checked on every view check, not only at creation. The class is added
+      separately and does not erase the static `role`.
+    sources:
+      - https://angular.dev/guide/components/host-elements
+
+  - id: angular-components-016
+    level: junior
+    type: single
+    text: >
+      Angular 22. У шаблоні оголошено фрагмент `badge`, який двічі вставляють через `NgTemplateOutlet` з різним контекстом. Який HTML
+      буде видно (без службових коментарів Angular)?
+    text_en: >
+      Angular 22. The template declares a `badge` fragment that is inserted twice through `NgTemplateOutlet` with
+      different contexts. What HTML will be visible (ignoring Angular's service comments)?
+    code:
+      lang: typescript
+      source: |
+        @Component({
+          selector: 'app-badges',
+          imports: [NgTemplateOutlet],
+          template: `
+            <ng-template #badge let-label="label"><b>{{ label }}</b></ng-template>
+            <ng-container *ngTemplateOutlet="badge; context: { label: 'A' }" />
+            <ng-container *ngTemplateOutlet="badge; context: { label: 'B' }" />
+          `,
+        })
+        export class Badges {}
+    options:
+      - text: "`<b>A</b><b>B</b>`: той самий фрагмент рендериться двічі, а `let-label` читає поле `label` контексту кожного разу окремо"
+        text_en: "`<b>A</b><b>B</b>`: the same fragment is rendered twice, and `let-label` reads the `label` field of each context separately"
+        correct: true
+      - text: "`<b>A</b>`: один фрагмент можна вставити в DOM лише один раз, а другий вивід `NgTemplateOutlet` мовчки ігнорується"
+        text_en: "`<b>A</b>`: one fragment can be inserted into the DOM only once, and the second `NgTemplateOutlet` output is silently ignored"
+      - text: "`<b></b><b></b>`: `let-label` у такій формі читає лише ключ `$implicit`, тому `label` лишається порожнім"
+        text_en: "`<b></b><b></b>`: `let-label` in this form reads only the `$implicit` key, so `label` stays empty"
+      - text: "`<b></b><b>A</b><b>B</b>`: сам `<ng-template>` теж рендериться на місці оголошення, але з порожнім контекстом"
+        text_en: "`<b></b><b>A</b><b>B</b>`: the `<ng-template>` itself is also rendered where it is declared, but with an empty context"
+    explanation: >
+      `<ng-template>` сам нічого не відображає: фрагмент з'являється лише там, де його вставили. Один `TemplateRef` можна
+      вставляти скільки завгодно разів, і кожна вставка отримує власний контекст. Запис `let-label="label"` бере властивість
+      `label` цього контексту, а без значення після `let-label` брався б `$implicit`.
+    explanation_en: >
+      `<ng-template>` renders nothing by itself: the fragment appears only where it is inserted. One `TemplateRef` can
+      be inserted any number of times, and each insertion gets its own context. `let-label="label"` takes the `label`
+      property of that context, while `let-label` without a value would take `$implicit`.
+    sources:
+      - https://angular.dev/guide/templates/ng-template
+
+  - id: angular-components-017
+    level: middle
+    type: single
+    text: >
+      Angular 22. Компонент має стратегію `ChangeDetectionStrategy.Eager`, тож перевірка проходить його після кожної події.
+      Кнопка викликає `add()`, а шаблон використовує чистий pipe `evens`. Що покаже шаблон після кліку?
+    text_en: >
+      Angular 22. The component uses `ChangeDetectionStrategy.Eager`, so it is checked after every event. The button
+      calls `add()`, and the template uses the pure pipe `evens`. What will the template show after the click?
+    code:
+      lang: typescript
+      source: |
+        @Pipe({ name: 'evens' })
+        export class EvensPipe {
+          transform(a: number[]) { return a.filter(n => n % 2 === 0); }
+        }
+
+        @Component({
+          selector: 'app-list',
+          changeDetection: ChangeDetectionStrategy.Eager,
+          imports: [EvensPipe],
+          template: `
+            {{ items | evens }}
+            <button (click)="add()">Add</button>
+          `,
+        })
+        export class List {
+          items = [1, 2, 3, 4];
+          add() { this.items.push(6); }
+        }
+    options:
+      - text: "`2,4`: посилання на масив не змінилося, тож чистий pipe не викликається повторно, а `push` цього не змінює"
+        text_en: "`2,4`: the array reference did not change, so the pure pipe is not called again, and `push` does not alter that"
+        correct: true
+      - text: "`2,4,6`: `Eager` перевіряє вираз після кожної події, і pipe щоразу викликається знову з поточним вмістом масиву"
+        text_en: "`2,4,6`: `Eager` checks the expression after every event, and the pipe is called again each time with the current array contents"
+      - text: "`2,4,6`: Angular відстежує мутації масивів через вбудований `Proxy` і перераховує pipe, коли вміст змінився"
+        text_en: "`2,4,6`: Angular tracks array mutations through a built-in `Proxy` and recomputes the pipe when the contents change"
+      - text: "`2,4`: і такий результат лишиться навіть після заміни `items` на новий масив, доки pipe не позначено `pure: false`"
+        text_en: "`2,4`: and this result would stay even after replacing `items` with a new array, until the pipe is marked `pure: false`"
+    explanation: >
+      Чистий pipe перераховується, лише якщо змінився вхід за значенням або за посиланням, а мутація масиву посилання не
+      міняє. Стратегія `Eager` визначає, коли перевіряють компонент, але не робить pipe нечистим. Виправлення: присвоїти
+      новий масив (`this.items = [...this.items, 6]`) або позначити pipe `pure: false`.
+    explanation_en: >
+      A pure pipe is recomputed only if its input changed by value or by reference, and an array mutation does not
+      change the reference. The `Eager` strategy decides when the component is checked, but it does not make the pipe
+      impure. The fix is to assign a new array (`this.items = [...this.items, 6]`) or mark the pipe `pure: false`.
+    sources:
+      - https://angular.dev/guide/templates/pipes
+
+  - id: angular-components-018
+    level: middle
+    type: multiple
+    text: >
+      Angular 22. Компонент `AdminMenu` підключає директиву `MenuBehavior` через властивість `hostDirectives` свого декоратора.
+      Які твердження про такий зв'язок правильні?
+    text_en: >
+      Angular 22. The `AdminMenu` component applies the `MenuBehavior` directive through the `hostDirectives`
+      property of its decorator. Which statements about this relationship are true?
+    options:
+      - text: "Директива має бути standalone: оголошення зі `standalone: false` для `hostDirectives` не допускається"
+        text_en: "The directive must be standalone: a declaration with `standalone: false` is not allowed for `hostDirectives`"
+        correct: true
+      - text: "Входи й виходи директиви не стають API компонента, доки їх не названо в `inputs` чи `outputs` запису `hostDirectives`"
+        text_en: "The directive's inputs and outputs are not the component's API until named in `inputs` or `outputs` of the `hostDirectives` entry"
+        correct: true
+      - text: "Вхід можна відкрити під іншим іменем, наприклад `inputs: ['menuId: id']`, і тоді в шаблоні пишуть `id`"
+        text_en: "An input can be exposed under another name, for example `inputs: ['menuId: id']`, and then the template uses `id`"
+        correct: true
+      - text: "Директива виконується після компонента, тож її host-прив'язки перекривають прив'язки компонента"
+        text_en: "The directive runs after the component, so its host bindings override the component's bindings"
+      - text: "Селектор директиви має збігатися з елементом, на якому стоїть компонент, інакше `hostDirectives` її до цього хоста не застосує"
+        text_en: "The directive's selector must match the element the component sits on, otherwise `hostDirectives` will not apply it to that host"
+    explanation: >
+      Директиви в `hostDirectives` мають бути standalone, а їхні входи й виходи за замовчуванням закриті, їх відкривають
+      переліком, за потреби з псевдонімом. Хибні два останні: host-директива виконується раніше за компонент, тому саме
+      компонент може перекрити її прив'язки, а її селектор Angular ігнорує.
+    explanation_en: >
+      Directives in `hostDirectives` must be standalone, and their inputs and outputs are closed by default; they are
+      opened by listing them, optionally with an alias. The last two are false: a host directive runs before the
+      component, so it is the component that can override its bindings, and Angular ignores its selector.
+    sources:
+      - https://angular.dev/guide/directives/directive-composition-api
+
+  - id: angular-components-019
+    level: middle
+    type: multiple
+    text: >
+      Angular 22. Які твердження про блок `@defer` і його тригери правильні?
+    text_en: >
+      Angular 22. Which statements about the `@defer` block and its triggers are true?
+    options:
+      - text: "Без жодного тригера блок завантажується, коли браузер простоює, як для `on idle`"
+        text_en: "With no trigger at all the block loads when the browser is idle, as with `on idle`"
+        correct: true
+      - text: "Тригери `on viewport`, `on interaction` і `on hover` без змінної шаблону потребують `@placeholder` з одним кореневим елементом"
+        text_en: "The `on viewport`, `on interaction` and `on hover` triggers without a template variable need a `@placeholder` with a single root element"
+        correct: true
+      - text: "Умова `when` одноразова: щойно вона спрацювала, блок не повертається до `@placeholder`, навіть якщо вона знову стане хибною"
+        text_en: "The `when` condition is one-shot: once it fires, the block does not go back to `@placeholder`, even if it becomes false again"
+        correct: true
+      - text: "`prefetch on hover` ще й показує вміст блока під час наведення, а вже потім чекає на основний тригер"
+        text_en: "`prefetch on hover` also shows the block content during hover, and only then waits for the main trigger"
+    explanation: >
+      Тригер за замовчуванням — `idle`. Для `viewport`, `interaction` і `hover` Angular має знати, за яким елементом стежити,
+      тому потрібен плейсхолдер з одним коренем (або змінна шаблону). Умова `when` не відкочується. `prefetch` лише
+      завантажує JavaScript наперед, а показує вміст основний тригер.
+    explanation_en: >
+      The default trigger is `idle`. For `viewport`, `interaction` and `hover` Angular must know which element to watch,
+      so a placeholder with a single root (or a template variable) is needed. The `when` condition does not roll back.
+      `prefetch` only loads the JavaScript ahead of time, and the main trigger shows the content.
+    sources:
+      - https://angular.dev/guide/templates/defer
+
+  - id: angular-components-020
+    level: middle
+    type: single
+    text: >
+      Angular 22, `ViewEncapsulation` за замовчуванням. У `styles` компонента `Parent` є правило `p { color: red; }`, а шаблон
+      `Parent` — `<p>A</p><app-card><p>C</p></app-card>`. Шаблон `Card` — `<p>B</p><ng-content />`. Які абзаци
+      стануть червоними?
+    text_en: >
+      Angular 22, default `ViewEncapsulation`. The `styles` of the `Parent` component contain the rule `p { color: red; }`,
+      and the `Parent` template is `<p>A</p><app-card><p>C</p></app-card>`. The `Card` template is
+      `<p>B</p><ng-content />`. Which paragraphs will turn red?
+    options:
+      - text: "`A` і `C`: стиль прив'язаний до елементів, оголошених у шаблоні `Parent`, а `C` проєктується з нього; `B` належить шаблону `Card`"
+        text_en: "`A` and `C`: the style binds to elements declared in the `Parent` template, and `C` is projected from it; `B` is in `Card`"
+        correct: true
+      - text: "Лише `A`: усе, що лежить усередині `<app-card>`, належить дочірньому компоненту, тож стилі `Parent` туди не доходять"
+        text_en: "Only `A`: everything inside `<app-card>` belongs to the child component, so the `Parent` styles do not reach it"
+      - text: "Усі три: `Emulated` не ізолює стилі від дочірніх компонентів, тож правило впливає на всі `p` у піддереві"
+        text_en: "All three: `Emulated` does not isolate styles from child components, so the rule affects every `p` in the subtree"
+      - text: "`A` і `B`: стилі `Parent` діють на шаблон дочірнього компонента, а проєктований вміст має власну область стилів"
+        text_en: "`A` and `B`: the `Parent` styles apply to the child component template, and projected content has its own style scope"
+    explanation: >
+      У режимі `Emulated` Angular додає елементам шаблону унікальний атрибут компонента й дописує його до селекторів стилів,
+      тож правило діє лише на елементи, створені шаблоном `Parent`. Проєктований `C` оголошено в `Parent`, і він
+      зберігає його атрибут, а `B` має атрибут `Card`.
+    explanation_en: >
+      In `Emulated` mode Angular gives template elements a unique component attribute and appends it to the style
+      selectors, so the rule affects only elements created by the `Parent` template. The projected `C` is declared
+      in `Parent` and keeps its attribute, while `B` has the `Card` attribute.
+    sources:
+      - https://angular.dev/guide/components/styling
+
+  - id: angular-components-021
+    level: senior
+    type: single
+    text: >
+      Angular 22, zoneless. Компонент `Badge` має `OnPush` і поле `@Input() title`. Його створюють програмно, а потім оновлюють
+      код нижче. Після другого рядка DOM лишається з `A`. Що пояснює це і як виправити?
+    text_en: >
+      Angular 22, zoneless. The `Badge` component has `OnPush` and a field `@Input() title`. It is created
+      programmatically and then updated by the code below. After the second line the DOM still shows `A`. What
+      explains this and how do you fix it?
+    code:
+      lang: typescript
+      source: |
+        const ref = this.vcr.createComponent(Badge);
+        ref.instance.title = 'A';
+        // ... first render happens
+        ref.instance.title = 'B';
+    options:
+      - text: "Присвоєння поля не повідомляє Angular про зміну, а вигляд `OnPush` не стає брудним; виклик `ref.setInput('title', 'B')` позначає його для перевірки"
+        text_en: "Assigning the field does not notify Angular of a change, and an `OnPush` view is not marked dirty; calling `ref.setInput('title', 'B')` marks it for checking"
+        correct: true
+      - text: "`@Input()` читається лише в конструкторі, тому змінити значення після створення не можна, і треба створити компонент заново"
+        text_en: "`@Input()` is read only in the constructor, so the value cannot be changed after creation and the component must be created again"
+      - text: "Без zone.js присвоєння полів не запускає перевірку, тож `setInput` теж марний і потрібен лише `ApplicationRef.tick()` щоразу"
+        text_en: "Without zone.js, field assignments do not trigger a check, so `setInput` is useless too and only `ApplicationRef.tick()` is needed every time"
+      - text: "Вигляд не оновився, бо `ref.hostView` не перевставлено: потрібен `vcr.insert(ref.hostView)`, щоб Angular перечитав поля"
+        text_en: "The view did not update because `ref.hostView` was not re-inserted: `vcr.insert(ref.hostView)` is needed for Angular to reread the fields"
+    explanation: >
+      Для динамічного компонента вигляд `OnPush` перевіряється, лише якщо він позначений брудним. Звичайне присвоєння поля цього
+      не робить, а `ComponentRef.setInput` записує значення, позначає вигляд для перевірки й запускає `ngOnChanges`. Тож
+      `setInput` — правильний шлях і для `@Input()`, і для `input()`.
+    explanation_en: >
+      An `OnPush` view of a dynamic component is checked only if it is marked dirty. A plain field assignment does not do
+      that, while `ComponentRef.setInput` writes the value, marks the view for checking and triggers `ngOnChanges`.
+      So `setInput` is the right way for both `@Input()` and `input()`.
+    sources:
+      - https://angular.dev/api/core/ComponentRef
+
+  - id: angular-components-022
+    level: senior
+    type: multiple
+    text: >
+      Angular 22 із SSR. Застосунок викликає `provideClientHydration()` без додаткових можливостей, а в шаблоні є блоки `@defer` із
+      тригерами `hydrate on …`. Які твердження про поведінку правильні?
+    text_en: >
+      Angular 22 with SSR. The application calls `provideClientHydration()` with no extra features, and the template
+      has `@defer` blocks with `hydrate on …` triggers. Which statements about the behavior are true?
+    options:
+      - text: "Інкрементальна гідратація ввімкнена вже самим `provideClientHydration()`, а вимкнути її можна через `withNoIncrementalHydration()`"
+        text_en: "Incremental hydration is enabled by `provideClientHydration()` itself, and it can be turned off with `withNoIncrementalHydration()`"
+        correct: true
+      - text: "Події, які збігаються зі слухачами, до гідратації блока ставляться в чергу й відтворюються після її завершення"
+        text_en: "Events matching the listeners are queued before the block is hydrated and replayed after it finishes"
+        correct: true
+      - text: "`hydrate never` не гідратує блок і все його вкладене піддерево: вони лишаються статичним серверним HTML"
+        text_en: "`hydrate never` does not hydrate the block or its whole nested subtree: they stay as static server-rendered HTML"
+        correct: true
+      - text: "Тригер вкладеного блока гідратує лише його самого, а батьківський негідратований блок лишається статичним"
+        text_en: "A nested block's trigger hydrates only that block, while the dehydrated parent block stays static"
+      - text: "Відтворення подій потрібно вмикати окремо через `withEventReplay()`, інакше кліки до гідратації губляться"
+        text_en: "Event replay must be turned on separately through `withEventReplay()`, otherwise clicks before hydration are lost"
+    explanation: >
+      Інкрементальна гідратація вмикається разом із `provideClientHydration()` й сама вмикає відтворення подій. Якщо
+      спрацьовує тригер вкладеного блока, Angular гідратує ланцюжок від найвищого негідратованого батька вниз, а не одного
+      нащадка. `hydrate never` зупиняє гідратацію всього піддерева блока.
+    explanation_en: >
+      Incremental hydration is enabled together with `provideClientHydration()` and enables event replay by itself.
+      When a nested block's trigger fires, Angular hydrates the chain from the top-most dehydrated parent downward,
+      not a single descendant. `hydrate never` stops hydration of the whole subtree of the block.
+    sources:
+      - https://angular.dev/guide/incremental-hydration
+
+  - id: angular-components-023
+    level: senior
+    type: single
+    text: >
+      Angular 22. Після рефакторингу один `<app-tab>` обгорнули в `<div>`, і лічильник вкладок перестав збігатися з кількістю
+      тегів. Скільки елементів отримає `tabs()` і що зробити, щоб бачити всі три?
+    text_en: >
+      Angular 22. After a refactoring one `<app-tab>` was wrapped in a `<div>`, and the tab counter stopped matching the
+      number of tags. How many items will `tabs()` return and what should be done to see all three?
+    code:
+      lang: typescript
+      source: |
+        @Component({ selector: 'app-tabs', template: '<ng-content />' })
+        export class Tabs {
+          tabs = contentChildren(Tab);
+        }
+
+        // used as:
+        // <app-tabs>
+        //   <app-tab />
+        //   <div class="wrap"><app-tab /></div>
+        //   @if (extra()) { <app-tab /> }
+        // </app-tabs>   (extra() is true)
+    options:
+      - text: "2: запит бачить лише прямі вузли контенту, а вкладка в `<div>` — нащадок; з `{ descendants: true }` буде 3"
+        text_en: "2: the query sees only direct content nodes, and the tab inside the `<div>` is a descendant; with `{ descendants: true }` it will be 3"
+        correct: true
+      - text: "3: `descendants` у запитів контенту за замовчуванням `true`, тож обгортка `<div>` нічого не змінює"
+        text_en: "3: `descendants` for content queries defaults to `true`, so the `<div>` wrapper changes nothing"
+      - text: "1: вузли всередині `@if` теж не рахуються, тож лишається лише перший `<app-tab />`; решту знайде `viewChildren`"
+        text_en: "1: nodes inside `@if` are not counted either, so only the first `<app-tab />` remains; `viewChildren` would find the rest"
+      - text: "0: `contentChildren` не бачить компонентів, які відрендерені через `<ng-content />`, тож для цього потрібен `viewChildren`"
+        text_en: "0: `contentChildren` does not see components rendered through `<ng-content />`, so `viewChildren` is needed for that"
+    explanation: >
+      Запити контенту за замовчуванням шукають лише прямі діти елемента, тому вкладка в `<div>` випадає, а `{ descendants: true }`
+      повертає її. Блок `@if` обгорткою для цього не вважається, тож тут знайдено дві вкладки. Запити вигляду, навпаки, завжди
+      заходять углиб і такої опції не мають.
+    explanation_en: >
+      Content queries by default look only at the direct children of the element, so the tab in the `<div>` drops
+      out, and `{ descendants: true }` returns it. An `@if` block does not count as a wrapper here, so two tabs are
+      found. View queries, by contrast, always traverse deeper and have no such option.
+    sources:
+      - https://angular.dev/guide/components/queries
+
+  - id: angular-components-024
+    level: senior
+    type: single
+    text: >
+      Angular 22. На сторінці десятки компонентів виконують у `afterEveryRender` однаковий код: виміряти `offsetHeight` елемента,
+      а потім записати `style.minHeight`. У профайлері видно примусові перерозкладки (layout thrashing). Як це виправити за
+      допомогою фаз хука?
+    text_en: >
+      Angular 22. A page has dozens of components running the same code in `afterEveryRender`: measure the element's
+      `offsetHeight` and then write `style.minHeight`. The profiler shows forced reflows (layout thrashing). How do
+      you fix it using the hook's phases?
+    code:
+      lang: typescript
+      source: |
+        afterEveryRender(() => {
+          const h = this.el.nativeElement.offsetHeight;
+          this.el.nativeElement.style.minHeight = `${h}px`;
+        });
+    options:
+      - text: "Розділити: вимір у фазі `earlyRead`, запис у фазі `write`; Angular виконає всі `earlyRead` до будь-якого `write`"
+        text_en: "Split it: measure in `earlyRead`, write in `write`; Angular runs every `earlyRead` callback before any `write` callback"
+        correct: true
+      - text: "Перенести обидві операції у фазу `mixedReadWrite`, бо вона створена для коду, що змішує читання й запис DOM"
+        text_en: "Move both operations to the `mixedReadWrite` phase, because it is designed for code that mixes DOM reads and writes"
+      - text: "Вимірювати у фазі `read`, а писати у фазі `write`: порядок реєстрації фаз у специфікації не має значення"
+        text_en: "Measure in the `read` phase and write in the `write` phase: the order the phases are listed in the spec does not matter"
+      - text: "Замінити на `afterNextRender`, який виконується один раз за життя компонента, тож перерозкладка станеться лише раз у кожному"
+        text_en: "Replace it with `afterNextRender`, which runs once per component lifetime, so the reflow will happen only once in each"
+    explanation: >
+      Фази виконуються в порядку `earlyRead`, `write`, `mixedReadWrite`, `read`, і кожна фаза проходить для всіх зареєстрованих
+      колбеків перед наступною. Тому всі виміри йдуть разом до всіх записів, і браузер рахує розкладку один раз. `read` стоїть
+      після `write`, тож вимір там побачив би вже змінену висоту, а `mixedReadWrite` документація радить уникати.
+    explanation_en: >
+      The phases run in the order `earlyRead`, `write`, `mixedReadWrite`, `read`, and each phase runs for all
+      registered callbacks before the next one. So all measurements happen together before all writes, and the browser
+      computes the layout once. `read` comes after `write`, so a measurement there would see the already changed
+      height, and the documentation advises avoiding `mixedReadWrite`.
+    sources:
+      - https://angular.dev/api/core/afterEveryRender

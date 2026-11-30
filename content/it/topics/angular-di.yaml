@@ -412,3 +412,437 @@ questions:
       live. A token match at several levels is not an error: the first one found is used.
     sources:
       - https://angular.dev/guide/di/hierarchical-dependency-injection#resolution-rules
+
+  - id: angular-di-013
+    level: junior
+    type: single
+    text: >
+      Angular 22. Токен оголошено з опцією `factory`, а в `app.config.ts` для нього немає жодного провайдера. Що
+      повертає `inject(PAGE_SIZE)` у сервісі `Pager`?
+    text_en: 'Angular 22. The token is declared with a `factory` option, and `app.config.ts` has no provider for it. What does `inject(PAGE_SIZE)` return in the `Pager` service?'
+    code:
+      lang: typescript
+      source: |
+        export const PAGE_SIZE = new InjectionToken<number>('PAGE_SIZE', {
+          providedIn: 'root',
+          factory: () => 20,
+        });
+
+        @Injectable({ providedIn: 'root' })
+        export class Pager {
+          readonly size = inject(PAGE_SIZE);
+        }
+    options:
+      - text: "Число `20`: токен із `factory` і `providedIn: 'root'` сам знає, як створити своє значення"
+        text_en: 'The number `20`: a token with `factory` and `providedIn: ''root''` knows how to create its own value'
+        correct: true
+      - text: "Помилку `NullInjectorError`, бо без запису в `providers` токен не має значення"
+        text_en: 'A `NullInjectorError`, because without an entry in `providers` the token has no value'
+      - text: "`undefined`, бо `factory` викликається лише тоді, коли токен явно додано в масив `providers`"
+        text_en: '`undefined`, because `factory` is called only when the token is explicitly added to the `providers` array'
+      - text: "Рядок `'PAGE_SIZE'`, бо без провайдера Angular повертає опис токена"
+        text_en: 'The string `''PAGE_SIZE''`, because without a provider Angular returns the token description'
+    explanation: >
+      `InjectionToken` з `providedIn` і `factory` працює як tree-shakable провайдер: корінь створює значення за потреби,
+      окремого запису в `providers` не потрібно. `NullInjectorError` виник би для токена без `factory` і без провайдера.
+    explanation_en: >
+      An `InjectionToken` with `providedIn` and `factory` works as a tree-shakable provider: the root creates the value on
+      demand, so no separate `providers` entry is needed. A `NullInjectorError` would appear for a token with neither a
+      `factory` nor a provider.
+    sources:
+      - https://angular.dev/api/core/InjectionToken
+
+  - id: angular-di-014
+    level: junior
+    type: single
+    text: >
+      Angular 22, standalone-застосунок. У `app.config.ts` немає виклику `provideHttpClient()`. Сервіс просто робить
+      `inject(HttpClient)` і викликає `get('/api/items')`. Що станеться?
+    text_en: 'Angular 22, a standalone application. `app.config.ts` has no call to `provideHttpClient()`. A service simply does `inject(HttpClient)` and calls `get(''/api/items'')`. What happens?'
+    options:
+      - text: "`HttpClient` вдасться отримати: він доступний за замовчуванням, а `provideHttpClient()` потрібен для налаштування функцій"
+        text_en: '`HttpClient` can be obtained: it is available by default, and `provideHttpClient()` is needed to configure features'
+        correct: true
+      - text: "Виникне `NullInjectorError` для `HttpClient`, доки його не підключено через `provideHttpClient()`"
+        text_en: 'A `NullInjectorError` for `HttpClient` appears until it is wired up through `provideHttpClient()`'
+      - text: "Запит піде, але лише після додавання `HttpClientModule` в `imports` кореневого NgModule"
+        text_en: 'The request goes out, but only after `HttpClientModule` is added to the `imports` of the root NgModule'
+      - text: "Клієнт вдасться створити, але він використовуватиме `XMLHttpRequest`, бо `fetch` вмикається тільки через `withFetch()`"
+        text_en: 'The client can be created, but it will use `XMLHttpRequest`, because `fetch` is enabled only through `withFetch()`'
+    explanation: >
+      Від Angular 21 `HttpClient` можна ін'єктувати без додаткової реєстрації. `provideHttpClient(...)` потрібен, коли
+      треба підключити інтерцептори чи інші функції; а бекендом за замовчуванням є `fetch`, тож `withFetch()` не потрібен.
+    explanation_en: >
+      Since Angular 21, `HttpClient` can be injected without any extra registration. `provideHttpClient(...)` is needed when
+      you want interceptors or other features; the default backend is `fetch`, so `withFetch()` is not required.
+    sources:
+      - https://angular.dev/guide/http/setup#providing-httpclient-through-dependency-injection
+
+  - id: angular-di-015
+    level: junior
+    type: single
+    text: >
+      Angular 22. Компонент підписується на нескінченний потік у конструкторі, а в `ngOnDestroy` відписки немає. Що
+      станеться з підпискою, коли компонент знищать?
+    text_en: 'Angular 22. A component subscribes to an endless stream in its constructor and has no unsubscribe in `ngOnDestroy`. What happens to the subscription when the component is destroyed?'
+    code:
+      lang: typescript
+      source: |
+        @Component({ selector: 'app-ticker', template: '{{ value }}' })
+        export class Ticker {
+          value = 0;
+
+          constructor() {
+            interval(1000)
+              .pipe(takeUntilDestroyed())
+              .subscribe(v => (this.value = v));
+          }
+        }
+    options:
+      - text: "Її буде скасовано автоматично: `takeUntilDestroyed()` у конструкторі бере `DestroyRef` поточного компонента"
+        text_en: 'It is cancelled automatically: `takeUntilDestroyed()` in the constructor takes the current component''s `DestroyRef`'
+        correct: true
+      - text: "Вона продовжить працювати, бо без `ngOnDestroy` оператор `takeUntilDestroyed()` нічого не відписує"
+        text_en: 'It keeps running, because without `ngOnDestroy` the `takeUntilDestroyed()` operator unsubscribes nothing'
+      - text: "Виникне NG0203, бо `takeUntilDestroyed()` не можна викликати в конструкторі, лише в `ngOnInit`"
+        text_en: 'NG0203 is thrown, because `takeUntilDestroyed()` cannot be called in a constructor, only in `ngOnInit`'
+      - text: "Її буде скасовано лише тоді, коли потік сам завершиться оператором `complete`"
+        text_en: 'It is cancelled only when the stream itself finishes with `complete`'
+    explanation: >
+      Конструктор виконується в контексті ін'єкції, тому `takeUntilDestroyed()` без аргументів сам отримує `DestroyRef`
+      компонента й завершує потік при його знищенні. Саме в `ngOnInit` без аргументу було б NG0203.
+    explanation_en: >
+      The constructor runs in an injection context, so `takeUntilDestroyed()` without arguments obtains the component's
+      `DestroyRef` itself and completes the stream when it is destroyed. It is `ngOnInit` where the no-argument form would
+      throw NG0203.
+    sources:
+      - https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed
+
+  - id: angular-di-016
+    level: junior
+    type: multiple
+    text: Які твердження про функціональний інтерцептор `HttpInterceptorFn` в Angular 22 правильні?
+    text_en: 'Which statements about a functional interceptor `HttpInterceptorFn` in Angular 22 are correct?'
+    options:
+      - text: "Його підключають як `provideHttpClient(withInterceptors([myInterceptor]))`"
+        text_en: 'It is registered as `provideHttpClient(withInterceptors([myInterceptor]))`'
+        correct: true
+      - text: "Щоб змінити запит, створюють копію через `req.clone({ ... })`, бо `HttpRequest` незмінний"
+        text_en: 'To change a request you make a copy with `req.clone({ ... })`, because `HttpRequest` is immutable'
+        correct: true
+      - text: "Усередині можна викликати `inject()`, бо інтерцептор виконується в контексті ін'єкції"
+        text_en: 'You can call `inject()` inside, because the interceptor runs in an injection context'
+        correct: true
+      - text: "Його реєструють у `providers` як `{ provide: HTTP_INTERCEPTORS, useValue: fn, multi: true }`"
+        text_en: 'It is registered in `providers` as `{ provide: HTTP_INTERCEPTORS, useValue: fn, multi: true }`'
+      - text: "Заголовок додають прямо в поточний запит викликом `req.headers.append(...)`, без `clone`"
+        text_en: 'A header is added straight to the current request by calling `req.headers.append(...)`, without `clone`'
+    explanation: >
+      Функціональні інтерцептори підключає `withInterceptors`; запит і відповідь здебільшого незмінні, тому зміни роблять
+      через `clone`. `HTTP_INTERCEPTORS` стосується старих класових інтерцепторів, а `append` на `HttpHeaders` повертає
+      нові заголовки й не змінює запит.
+    explanation_en: >
+      Functional interceptors are registered with `withInterceptors`; requests and responses are mostly immutable, so
+      changes go through `clone`. `HTTP_INTERCEPTORS` belongs to the older class-based interceptors, and `append` on
+      `HttpHeaders` returns new headers without changing the request.
+    sources:
+      - https://angular.dev/guide/http/interceptors#configuring-interceptors
+      - https://angular.dev/guide/http/interceptors#modifying-requests
+
+  - id: angular-di-017
+    level: middle
+    type: single
+    text: >
+      Angular 22. Два функціональні інтерцептори підключено в такому порядку. Яким буде вміст `log` після успішної
+      відповіді сервера?
+    text_en: 'Angular 22. Two functional interceptors are registered in this order. What will `log` contain after the server responds successfully?'
+    code:
+      lang: typescript
+      source: |
+        const log: string[] = [];
+
+        const make = (name: string): HttpInterceptorFn => (req, next) => {
+          log.push(`req ${name}`);
+          return next(req).pipe(
+            tap(event => {
+              if (event instanceof HttpResponse) log.push(`res ${name}`);
+            }),
+          );
+        };
+
+        provideHttpClient(withInterceptors([make('A'), make('B')]));
+    options:
+      - text: "`req A`, `req B`, `res B`, `res A`"
+        text_en: '`req A`, `req B`, `res B`, `res A`'
+        correct: true
+      - text: "`req A`, `req B`, `res A`, `res B`"
+        text_en: '`req A`, `req B`, `res A`, `res B`'
+      - text: "`req B`, `req A`, `res A`, `res B`"
+        text_en: '`req B`, `req A`, `res A`, `res B`'
+      - text: "`req A`, `res A`, `req B`, `res B`"
+        text_en: '`req A`, `res A`, `req B`, `res B`'
+    explanation: >
+      Інтерцептори зв'язано в ланцюжок у порядку переліку: запит проходить A, потім B. Відповідь повертається по тому
+      самому ланцюжку назад, тож спершу її бачить B, а потім A. Інтерцептор A не завершується до того, як B віддасть потік.
+    explanation_en: >
+      Interceptors are chained in the order listed: the request goes through A, then B. The response travels back along the
+      same chain, so B sees it first and A second. Interceptor A does not finish before B hands back its stream.
+    sources:
+      - https://angular.dev/guide/http/interceptors#configuring-interceptors
+
+  - id: angular-di-018
+    level: middle
+    type: single
+    text: >
+      Angular 22. Є токен контексту запиту та інтерцептор, який читає його значення. Які значення побачить інтерцептор
+      для першого й другого запитів?
+    text_en: 'Angular 22. There is a request-context token and an interceptor that reads its value. What values will the interceptor see for the first and second requests?'
+    code:
+      lang: typescript
+      source: |
+        export const SKIP_AUTH = new HttpContextToken<boolean>(() => false);
+
+        const authInterceptor: HttpInterceptorFn = (req, next) => {
+          console.log(req.context.get(SKIP_AUTH));
+          return next(req);
+        };
+
+        http.get('/api/me').subscribe();
+        http.get('/api/public', {
+          context: new HttpContext().set(SKIP_AUTH, true),
+        }).subscribe();
+    options:
+      - text: "`false` для першого запиту, `true` для другого: значення за замовчуванням дає функція токена"
+        text_en: '`false` for the first request, `true` for the second: the default value comes from the token''s function'
+        correct: true
+      - text: "`undefined` для першого запиту, `true` для другого, бо для незаданого токена `get` нічого не повертає"
+        text_en: '`undefined` for the first request, `true` for the second, because `get` returns nothing for a token that was not set'
+      - text: "`true` в обох запитах, бо контекст зберігається на рівні `HttpClient` і спільний для всіх запитів"
+        text_en: '`true` for both requests, because the context is stored at the `HttpClient` level and shared by all requests'
+      - text: "Для першого запиту `get` кидає виняток, бо токен не задано явно через `set`"
+        text_en: 'For the first request `get` throws, because the token was not set explicitly through `set`'
+    explanation: >
+      Функція, передана в `HttpContextToken`, створює значення за замовчуванням для запитів, які його не задали. Контекст
+      належить окремому запиту, тому `set` для другого запиту не впливає на перший.
+    explanation_en: >
+      The function passed to `HttpContextToken` creates the default value for requests that did not set one. The context
+      belongs to a single request, so `set` on the second request does not affect the first.
+    sources:
+      - https://angular.dev/guide/http/interceptors#defining-context-tokens
+
+  - id: angular-di-019
+    level: middle
+    type: single
+    text: >
+      Angular 22. Ініціалізатор застосунку повертає `Promise`, який виконується приблизно 2 секунди. Що правильно про
+      нього?
+    text_en: 'Angular 22. An application initializer returns a `Promise` that takes about 2 seconds to resolve. What is correct about it?'
+    code:
+      lang: typescript
+      source: |
+        export const appConfig: ApplicationConfig = {
+          providers: [
+            provideAppInitializer(() => inject(ConfigService).load()),
+          ],
+        };
+    options:
+      - text: "`inject()` усередині працює, а ініціалізація застосунку завершується лише тоді, коли `Promise` виконано"
+        text_en: '`inject()` works inside, and application initialization finishes only when the `Promise` has resolved'
+        correct: true
+      - text: "`Promise` ігнорується: Angular запускає ініціалізатор у фоні й не чекає результату"
+        text_en: 'The `Promise` is ignored: Angular runs the initializer in the background and does not wait for the result'
+      - text: "`inject()` усередині кидає NG0203, бо ініціалізатор є стрілочною функцією, а не конструктором класу"
+        text_en: '`inject()` inside throws NG0203, because the initializer is an arrow function and not a class constructor'
+      - text: "Ініціалізатор виконується повторно після кожної навігації, а `Promise` блокує лише перший перехід"
+        text_en: 'The initializer runs again after every navigation, and the `Promise` blocks only the first transition'
+    explanation: >
+      `provideAppInitializer` виконує функцію в контексті ін'єкції під час старту застосунку. Якщо вона повертає `Promise`
+      чи `Observable`, ініціалізація не вважається завершеною, доки їх не виконано. Тому повільний ініціалізатор прямо
+      затримує старт.
+    explanation_en: >
+      `provideAppInitializer` runs the function in an injection context while the application starts. If it returns a
+      `Promise` or an `Observable`, initialization is not complete until that finishes. A slow initializer therefore delays
+      startup directly.
+    sources:
+      - https://angular.dev/api/core/provideAppInitializer
+
+  - id: angular-di-020
+    level: middle
+    type: single
+    text: >
+      Angular 22. Бібліотека експортує `provideAnalytics()`, яка повертає `EnvironmentProviders` через
+      `makeEnvironmentProviders`, а не `Provider[]`. Яку користь це дає?
+    text_en: 'Angular 22. A library exports `provideAnalytics()`, which returns `EnvironmentProviders` via `makeEnvironmentProviders` instead of `Provider[]`. What does this give you?'
+    code:
+      lang: typescript
+      source: |
+        export function provideAnalytics(config: AnalyticsConfig): EnvironmentProviders {
+          return makeEnvironmentProviders([
+            { provide: ANALYTICS_CONFIG, useValue: config },
+            provideAppInitializer(() => inject(Analytics).start()),
+          ]);
+        }
+    options:
+      - text: "Такі провайдери не можна вказати в `providers` компонента чи директиви, лише в environment-інжекторі"
+        text_en: 'Such providers cannot be listed in the `providers` of a component or directive, only in an environment injector'
+        correct: true
+      - text: "Вони автоматично стають синглтонами, тоді як звичайний `Provider[]` створював би новий екземпляр на кожну ін'єкцію"
+        text_en: 'They automatically become singletons, whereas a plain `Provider[]` would create a new instance on every injection'
+      - text: "Вони виконуються раніше за решту провайдерів застосунку, незалежно від місця в масиві `providers`"
+        text_en: 'They are processed before all other application providers, regardless of their position in the `providers` array'
+      - text: "Angular пропускає їх під час tree-shaking, тож вони не потрапляють у бандл, доки їх не використано"
+        text_en: 'Angular skips them during tree-shaking, so they do not reach the bundle until they are used'
+    explanation: >
+      `EnvironmentProviders` не можна згадати в `@Component` чи `@Directive`: провайдери на кшталт ініціалізаторів мають
+      сенс лише в environment-інжекторі, і помилку покаже компіляція. Одиночність і порядок від цього типу не залежать.
+    explanation_en: >
+      `EnvironmentProviders` cannot be referenced in `@Component` or `@Directive`: providers such as initializers make sense
+      only in an environment injector, and compilation reports the mistake. Singleton behavior and ordering do not depend
+      on this type.
+    sources:
+      - https://angular.dev/api/core/makeEnvironmentProviders
+
+  - id: angular-di-021
+    level: senior
+    type: single
+    text: >
+      Angular 22. `Api` має `providedIn: 'root'` і залежить від токена `CFG`. Кореневий конфіг надає `'root'`, а маршрут
+      `admin` додає власний провайдер `CFG` зі значенням `'admin'`. Що поверне `inject(Api).cfg` у компоненті
+      `AdminPage`, який відкривається цим маршрутом?
+    text_en: 'Angular 22. `Api` has `providedIn: ''root''` and depends on the `CFG` token. The root config provides `''root''`, and the `admin` route adds its own `CFG` provider with the value `''admin''`. What does `inject(Api).cfg` return in the `AdminPage` component opened by this route?'
+    code:
+      lang: typescript
+      source: |
+        const CFG = new InjectionToken<string>('CFG');
+
+        @Injectable({ providedIn: 'root' })
+        class Api {
+          readonly cfg = inject(CFG);
+        }
+
+        // app.config.ts
+        providers: [{ provide: CFG, useValue: 'root' }]
+
+        // routes
+        { path: 'admin', component: AdminPage,
+          providers: [{ provide: CFG, useValue: 'admin' }] }
+    options:
+      - text: "`'root'`: сервіс створює кореневий інжектор, і залежності `Api` він шукає у власній ієрархії, а не в маршруті"
+        text_en: '`''root''`: the root injector creates the service, and it looks up the dependencies of `Api` in its own hierarchy, not in the route'
+        correct: true
+      - text: "`'admin'`: запит іде від компонента, тож `CFG` знаходиться першим у провайдерах найближчого маршруту"
+        text_en: '`''admin''`: the request starts at the component, so `CFG` is found first in the providers of the nearest route'
+      - text: "`undefined`: токен, перевизначений на маршруті, більше не видно сервісу з кореня"
+        text_en: '`undefined`: a token overridden on the route is no longer visible to a service from the root'
+      - text: "Помилку дубльованого провайдера, бо `CFG` оголошено і в корені, і на маршруті"
+        text_en: 'A duplicate provider error, because `CFG` is declared both in the root and on the route'
+    explanation: >
+      `Api` ніде, крім кореня, не зареєстровано, тож його створює кореневий інжектор і розв'язує `CFG` у собі. Провайдери
+      маршруту видно лише тим, хто створюється в дочірньому інжекторі. Щоб `Api` бачив `'admin'`, його теж потрібно
+      додати в `providers` маршруту.
+    explanation_en: >
+      `Api` is registered nowhere except the root, so the root injector creates it and resolves `CFG` within itself. Route
+      providers are visible only to what is created in the child injector. For `Api` to see `'admin'`, it must also be
+      added to the route's `providers`.
+    sources:
+      - https://angular.dev/guide/di/hierarchical-dependency-injection#resolution-rules
+
+  - id: angular-di-022
+    level: senior
+    type: multiple
+    text: >
+      Angular 22. Які твердження про `DestroyRef` і `takeUntilDestroyed` у сервісах і компонентах правильні?
+    text_en: 'Angular 22. Which statements about `DestroyRef` and `takeUntilDestroyed` in services and components are correct?'
+    options:
+      - text: "`DestroyRef`, отриманий у компоненті, запускає колбеки при знищенні цього компонента, а не всього застосунку"
+        text_en: 'A `DestroyRef` obtained in a component runs its callbacks when that component is destroyed, not the whole application'
+        correct: true
+      - text: "`DestroyRef` у сервісі `providedIn: 'root'` прив'язаний до кореневого інжектора й спрацьовує, коли знищують застосунок"
+        text_en: 'A `DestroyRef` in a `providedIn: ''root''` service is bound to the root injector and fires when the application is destroyed'
+        correct: true
+      - text: "`takeUntilDestroyed()` без аргументів у методі, який викликано після створення об'єкта, кидає NG0203; потрібно передати `destroyRef`"
+        text_en: '`takeUntilDestroyed()` without arguments in a method called after the object was created throws NG0203; you must pass a `destroyRef`'
+        correct: true
+      - text: "`onDestroy` повертає `Promise`, який виконується після знищення, тож його зручно очікувати через `await`"
+        text_en: '`onDestroy` returns a `Promise` that resolves after destruction, so it is convenient to wait for it with `await`'
+      - text: "У сервісі `providedIn: 'root'` виклик `inject(DestroyRef)` завжди кидає помилку, бо `DestroyRef` існує лише в компонентах"
+        text_en: 'In a `providedIn: ''root''` service, calling `inject(DestroyRef)` always throws, because `DestroyRef` exists only in components'
+    explanation: >
+      Область `DestroyRef` залежить від місця ін'єкції: у компоненті чи директиві це їхнє знищення, інакше — знищення
+      відповідного інжектора, зокрема кореневого. Без `destroyRef` оператор `takeUntilDestroyed` працює лише в контексті
+      ін'єкції, тому поза ним він кидає NG0203. `onDestroy` повертає функцію скасування реєстрації, а не `Promise`.
+    explanation_en: >
+      The scope of a `DestroyRef` depends on where it is injected: in a component or directive it is that object's
+      destruction, otherwise the destruction of the matching injector, including the root one. Without `destroyRef` the
+      `takeUntilDestroyed` operator works only in an injection context, so outside it throws NG0203. `onDestroy` returns an
+      unregister function, not a `Promise`.
+    sources:
+      - https://angular.dev/api/core/DestroyRef
+      - https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed
+
+  - id: angular-di-023
+    level: senior
+    type: multiple
+    text: >
+      Angular 22. Команда розбирається, який бекенд використовує `HttpClient` і коли змінювати його налаштування.
+      Які твердження правильні?
+    text_en: 'Angular 22. A team is working out which backend `HttpClient` uses and when to change its setup. Which statements are correct?'
+    options:
+      - text: "За замовчуванням `HttpClient` робить запити через `fetch`, а `withXhr()` повертає старий `XMLHttpRequest`"
+        text_en: 'By default `HttpClient` makes requests through `fetch`, and `withXhr()` brings back the older `XMLHttpRequest`'
+        correct: true
+      - text: "`fetch`-бекенд не видає події прогресу відвантаження, тож для індикатора завантаження файла потрібен `withXhr()`"
+        text_en: 'The `fetch` backend does not produce upload progress events, so a file upload indicator requires `withXhr()`'
+        correct: true
+      - text: "У SSR-застосунку слід лишати типовий `fetch`: підтримку XHR на сервері позначено застарілою"
+        text_en: 'In an SSR application you should keep the default `fetch`: XHR support on the server is marked deprecated'
+        correct: true
+      - text: "Щоб увімкнути `fetch`, обов'язково викликати `withFetch()` у `provideHttpClient`, інакше завжди працює XHR"
+        text_en: 'To enable `fetch` you must call `withFetch()` in `provideHttpClient`, otherwise XHR is always used'
+      - text: "Для SSR рекомендується `withXhr()`, бо бібліотека `xhr2` надійно обробляє перенаправлення"
+        text_en: 'For SSR `withXhr()` is recommended, because the `xhr2` library handles redirects reliably'
+    explanation: >
+      В Angular 22 типовий бекенд — `fetch`, а `withXhr()` повертає `XMLHttpRequest`. Обмеження `fetch` — немає подій
+      прогресу відвантаження. На сервері XHR застарів і має проблеми з перенаправленнями, тож для SSR лишають `fetch`.
+    explanation_en: >
+      In Angular 22 the default backend is `fetch`, and `withXhr()` brings back `XMLHttpRequest`. The limitation of `fetch`
+      is that it produces no upload progress events. On the server XHR is deprecated and has redirect problems, so SSR keeps
+      `fetch`.
+    sources:
+      - https://angular.dev/guide/http/setup#withxhr
+
+  - id: angular-di-024
+    level: senior
+    type: single
+    text: >
+      Angular 22. Застосунок мав класовий `LoggingInterceptor` з реєстрацією `HTTP_INTERCEPTORS`, `multi: true`. Команда
+      додала до конфігурації функціональний `authInterceptor`, і логування зникло. Яка причина?
+    text_en: 'Angular 22. An application had a class-based `LoggingInterceptor` registered via `HTTP_INTERCEPTORS`, `multi: true`. The team added a functional `authInterceptor` to the configuration, and logging disappeared. What is the cause?'
+    code:
+      lang: typescript
+      source: |
+        providers: [
+          { provide: HTTP_INTERCEPTORS, useClass: LoggingInterceptor, multi: true },
+          provideHttpClient(withInterceptors([authInterceptor])),
+        ]
+    options:
+      - text: "Провайдери `HTTP_INTERCEPTORS` враховуються лише разом із `withInterceptorsFromDi()`, а в конфігурації цієї функції немає"
+        text_en: '`HTTP_INTERCEPTORS` providers are honored only with `withInterceptorsFromDi()`, which the configuration lacks'
+        correct: true
+      - text: "Функціональні інтерцептори завжди повністю замінюють класові, тож обидва види разом використовувати не можна"
+        text_en: 'Functional interceptors always replace class-based ones entirely, so the two kinds cannot be used together'
+      - text: "`multi: true` в Angular 22 більше не підтримується для `HTTP_INTERCEPTORS`, потрібен масив у `useValue`"
+        text_en: '`multi: true` is no longer supported for `HTTP_INTERCEPTORS` in Angular 22, an array in `useValue` is required'
+      - text: "Класовий інтерцептор спрацьовує лише після функціональних, тож логування просто з'являється пізніше"
+        text_en: 'A class-based interceptor runs only after the functional ones, so the logging simply appears later'
+    explanation: >
+      `provideHttpClient` сам не читає `HTTP_INTERCEPTORS`; класові інтерцептори з DI підключає функція
+      `withInterceptorsFromDi()`. З нею обидва види працюють разом, а без неї провайдер класу тихо ігнорується. Це типова
+      пастка під час поступової міграції на функціональні інтерцептори.
+    explanation_en: >
+      `provideHttpClient` does not read `HTTP_INTERCEPTORS` on its own; class-based interceptors from DI are enabled by the
+      `withInterceptorsFromDi()` feature. With it both kinds work together, and without it the class provider is silently
+      ignored. This is a common trap during a gradual migration to functional interceptors.
+    sources:
+      - https://angular.dev/guide/http/setup#withinterceptorsfromdi
+      - https://angular.dev/guide/http/interceptors#di-based-interceptors

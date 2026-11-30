@@ -451,3 +451,435 @@ questions:
     sources:
       - https://ngrx.io/guide/store/selectors
       - https://ngrx.io/guide/eslint-plugin/rules/avoid-mapping-selectors
+  - id: ngrx-013
+    level: junior
+    type: single
+    text: Що виведе цей код (NgRx 22)?
+    text_en: What does this code print (NgRx 22)?
+    code:
+      lang: typescript
+      source: |
+        const Auth = createActionGroup({
+          source: 'Auth',
+          events: {
+            'Login Success': props<{ user: string }>(),
+            Logout: emptyProps(),
+          },
+        });
+
+        console.log(Auth.loginSuccess({ user: 'ann' }).type);
+        console.log(Auth.logout().type);
+    options:
+      - text: '`[Auth] Login Success` і `[Auth] Logout`'
+        text_en: '`[Auth] Login Success` and `[Auth] Logout`'
+        correct: true
+      - text: '`[Auth] loginSuccess` і `[Auth] logout`'
+        text_en: '`[Auth] loginSuccess` and `[Auth] logout`'
+      - text: '`Auth/loginSuccess` і `Auth/logout`'
+        text_en: '`Auth/loginSuccess` and `Auth/logout`'
+      - text: '`Login Success` і `Logout`'
+        text_en: '`Login Success` and `Logout`'
+    explanation: >
+      `createActionGroup` будує тип за шаблоном `[Source] Event Name` з назви події як є, а ім'я створювача дістає
+      переведенням назви в camelCase (`loginSuccess`). Тому camelCase-назва лишається ключем у групі, а в `type`
+      потрапляє текст події.
+    explanation_en: >
+      `createActionGroup` builds the type from the `[Source] Event Name` pattern using the event name as written,
+      while the creator name is the event name converted to camelCase (`loginSuccess`). So the camelCase name stays
+      the key in the group and the event text goes into `type`.
+    sources:
+      - https://ngrx.io/guide/store/action-groups
+  - id: ngrx-014
+    level: junior
+    type: multiple
+    text: >
+      Які твердження про `createFeature({ name: 'counter', reducer })` (NgRx 22) правильні? Стан редюсера —
+      `{ count: number; step: number }`, усі властивості задано в початковому стані.
+    text_en: >
+      Which statements about `createFeature({ name: 'counter', reducer })` (NgRx 22) are true? The reducer state is
+      `{ count: number; step: number }`, and every property is set in the initial state.
+    options:
+      - text: Створює селектор фічі `selectCounterState`, що читає гілку `counter` з кореневого стану
+        text_en: It creates the feature selector `selectCounterState`, which reads the `counter` branch of the root state
+        correct: true
+      - text: Для кожної властивості стану створює дочірній селектор, наприклад `selectCount` і `selectStep`
+        text_en: It creates a child selector for every state property, for example `selectCount` and `selectStep`
+        correct: true
+      - text: Повертає об'єкт з `name` і `reducer`, тож його можна передати в `provideState`
+        text_en: It returns an object with `name` and `reducer`, so it can be passed to `provideState`
+        correct: true
+      - text: Одразу реєструє гілку `counter` у Store, тож `provideState` або `provideStore` більше не потрібні
+        text_en: It registers the `counter` branch in the Store right away, so `provideState` or `provideStore` is no longer needed
+      - text: Додатково створює action `increment` для кожної числової властивості стану
+        text_en: It also creates an `increment` action for each numeric state property
+    explanation: >
+      `createFeature` лише групує назву фічі, редюсер і згенеровані селектори: фічі-селектор має суфікс `State`, а
+      дочірні називаються `select` + ім'я властивості. У Store гілку додає `provideState` чи `provideStore`, а
+      actions створюють окремо (`createAction`, `createActionGroup`).
+    explanation_en: >
+      `createFeature` only bundles the feature name, the reducer, and the generated selectors: the feature selector
+      has the `State` suffix, and child selectors are named `select` plus the property name. The branch is added to
+      the Store by `provideState` or `provideStore`, and actions are created separately (`createAction`,
+      `createActionGroup`).
+    sources:
+      - https://ngrx.io/guide/store/feature-creators
+  - id: ngrx-015
+    level: junior
+    type: single
+    text: Що виведе цей код (`@ngrx/entity` 22)?
+    text_en: What does this code print (`@ngrx/entity` 22)?
+    code:
+      lang: typescript
+      source: |
+        type Book = { isbn: string; title: string };
+
+        const adapter = createEntityAdapter<Book>({
+          selectId: (book) => book.isbn,
+          sortComparer: (a, b) => a.title.localeCompare(b.title),
+        });
+
+        const state = adapter.addMany(
+          [
+            { isbn: '3', title: 'C' },
+            { isbn: '1', title: 'B' },
+            { isbn: '2', title: 'A' },
+          ],
+          adapter.getInitialState(),
+        );
+        console.log(state.ids);
+    options:
+      - text: "`['2', '1', '3']`: ідентифікатори йдуть у порядку заголовків A, B, C"
+        text_en: "`['2', '1', '3']`: the ids follow the order of titles A, B, C"
+        correct: true
+      - text: "`['3', '1', '2']`: адаптер зберігає порядок, у якому записи додавали"
+        text_en: "`['3', '1', '2']`: the adapter keeps the order in which records were added"
+      - text: "`['1', '2', '3']`: масив `ids` завжди відсортований за значенням ідентифікатора"
+        text_en: "`['1', '2', '3']`: the `ids` array is always sorted by the id value"
+      - text: "`['A', 'B', 'C']`: у `ids` потрапляють заголовки, бо за ними йде сортування"
+        text_en: "`['A', 'B', 'C']`: the `ids` hold the titles because the sort is based on them"
+    explanation: >
+      `selectId` каже адаптеру, яке поле є первинним ключем (без нього шукається `id`), а `sortComparer` задає
+      порядок `ids`. Без компаратора ідентифікатори лишилися б у порядку додавання. Масив `ids` містить саме ключі,
+      а не заголовки.
+    explanation_en: >
+      `selectId` tells the adapter which field is the primary key (without it the adapter looks for `id`), and
+      `sortComparer` defines the order of `ids`. Without a comparer the ids would stay in insertion order. The
+      `ids` array holds the keys, not the titles.
+    sources:
+      - https://ngrx.io/guide/entity/adapter
+  - id: ngrx-016
+    level: junior
+    type: single
+    text: >
+      Застосунок на NgRx 22 зі standalone API має lazy-маршрут `books`, що завантажується окремим чанком. Як
+      зареєструвати стан фічі `booksFeature`, створений через `createFeature`, лише для цього маршруту?
+    text_en: >
+      An NgRx 22 app uses the standalone API and has a lazy route `books` loaded as a separate chunk. How do you
+      register the state of `booksFeature`, created with `createFeature`, for that route only?
+    options:
+      - text: Додати `provideState(booksFeature)` у масив `providers` конфігурації маршруту `books`
+        text_en: Add `provideState(booksFeature)` to the `providers` array of the `books` route config
+        correct: true
+      - text: Передати `booksFeature` у `provideEffects(...)` у `providers` маршруту, і Store створить гілку стану
+        text_en: Pass `booksFeature` to `provideEffects(...)` in the route `providers`, and the Store will create the state branch
+      - text: Задиспатчити action `[Books] Init`, і Store сам створить гілку стану під ім'ям фічі
+        text_en: Dispatch an action `[Books] Init`, and the Store will create the state branch named after the feature
+      - text: Імпортувати `booksFeature.reducer` у компонент маршруту й викликати його з `inject(Store).dispatch`
+        text_en: Import `booksFeature.reducer` into the route component and call it from `inject(Store).dispatch`
+    explanation: >
+      Стан фічі додають у Store через `provideState`, а для lazy-маршруту його кладуть у `providers` самого маршруту,
+      тож гілка з'являється, коли маршрут завантажено. `provideEffects` реєструє effects, а не стан, і Store сам
+      гілок не створює.
+    explanation_en: >
+      Feature state is added to the Store with `provideState`, and for a lazy route it goes into the route's own
+      `providers`, so the branch appears when the route is loaded. `provideEffects` registers effects, not state,
+      and the Store never creates branches on its own.
+    sources:
+      - https://ngrx.io/guide/store/feature-creators#using-the-standalone-api
+  - id: ngrx-017
+    level: middle
+    type: single
+    text: Що виведе цей код (`@ngrx/entity` 22, сутність за ключем `id`)?
+    text_en: What does this code print (`@ngrx/entity` 22, entity keyed by `id`)?
+    code:
+      lang: typescript
+      source: |
+        type User = { id: number; name: string; age?: number };
+
+        const adapter = createEntityAdapter<User>();
+        const base = adapter.addOne(
+          { id: 1, name: 'Ann', age: 30 },
+          adapter.getInitialState(),
+        );
+
+        const a = adapter.addOne({ id: 1, name: 'Bob' }, base);
+        const b = adapter.setOne({ id: 1, name: 'Bob' }, base);
+        const c = adapter.upsertOne({ id: 1, name: 'Bob' }, base);
+        console.log(a.entities[1], b.entities[1], c.entities[1]);
+    options:
+      - text: "`{ id: 1, name: 'Ann', age: 30 } { id: 1, name: 'Bob' } { id: 1, name: 'Bob', age: 30 }`"
+        text_en: "`{ id: 1, name: 'Ann', age: 30 } { id: 1, name: 'Bob' } { id: 1, name: 'Bob', age: 30 }`"
+        correct: true
+      - text: "`{ id: 1, name: 'Bob' } { id: 1, name: 'Bob' } { id: 1, name: 'Bob' }`"
+        text_en: "`{ id: 1, name: 'Bob' } { id: 1, name: 'Bob' } { id: 1, name: 'Bob' }`"
+      - text: "`{ id: 1, name: 'Ann', age: 30 } { id: 1, name: 'Bob', age: 30 } { id: 1, name: 'Bob' }`"
+        text_en: "`{ id: 1, name: 'Ann', age: 30 } { id: 1, name: 'Bob', age: 30 } { id: 1, name: 'Bob' }`"
+      - text: "`{ id: 1, name: 'Bob', age: 30 } { id: 1, name: 'Bob' } { id: 1, name: 'Bob', age: 30 }`"
+        text_en: "`{ id: 1, name: 'Bob', age: 30 } { id: 1, name: 'Bob' } { id: 1, name: 'Bob', age: 30 }`"
+    explanation: >
+      `addOne` не чіпає наявний запис з тим самим ключем. `setOne` замінює його цілком, тож `age` зникає, а
+      `upsertOne` додає або зливає зі старим записом, і `age` лишається. Оновлення за змінами окремих полів
+      зазвичай роблять через `updateOne`.
+    explanation_en: >
+      `addOne` leaves an existing record with the same key untouched. `setOne` replaces it entirely, so `age` is
+      lost, while `upsertOne` inserts or merges into the old record, so `age` stays. Field-level changes are
+      usually made with `updateOne`.
+    sources:
+      - https://ngrx.io/guide/entity/adapter#adapter-collection-methods
+  - id: ngrx-018
+    level: middle
+    type: single
+    text: >
+      Effect (NgRx 22) має `ofType(loadUser)` і далі `concatLatestFrom(() => store.select(selectToken))` з
+      `@ngrx/operators`. Чим це відрізняється від `withLatestFrom(store.select(selectToken))` на тому самому місці?
+    text_en: >
+      An effect (NgRx 22) has `ofType(loadUser)` followed by `concatLatestFrom(() => store.select(selectToken))`
+      from `@ngrx/operators`. How does this differ from `withLatestFrom(store.select(selectToken))` in the same place?
+    options:
+      - text: Фабрику викликають ліниво, коли надійшов action, тож `store.select` не виконується до нього, а в
+          фабриці видно значення action
+        text_en: The factory is called lazily when an action arrives, so `store.select` is not run earlier, and the
+          factory can see the action
+        correct: true
+      - text: Оператор чекає наступного значення селектора після action і лише тоді пропускає action далі в потік
+        text_en: The operator waits for the next selector value after the action and only then passes the action on
+      - text: Фабрику викликають на кожен dispatch у Store, а не лише на `loadUser`, тож селектор перераховується частіше
+        text_en: The factory is called on every Store dispatch, not only on `loadUser`, so the selector is recomputed more often
+      - text: Оператор бере значення селектора на момент створення effect і не оновлює його між action
+        text_en: The operator takes the selector value at the moment the effect is created and does not update it between actions
+    explanation: >
+      `concatLatestFrom` бере фабрику Observable-ів і викликає її лише після того, як джерело видало значення, а до
+      цього селектор не оцінюється. Далі він поводиться як `withLatestFrom`: бере останнє значення, а не чекає нового.
+    explanation_en: >
+      `concatLatestFrom` takes an Observable factory and calls it only after the source has emitted, so the selector
+      is not evaluated before that. After that it behaves like `withLatestFrom`: it takes the latest value and does
+      not wait for a new one.
+    sources:
+      - https://ngrx.io/guide/operators/operators#concatlatestfrom
+  - id: ngrx-019
+    level: middle
+    type: multiple
+    text: >
+      Які твердження про `rxMethod` з `@ngrx/signals/rxjs-interop` (NgRx 22) правильні? Метод викликають в контексті
+      ін'єкції стора чи компонента.
+    text_en: >
+      Which statements about `rxMethod` from `@ngrx/signals/rxjs-interop` (NgRx 22) are true? The method is called
+      in the injection context of a store or a component.
+    options:
+      - text: Метод приймає статичне значення, сигнал, обчислювальну функцію або Observable
+        text_en: The method accepts a static value, a signal, a computation function, or an Observable
+        correct: true
+      - text: Виклик із сигналом запускає ланцюжок оператора знову щоразу, коли значення сигналу змінюється
+        text_en: Calling it with a signal runs the operator chain again every time the signal value changes
+        correct: true
+      - text: Підписка автоматично завершується, коли знищується інжектор, у контексті якого метод викликали
+        text_en: The subscription ends automatically when the injector in whose context the method was called is destroyed
+        correct: true
+      - text: Метод, викликаний із сигналом, сам підписується на весь стан стора і реагує на зміну будь-якого його поля
+        text_en: A method called with a signal subscribes to the whole store state and reacts to a change of any of its fields
+      - text: Підписку на Observable завжди треба завершувати вручну викликом `unsubscribe`, інакше вона живе вічно
+        text_en: A subscription to an Observable must always be ended manually with `unsubscribe`, otherwise it lives forever
+    explanation: >
+      `rxMethod` перетворює ланцюжок RxJS-операторів на метод: його можна викликати зі значенням, сигналом чи
+      Observable, а з сигналом ланцюжок повторюється на кожну зміну. Усередині контексту ін'єкції підписка прив'язана
+      до інжектора й прибирається разом із ним. Стежить метод лише за переданим сигналом, а не за всім станом.
+    explanation_en: >
+      `rxMethod` turns a chain of RxJS operators into a method: it can be called with a value, a signal, or an
+      Observable, and with a signal the chain repeats on every change. Inside an injection context the subscription
+      is bound to the injector and is removed with it. The method tracks only the signal it was given, not the whole
+      state.
+    sources:
+      - https://ngrx.io/guide/signals/rxjs-integration#rxmethod
+  - id: ngrx-020
+    level: middle
+    type: single
+    text: >
+      У компоненті (NgRx 22) оголошено `readonly logTotal = signalMethod<number>((total) => console.log(total))`.
+      Як цей метод поводиться, коли його викликають зі статичним числом і з сигналом?
+    text_en: >
+      A component (NgRx 22) declares `readonly logTotal = signalMethod<number>((total) => console.log(total))`. How
+      does this method behave when called with a static number and with a signal?
+    options:
+      - text: Статичне число обробляється одразу один раз, а сигнал через `effect` повторно запускає колбек на кожну свою зміну
+        text_en: A static number is handled right away once, while a signal re-runs the callback through an `effect` on each change
+        correct: true
+      - text: І статичне число, і сигнал обробляються лише один раз, бо колбек не підписується на зміни
+        text_en: Both the static number and the signal are handled only once because the callback does not subscribe to changes
+      - text: Колбек запускається знову на кожну зміну будь-якого сигналу, прочитаного в тому самому компоненті
+        text_en: The callback runs again on every change of any signal read in the same component
+      - text: Виклик із сигналом повертає Observable, на який потрібно підписатися, щоб колбек працював
+        text_en: Calling it with a signal returns an Observable that must be subscribed to for the callback to work
+    explanation: >
+      `signalMethod` — легкий аналог `rxMethod` без RxJS: статичне значення виконується один раз одразу, а для сигналу
+      всередині працює `effect`, прив'язаний до інжектора виклику. Тому колбек реагує лише на переданий сигнал, а
+      підписку чи `unsubscribe` додавати не потрібно.
+    explanation_en: >
+      `signalMethod` is a lightweight counterpart of `rxMethod` without RxJS: a static value is handled once
+      immediately, while for a signal an `effect` tied to the caller's injector does the work. So the callback
+      reacts only to the signal it was given, and no subscription or `unsubscribe` is needed.
+    sources:
+      - https://ngrx.io/guide/signals/signal-method
+  - id: ngrx-021
+    level: senior
+    type: single
+    text: Що виведе цей код (NgRx 22)? Кореневий редюсер `app` обробляє `inc`.
+    text_en: What does this code print (NgRx 22)? The root reducer `app` handles `inc`.
+    code:
+      lang: typescript
+      source: |
+        const calls: string[] = [];
+
+        const tag =
+          (name: string): MetaReducer =>
+          (reducer) =>
+          (state, action) => {
+            if (action.type === 'inc') calls.push(name);
+            return reducer(state, action);
+          };
+
+        provideStore({ app: appReducer }, { metaReducers: [tag('A'), tag('B')] });
+        // ... store.dispatch(inc());
+        console.log(calls.join(' '));
+    options:
+      - text: '`A B`: перший мета-редюсер обгортає решту, тож бачить action першим'
+        text_en: '`A B`: the first meta-reducer wraps the rest, so it sees the action first'
+        correct: true
+      - text: '`B A`: масив композується справа наліво, тож останній мета-редюсер виконується першим'
+        text_en: '`B A`: the array is composed right to left, so the last meta-reducer runs first'
+      - text: '`A`: виконується лише перший, бо він повертає результат без виклику наступного'
+        text_en: '`A`: only the first one runs because it returns the result without calling the next one'
+      - text: '`A B`: порядок випадковий, і специфікація лишає його на розсуд реалізації Store'
+        text_en: '`A B`: the order is random and the specification leaves it to the Store implementation'
+    explanation: >
+      Мета-редюсери композуються справа наліво: результат — `A(B(reducer))`. Тому зовнішній `A` отримує action першим
+      і викликає `B`, який передає його звичайному редюсеру. «Справа наліво» описує побудову обгорток, а не порядок
+      виконання.
+    explanation_en: >
+      Meta-reducers are composed right to left, so the result is `A(B(reducer))`. The outer `A` gets the action
+      first and calls `B`, which passes it to the regular reducer. "Right to left" describes how the wrappers are
+      built, not the execution order.
+    sources:
+      - https://ngrx.io/guide/store/metareducers
+  - id: ngrx-022
+    level: senior
+    type: multiple
+    text: >
+      Які твердження про runtime checks у `@ngrx/store` 22 правильні? Налаштування `runtimeChecks` у
+      `provideStore` не змінювали.
+    text_en: >
+      Which statements about runtime checks in `@ngrx/store` 22 are true? The `runtimeChecks` option of
+      `provideStore` was not changed.
+    options:
+      - text: Перевірки незмінності стану й action типово ввімкнені в режимі розробки
+        text_en: The state and action immutability checks are enabled by default in development mode
+        correct: true
+      - text: У продакшн-збірках усі runtime checks вимикаються автоматично, без окремого налаштування
+        text_en: In production builds all runtime checks are switched off automatically, with no extra configuration
+        correct: true
+      - text: Перевірки серіалізованості стану й action типово вимкнені, їх вмикають через `runtimeChecks`
+        text_en: The state and action serializability checks are off by default and are enabled through `runtimeChecks`
+        correct: true
+      - text: Перевірки серіалізованості типово ввімкнені, тому `Date` в action одразу дає помилку в режимі розробки
+        text_en: The serializability checks are on by default, so a `Date` in an action immediately throws in development mode
+      - text: Щоб не втратити швидкодію в продакшні, перевірки треба вимкнути вручну для кожної збірки
+        text_en: To avoid losing performance in production the checks must be switched off manually for each build
+    explanation: >
+      Тільки `strictStateImmutability` і `strictActionImmutability` типово ввімкнені, решта чотири перевірки
+      вимкнені, а в продакшн-збірках усі перевірки вимикаються самі. Тому `Date` в action не ламає розробку, доки
+      `strictActionSerializability` не ввімкнено, а ручна вимога для продакшну хибна.
+    explanation_en: >
+      Only `strictStateImmutability` and `strictActionImmutability` are on by default, the other four checks are
+      off, and in production builds all checks switch off by themselves. So a `Date` in an action does not break
+      development until `strictActionSerializability` is enabled, and a manual step for production is not needed.
+    sources:
+      - https://ngrx.io/guide/store/configuration/runtime-checks
+  - id: ngrx-023
+    level: senior
+    type: single
+    text: Що виведе цей код (NgRx SignalStore 22, код виконується в контексті ін'єкції)?
+    text_en: What does this code print (NgRx SignalStore 22, run in an injection context)?
+    code:
+      lang: typescript
+      source: |
+        const OptionsStore = signalStore(
+          { providedIn: 'root' },
+          withState({ options: [1, 2, 3] }),
+          withLinkedState(({ options }) => ({
+            selected: () => options()[0],
+          })),
+          withMethods((store) => ({
+            setOptions(options: number[]): void {
+              patchState(store, { options });
+            },
+            select(selected: number): void {
+              patchState(store, { selected });
+            },
+          })),
+        );
+
+        const store = inject(OptionsStore);
+        store.select(3);
+        store.setOptions([1, 2, 3]);
+        console.log(store.selected());
+    options:
+      - text: '`1`: новий масив у стані змінює `options`, тож вибір перераховується з першого елемента'
+        text_en: '`1`: a new array in the state changes `options`, so the selection is recomputed from the first element'
+        correct: true
+      - text: '`3`: вміст масиву не змінився, тож ручно встановлений вибір зберігається'
+        text_en: '`3`: the array content did not change, so the manually set selection is kept'
+      - text: '`undefined`: `patchState` скидає всі зв''язані слайси стану, поки їх знову не задано вручну'
+        text_en: '`undefined`: `patchState` resets all linked state slices until they are set manually again'
+      - text: '`2`: обчислення бере наступний елемент після попередньо вибраного значення'
+        text_en: '`2`: the computation takes the next element after the previously selected value'
+    explanation: >
+      `withLinkedState` загортає функцію в `linkedSignal`: слайс можна перезаписати через `patchState`, але щойно
+      залежний сигнал `options` отримує нове значення, обчислення виконується знову. Масив `[1, 2, 3]` — нове
+      посилання, тож сигнал змінюється попри однаковий вміст, і вибір скидається до першого елемента.
+    explanation_en: >
+      `withLinkedState` wraps the function in a `linkedSignal`: the slice can be overwritten with `patchState`, but
+      as soon as the dependent `options` signal receives a new value the computation runs again. The array
+      `[1, 2, 3]` is a new reference, so the signal changes despite the same content, and the selection resets to
+      the first element.
+    sources:
+      - https://ngrx.io/guide/signals/signal-store/linked-state
+  - id: ngrx-024
+    level: senior
+    type: single
+    text: >
+      Два lazy-маршрути `/a` і `/b` мають `providers: [provideEffects(AuditEffects)]` (NgRx 22). `AuditEffects` має
+      effect з `{ dispatch: false }`, що пише рядок у лог для action `[Audit] Log`. Користувач відвідав обидва
+      маршрути, і Store отримав один action `[Audit] Log`. Скільки рядків потрапить у лог?
+    text_en: >
+      Two lazy routes `/a` and `/b` both have `providers: [provideEffects(AuditEffects)]` (NgRx 22). `AuditEffects`
+      has an effect with `{ dispatch: false }` that writes a log line for the action `[Audit] Log`. The user visited
+      both routes, and the Store received one `[Audit] Log` action. How many log lines appear?
+    options:
+      - text: Один, бо клас Effects типово реєструється один раз, скільки б разів його не завантажували
+        text_en: One, because an Effects class is registered once by default, however many times it is loaded
+        correct: true
+      - text: Два, бо кожен lazy-маршрут створює власний екземпляр effects і свою підписку на потік action
+        text_en: Two, because each lazy route creates its own effects instance and its own subscription to the action stream
+      - text: Нуль, бо друга реєстрація того самого класу скасовує підписку, створену першим маршрутом
+        text_en: Zero, because the second registration of the same class cancels the subscription created by the first route
+      - text: Один, але лише якщо effect зареєстровано в `providers` кореневої конфігурації, а не маршрутів
+        text_en: One, but only if the effect is registered in the root `providers`, not in route providers
+    explanation: >
+      Effects-класи ідентифікуються й не запускаються повторно, тому друге `provideEffects` з тим самим класом нічого
+      не додає. Щоб навмисно зареєструвати один клас кілька разів, реалізують `ngrxOnIdentifyEffects` з унікальним
+      ідентифікатором екземпляра.
+    explanation_en: >
+      Effects classes are identified and are not started again, so a second `provideEffects` with the same class adds
+      nothing. To register one class several times on purpose, implement `ngrxOnIdentifyEffects` with a unique
+      instance identifier.
+    sources:
+      - https://ngrx.io/guide/effects/lifecycle#identify-effects-uniquely

@@ -462,3 +462,460 @@ questions:
       signals without tracking, and `query` remains a dependency.
     sources:
       - https://angular.dev/guide/signals#reading-without-tracking-dependencies
+
+  - id: angular-change-detection-013
+    level: junior
+    type: single
+    text: >
+      Angular 22. Сервіс віддає назовні `items` так, як показано в коді. Що можна робити з `cart.items` у
+      зовнішньому коді?
+    text_en: >
+      Angular 22. A service exposes `items` as shown in the code. What can outside code do with `cart.items`?
+    code:
+      lang: typescript
+      source: |
+        class Cart {
+          private readonly _items = signal<string[]>([]);
+          readonly items = this._items.asReadonly();
+
+          add(name: string) {
+            this._items.update(list => [...list, name]);
+          }
+        }
+    options:
+      - text: "Читати `cart.items()` і підписуватись на зміни через `computed` чи шаблон, але `set`/`update` у цього сигналу немає"
+        text_en: "Read `cart.items()` and react to changes through `computed` or a template, but this signal has no `set`/`update`"
+        correct: true
+      - text: "Читати лише знімок: після `add` значення `cart.items()` не зміниться, бо `asReadonly` копіює масив"
+        text_en: "Read only a snapshot: after `add`, `cart.items()` stays the same because `asReadonly` copies the array"
+      - text: "Читати й писати, але `set` на `items` кидає помилку лише тоді, коли викликаний не з класу `Cart`"
+        text_en: "Read and write, but `set` on `items` throws an error only when called from outside the `Cart` class"
+      - text: "Лише викликати `cart.items.set(...)`, бо читання `items()` без `_items` повертає `undefined`"
+        text_en: "Only call `cart.items.set(...)`, because reading `items()` without `_items` returns `undefined`"
+    explanation: >
+      `asReadonly()` повертає той самий сигнал у вигляді `Signal`: читати значення можна, і воно слідує за `_items`, а
+      методів запису в цього типу немає. Копії значення не створюється, тому оновлення після `add` видно в `items()`.
+    explanation_en: >
+      `asReadonly()` returns the same signal as a plain `Signal`: you can read the value, it follows `_items`, and
+      the type has no write methods. No copy of the value is made, so updates after `add` are visible in `items()`.
+    sources:
+      - https://angular.dev/guide/signals#writable-signals
+
+  - id: angular-change-detection-014
+    level: junior
+    type: multiple
+    text: Які твердження про `toSignal(obs$)` з `@angular/core/rxjs-interop` у Angular 22 правильні?
+    text_en: Which statements about `toSignal(obs$)` from `@angular/core/rxjs-interop` in Angular 22 are true?
+    options:
+      - text: "Підписка на Observable створюється одразу під час виклику й закривається, коли знищується контекст ін'єкції"
+        text_en: "The subscription to the Observable is created immediately on the call and closed when the injection context is destroyed"
+        correct: true
+      - text: "Без `initialValue` тип сигналу `Signal<T | undefined>`, і до першої емісії він повертає `undefined`"
+        text_en: "Without `initialValue` the signal type is `Signal<T | undefined>`, and it returns `undefined` until the first emission"
+        correct: true
+      - text: "З `initialValue` сигнал до першої емісії Observable повертає саме це початкове значення"
+        text_en: "With `initialValue` the signal returns that initial value until the Observable first emits"
+        correct: true
+      - text: "Підписка ліниво створюється при першому читанні сигналу, тому до нього Observable лишається «холодним»"
+        text_en: "The subscription is created lazily on the first read of the signal, so until then the Observable stays cold"
+      - text: "Функцію можна викликати де завгодно без контексту ін'єкції, а відписку Angular виконає в кінці застосунку"
+        text_en: "The function can be called anywhere without an injection context, and Angular will unsubscribe at the end of the application"
+    explanation: >
+      `toSignal` підписується відразу й сам відписується разом із контекстом ін'єкції, тому викликати його треба в
+      конструкторі чи інших місцях із таким контекстом. До першої емісії сигнал має `initialValue` або `undefined`.
+      Лінивої підписки немає.
+    explanation_en: >
+      `toSignal` subscribes right away and unsubscribes together with the injection context, so it must be called
+      in a constructor or another place that has one. Before the first emission the signal holds `initialValue` or
+      `undefined`. There is no lazy subscription.
+    sources:
+      - https://angular.dev/ecosystem/rxjs-interop#create-a-signal-from-an-rxjs-observable-with-tosignal
+
+  - id: angular-change-detection-015
+    level: junior
+    type: single
+    text: >
+      Angular 22. Запит `fetchUser` ще не завершився, а рядок з `console.log` виконується одразу після створення
+      ресурсу. Що виведе код?
+    text_en: >
+      Angular 22. The `fetchUser` request has not finished yet, and the `console.log` line runs right after the
+      resource is created. What does the code print?
+    code:
+      lang: typescript
+      source: |
+        const id = signal(1);
+        const user = resource({
+          params: () => id(),
+          loader: ({ params }) => fetchUser(params),
+        });
+        console.log(user.status(), user.value());
+    options:
+      - text: "`loading undefined`"
+        text_en: "`loading undefined`"
+        correct: true
+      - text: "`idle undefined`"
+        text_en: "`idle undefined`"
+      - text: "`resolved null`"
+        text_en: "`resolved null`"
+      - text: "`loading 1`"
+        text_en: "`loading 1`"
+    explanation: >
+      Поки loader не повернув результат, ресурс має статус `loading`, а `value()` дорівнює `undefined`. Статус `idle`
+      означав би, що `params` повернув `undefined` і loader не запускався, а `1` — це параметр, а не значення.
+    explanation_en: >
+      Until the loader returns, the resource has the `loading` status and `value()` is `undefined`. The `idle` status
+      would mean that `params` returned `undefined` and the loader never ran, and `1` is the parameter, not the value.
+    sources:
+      - https://angular.dev/guide/signals/resource#resource-status
+
+  - id: angular-change-detection-016
+    level: junior
+    type: single
+    text: >
+      Angular 22. Після кожного рядка з коментарем `// tick` застосунок проходить цикл change detection, і ефекти
+      виконуються. Що виведе код?
+    text_en: >
+      Angular 22. After each line with the comment `// tick` the application goes through a change detection cycle,
+      and effects run. What does the code print?
+    code:
+      lang: typescript
+      source: |
+        const s = signal(1);
+        const ref = effect(onCleanup => {
+          const v = s();
+          console.log('run', v);
+          onCleanup(() => console.log('cleanup', v));
+        });
+        // tick
+        s.set(2);
+        // tick
+        ref.destroy();
+    options:
+      - text: "`run 1`, `cleanup 1`, `run 2`, `cleanup 2`"
+        text_en: "`run 1`, `cleanup 1`, `run 2`, `cleanup 2`"
+        correct: true
+      - text: "`run 1`, `run 2`, `cleanup 1`, `cleanup 2`"
+        text_en: "`run 1`, `run 2`, `cleanup 1`, `cleanup 2`"
+      - text: "`run 1`, `run 2`, `cleanup 2`"
+        text_en: "`run 1`, `run 2`, `cleanup 2`"
+      - text: "`run 1`, `cleanup 2`, `run 2`, `cleanup 1`"
+        text_en: "`run 1`, `cleanup 2`, `run 2`, `cleanup 1`"
+    explanation: >
+      Функція очищення з попереднього запуску викликається перед наступним запуском ефекту, а також коли ефект
+      знищують. Тому спершу `cleanup 1` (він закрив значення `1`), а наприкінці `cleanup 2`.
+    explanation_en: >
+      The cleanup function from the previous run is called before the next run of the effect and also when the
+      effect is destroyed. So `cleanup 1` (it captured the value `1`) comes first, and `cleanup 2` comes last.
+    sources:
+      - https://angular.dev/guide/signals/effect#effect-cleanup-functions
+
+  - id: angular-change-detection-017
+    level: middle
+    type: single
+    text: >
+      Angular 22. Сигнал створено з власною функцією рівності. Після кожного рядка `// tick` застосунок проходить
+      цикл change detection. Що виведе код?
+    text_en: >
+      Angular 22. The signal is created with a custom equality function. After each `// tick` line the application
+      goes through a change detection cycle. What does the code print?
+    code:
+      lang: typescript
+      source: |
+        const user = signal(
+          { id: 1, name: 'Ann' },
+          { equal: (a, b) => a.id === b.id },
+        );
+        effect(() => console.log(user().name));
+        // tick
+        user.set({ id: 1, name: 'Bob' });
+        // tick
+        user.set({ id: 2, name: 'Cid' });
+        // tick
+    options:
+      - text: "`Ann`, потім `Cid`"
+        text_en: "`Ann`, then `Cid`"
+        correct: true
+      - text: "`Ann`, `Bob`, `Cid`"
+        text_en: "`Ann`, `Bob`, `Cid`"
+      - text: "`Ann`, потім `Bob`"
+        text_en: "`Ann`, then `Bob`"
+      - text: "Лише `Ann`"
+        text_en: "Only `Ann`"
+    explanation: >
+      Для функції рівності `{ id: 1, name: 'Bob' }` дорівнює поточному значенню, тож `set` нічого не змінює: значення
+      лишається `Ann`, а ефект не спрацьовує. Об'єкт з `id: 2` вважається новим, і ефект виводить `Cid`.
+    explanation_en: >
+      By the equality function `{ id: 1, name: 'Bob' }` equals the current value, so `set` changes nothing: the
+      value stays `Ann` and the effect does not fire. The object with `id: 2` counts as new, and the effect prints
+      `Cid`.
+    sources:
+      - https://angular.dev/guide/signals#signal-equality-functions
+
+  - id: angular-change-detection-018
+    level: middle
+    type: single
+    text: >
+      Angular 22. Код виконується в конструкторі сервісу, тобто в контексті ін'єкції, і лише після нього застосунок
+      проходить цикл change detection. Що виведе підписка?
+    text_en: >
+      Angular 22. The code runs in a service constructor, that is, in an injection context, and only after it does
+      the application go through a change detection cycle. What does the subscription print?
+    code:
+      lang: typescript
+      source: |
+        const s = signal(1);
+        toObservable(s).subscribe(v => console.log(v));
+        s.set(2);
+        s.set(3);
+    options:
+      - text: "`3`, один раз після циклу"
+        text_en: "`3`, once after the cycle"
+        correct: true
+      - text: "`1`, `2`, `3`: кожен `set` одразу надсилає значення підписнику"
+        text_en: "`1`, `2`, `3`: every `set` immediately sends the value to the subscriber"
+      - text: "`1`, потім `3` після циклу"
+        text_en: "`1`, then `3` after the cycle"
+      - text: "`2`, `3` після циклу: проміжні значення зберігаються в черзі"
+        text_en: "`2`, `3` after the cycle: intermediate values are kept in a queue"
+    explanation: >
+      `toObservable` стежить за сигналом через ефект, а ефект виконується пізніше, коли сигнал уже дорівнює `3`. Тому
+      синхронної емісії `1` немає, а проміжне `2` губиться.
+    explanation_en: >
+      `toObservable` watches the signal through an effect, and the effect runs later, when the signal is already
+      `3`. So there is no synchronous emission of `1`, and the intermediate `2` is lost.
+    sources:
+      - https://angular.dev/ecosystem/rxjs-interop#create-an-rxjs-observable-from-a-signal-with-toobservable
+
+  - id: angular-change-detection-019
+    level: middle
+    type: multiple
+    text: >
+      Angular 22. Ресурс створено з `params: () => id()` і loader, що повертає Promise. Він уже завершився зі значенням
+      `v1`. Які твердження про наступні зміни правильні?
+    text_en: >
+      Angular 22. A resource is created with `params: () => id()` and a loader that returns a Promise. It has already
+      finished with the value `v1`. Which statements about the following changes are true?
+    options:
+      - text: "Після `reload()` статус стає `reloading`, а `value()` ще повертає `v1`, доки loader не завершиться"
+        text_en: "After `reload()` the status becomes `reloading`, and `value()` still returns `v1` until the loader finishes"
+        correct: true
+      - text: "Після `id.set(2)` статус стає `loading`, а `value()` скидається до `undefined`"
+        text_en: "After `id.set(2)` the status becomes `loading`, and `value()` is reset to `undefined`"
+        correct: true
+      - text: "Якщо `params` повертає `undefined`, loader не запускається, а статус стає `idle`"
+        text_en: "If `params` returns `undefined`, the loader does not run, and the status becomes `idle`"
+        correct: true
+      - text: "Після `id.set(2)` статус стає `reloading`, а `value()` лишається `v1` до відповіді нового запиту"
+        text_en: "After `id.set(2)` the status becomes `reloading`, and `value()` stays `v1` until the new request answers"
+      - text: "Після `reload()` значення скидається до `undefined`, а статус стає `loading`, як і після зміни `params`"
+        text_en: "After `reload()` the value is reset to `undefined` and the status becomes `loading`, as after a `params` change"
+    explanation: >
+      `reloading` означає повторний запуск loader для тих самих `params` через `reload()`, і тоді попереднє значення
+      лишається. Нові `params` — це нове питання, тому статус `loading`, а старе значення не показують. Значення
+      `undefined` з `params` вимикає loader.
+    explanation_en: >
+      `reloading` means the loader runs again for the same `params` through `reload()`, and the previous value is
+      kept. New `params` are a new question, so the status is `loading` and the old value is not shown. An
+      `undefined` from `params` turns the loader off.
+    sources:
+      - https://angular.dev/guide/signals/resource#resource-status
+
+  - id: angular-change-detection-020
+    level: middle
+    type: single
+    text: >
+      Angular 22, застосунок без zone.js. Компонент уже відрендерено, а метод викликає обробник події в іншому
+      місці. Що прочитає `document.querySelector('p')!.textContent` синхронно одразу після кожного виклику
+      (початкове `v` — `old`)?
+    text_en: >
+      Angular 22, an application without zone.js. The component is already rendered, and the method is called by an
+      event handler elsewhere. What will `document.querySelector('p')!.textContent` read synchronously right after
+      each call (the initial `v` is `old`)?
+    code:
+      lang: typescript
+      source: |
+        @Component({ template: `<p>{{ v }}</p>` })
+        export class Box {
+          private cdr = inject(ChangeDetectorRef);
+          v = 'old';
+
+          mark() { this.v = 'm'; this.cdr.markForCheck(); }
+          detect() { this.v = 'd'; this.cdr.detectChanges(); }
+        }
+    options:
+      - text: "Після `mark()` — `old`, після `detect()` — `d`: перший лише планує перевірку, другий виконує її одразу"
+        text_en: "After `mark()` — `old`, after `detect()` — `d`: the first only schedules a check, the second runs it immediately"
+        correct: true
+      - text: "Після `mark()` — `m`, після `detect()` — `d`: обидва методи оновлюють шаблон синхронно"
+        text_en: "After `mark()` — `m`, after `detect()` — `d`: both methods update the template synchronously"
+      - text: "Після `mark()` — `old`, після `detect()` — `old`: без zone.js ручні виклики нічого не роблять"
+        text_en: "After `mark()` — `old`, after `detect()` — `old`: without zone.js manual calls do nothing"
+      - text: "Після `mark()` — `m`, після `detect()` — `old`: `detectChanges` лише позначає поточний компонент брудним"
+        text_en: "After `mark()` — `m`, after `detect()` — `old`: `detectChanges` only marks the current component dirty"
+    explanation: >
+      `markForCheck` позначає компонент і його предків для перевірки та повідомляє планувальник, який запустить
+      цикл пізніше, тож DOM одразу не змінюється. `detectChanges` перевіряє представлення цього компонента негайно.
+    explanation_en: >
+      `markForCheck` marks the component and its ancestors for checking and notifies the scheduler, which starts a
+      cycle later, so the DOM does not change at once. `detectChanges` checks this component's view immediately.
+    sources:
+      - https://angular.dev/api/core/ChangeDetectorRef#markForCheck
+      - https://angular.dev/api/core/ChangeDetectorRef#detectChanges
+
+  - id: angular-change-detection-021
+    level: senior
+    type: single
+    text: >
+      Angular 22. Користувач швидко перемикає `id`, і в Network видно, що всі запити до `/api/items/…` довантажуються,
+      хоча потрібен лише останній. Значення в інтерфейсі правильне. Як зробити, щоб застарілі запити скасовувались?
+    text_en: >
+      Angular 22. The user switches `id` quickly, and the Network tab shows that every request to `/api/items/…` is
+      downloaded to the end, although only the last one is needed. The value in the UI is correct. How do you make
+      outdated requests get cancelled?
+    code:
+      lang: typescript
+      source: |
+        const item = resource({
+          params: () => id(),
+          loader: async ({ params }) => {
+            const res = await fetch(`/api/items/${params}`);
+            return res.json();
+          },
+        });
+    options:
+      - text: "Взяти `abortSignal` з аргументу loader і передати його в `fetch(url, { signal: abortSignal })`"
+        text_en: "Take `abortSignal` from the loader argument and pass it to `fetch(url, { signal: abortSignal })`"
+        correct: true
+      - text: "Додати `equal`-функцію до `id`, щоб проміжні значення не доходили до `params`"
+        text_en: "Add an `equal` function to `id` so that intermediate values never reach `params`"
+      - text: "Викликати в кожному loader `item.reload()`, щоб новий запит витіснив старий із черги браузера"
+        text_en: "Call `item.reload()` in every loader so that the new request pushes the old one out of the browser queue"
+      - text: "Замінити `resource` на `effect`, бо ресурс за задумом не підтримує скасування"
+        text_en: "Replace `resource` with `effect`, because a resource by design does not support cancellation"
+    explanation: >
+      Коли `params` змінюється під час виконання loader, `abortSignal` переходить у стан скасованого, але `fetch` реагує
+      на нього лише якщо його передали в параметри. Інакше старі запити завершаться, а застарілі результати просто
+      не потраплять у значення ресурсу.
+    explanation_en: >
+      When `params` changes while the loader is running, `abortSignal` becomes aborted, but `fetch` reacts to it only
+      if it is passed in the options. Otherwise old requests finish, and the stale results simply do not reach the
+      resource value.
+    sources:
+      - https://angular.dev/guide/signals/resource#aborting-requests
+
+  - id: angular-change-detection-022
+    level: senior
+    type: multiple
+    text: Які твердження про `toSignal` у Angular 22 правильні?
+    text_en: Which statements about `toSignal` in Angular 22 are true?
+    options:
+      - text: "Із `requireSync: true` і звичайним `Subject`, що ще нічого не видав, виклик кидає NG0601 під час створення"
+        text_en: "With `requireSync: true` and a plain `Subject` that has not emitted yet, the call throws NG0601 on creation"
+        correct: true
+      - text: "Якщо Observable завершується помилкою, ця помилка викидається при читанні сигналу, а не при створенні"
+        text_en: "If the Observable fails with an error, the error is thrown when the signal is read, not on creation"
+        correct: true
+      - text: "Після завершення Observable (`complete`) сигнал і далі повертає останнє видане значення"
+        text_en: "After the Observable completes (`complete`), the signal keeps returning the last emitted value"
+        correct: true
+      - text: "Якщо Observable завершується помилкою, сигнал мовчки повертає `initialValue`, а помилка йде в `ErrorHandler`"
+        text_en: "If the Observable errors, the signal silently returns `initialValue`, and the error goes to `ErrorHandler`"
+      - text: "Поза контекстом ін'єкції `toSignal` працює, але підписка не закривається, доки не знищено застосунок"
+        text_en: "Outside an injection context `toSignal` works, but the subscription stays until the app is destroyed"
+    explanation: >
+      `requireSync` вимагає значення під час підписки, тому для `Subject` це помилка відразу. Помилка Observable
+      зберігається й викидається при читанні, а завершення просто лишає останнє значення. Без контексту ін'єкції (і без
+      `injector`) виклик падає з NG0203.
+    explanation_en: >
+      `requireSync` demands a value during subscription, so for a `Subject` it is an error right away. An Observable
+      error is stored and thrown on read, and completion simply leaves the last value. Without an injection context
+      (and without `injector`) the call fails with NG0203.
+    sources:
+      - https://angular.dev/ecosystem/rxjs-interop#the-requiresync-option
+      - https://angular.dev/ecosystem/rxjs-interop#create-a-signal-from-an-rxjs-observable-with-tosignal
+
+  - id: angular-change-detection-023
+    level: senior
+    type: single
+    text: >
+      Angular 22 SSR без zone.js. Сервіс у `ngOnInit` викликає власний `fetch` через `load()`, а результат кладе в
+      сигнал. У клієнтському браузері дані з'являються, а в HTML від сервера їх немає. Що робити?
+    text_en: >
+      Angular 22 SSR without zone.js. A service calls its own `fetch` through `load()` in `ngOnInit` and puts the
+      result in a signal. In the client browser the data appears, but the HTML from the server does not have it.
+      What should be done?
+    code:
+      lang: typescript
+      source: |
+        @Injectable({ providedIn: 'root' })
+        export class Catalog {
+          readonly items = signal<string[]>([]);
+
+          async load() {
+            const res = await fetch('https://api.example.com/items');
+            this.items.set(await res.json());
+          }
+        }
+    options:
+      - text: "Зареєструвати очікування через `PendingTasks.add()` перед `fetch` і викликати отриману функцію у `finally`"
+        text_en: "Register the wait with `PendingTasks.add()` before `fetch` and call the returned function in `finally`"
+        correct: true
+      - text: "Викликати `markForCheck()` після `items.set(...)`, і серіалізація дочекається завершення перевірки"
+        text_en: "Call `markForCheck()` after `items.set(...)`, and serialization will wait for the check to finish"
+      - text: "Нічого, бо Angular без zone.js сам відстежує будь-який Promise, тож причина в `OnPush` компонента"
+        text_en: "Nothing, because Angular without zone.js tracks any Promise itself, so the cause is the component's `OnPush`"
+      - text: "Замінити сигнал на звичайне поле: SSR серіалізує компонент разом з усіма невиконаними Promise"
+        text_en: "Replace the signal with a plain field: SSR serializes the component together with all pending Promises"
+    explanation: >
+      Без zone.js Angular не знає про довільні Promise і вважає застосунок стабільним, тож серіалізація починається
+      до відповіді. `PendingTasks` повідомляє, що є незавершена робота, і серіалізація чекає, доки всі такі задачі
+      знято. `markForCheck` лише планує перевірку, а не затримує серіалізацію.
+    explanation_en: >
+      Without zone.js Angular does not know about arbitrary Promises and considers the application stable, so
+      serialization starts before the response. `PendingTasks` signals that work is still in progress, and
+      serialization waits until all such tasks are removed. `markForCheck` only schedules a check and does not
+      delay serialization.
+    sources:
+      - https://angular.dev/guide/zoneless#pendingtasks-for-server-side-rendering-ssr
+      - https://angular.dev/api/core/PendingTasks
+
+  - id: angular-change-detection-024
+    level: senior
+    type: single
+    text: >
+      Angular 22. Колега пропонує зберігати чернетку форми на сервері так: `httpResource` із `method: 'POST'` і `body`,
+      що читає сигнал `draft()`. Зберігати потрібно лише після кліку на «Зберегти». Яка проблема в цьому підході?
+    text_en: >
+      Angular 22. A colleague proposes saving a form draft on the server like this: `httpResource` with
+      `method: 'POST'` and a `body` that reads the `draft()` signal. The save must happen only after a click on
+      "Save". What is the problem with this approach?
+    code:
+      lang: typescript
+      source: |
+        const draft = signal({ title: '' });
+        const save = httpResource(() => ({
+          url: '/api/drafts',
+          method: 'POST',
+          body: draft(),
+        }));
+    options:
+      - text: "Ресурс реактивний і створений для читання: кожна зміна `draft()` надішле новий POST, тож мутації виконують через `HttpClient`"
+        text_en: "The resource is reactive and made for reading: every change of `draft()` sends a new POST, so mutations go through `HttpClient`"
+        correct: true
+      - text: "`httpResource` підтримує лише метод GET, тож такий код не скомпілюється, а якщо й запуститься, то не відправить запит"
+        text_en: "`httpResource` supports only the GET method, so such code will not compile, and if it runs it will not send a request"
+      - text: "Запит піде повз усі зареєстровані інтерцептори, бо `httpResource` не використовує `HttpClient` під капотом"
+        text_en: "The request will bypass all registered interceptors, because `httpResource` does not use `HttpClient` under the hood"
+      - text: "`httpResource` відправить запит лише один раз при створенні, а зміни `draft()` проігнорує, доки не викликати `reload()`"
+        text_en: "`httpResource` sends the request only once on creation and ignores changes to `draft()` until `reload()` is called"
+    explanation: >
+      Запит `httpResource` залежить від сигналів, прочитаних у його функції, тож кожна зміна чернетки запускає новий
+      запит. Для читання даних це зручно, а для запису ні: документація радить для мутацій `HttpClient` напряму.
+      Метод `POST` ресурс приймає, і інтерцептори застосовуються, бо під ним той самий `HttpClient`.
+    explanation_en: >
+      The `httpResource` request depends on the signals read in its function, so every draft change starts a new
+      request. That is convenient for reading data and not for writing: the documentation recommends using
+      `HttpClient` directly for mutations. The resource accepts `POST`, and interceptors apply because the same
+      `HttpClient` is underneath.
+    sources:
+      - https://angular.dev/guide/http/http-resource
