@@ -353,3 +353,405 @@ questions:
       graph with top-level `await` is rejected with `ERR_REQUIRE_ASYNC_MODULE`.
     sources:
       - https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require
+
+  - id: nodejs-runtime-013
+    level: junior
+    type: single
+    text: Як запустити вбудований тест-раннер Node.js для всіх тестових файлів проєкту?
+    text_en: "How do you run the built-in Node.js test runner for all test files of a project?"
+    options:
+      - text: "`node --test`: раннер сам знаходить файли за типовими шаблонами, наприклад `*.test.js` і файли в теці `test`"
+        text_en: "`node --test`: the runner finds files by default patterns itself, for example `*.test.js` and files in a `test` directory"
+        correct: true
+      - text: "`node test`: підкоманда `test` шукає в `package.json` поле `tests` зі списком файлів"
+        text_en: "`node test`: the `test` subcommand looks for a `tests` field in `package.json` with a list of files"
+      - text: "Лише після `npm i jest`: окремого раннера в самому Node.js немає, а `node:test` — це лише назва пакета в реєстрі npm"
+        text_en: "Only after `npm i jest`: Node.js has no separate runner of its own, and `node:test` is just a package name in the npm registry"
+      - text: "`node --check`: прапорець запускає кожен файл і порівнює його вивід із файлом-еталоном"
+        text_en: "`node --check`: the flag runs every file and compares its output with a reference file"
+    explanation: >
+      Модуль `node:test` вбудований у Node.js, а прапорець `--test` запускає раннер: він сам шукає тестові файли за типовими шаблонами й запускає їх
+      окремими процесами. `--check` лише перевіряє синтаксис і нічого не виконує.
+    explanation_en: >
+      The `node:test` module is built into Node.js, and the `--test` flag starts the runner: it finds test files by default patterns itself and runs
+      them in separate processes. `--check` only checks syntax and runs nothing.
+    sources:
+      - https://nodejs.org/api/test.html#running-tests-from-the-command-line
+
+  - id: nodejs-runtime-014
+    level: junior
+    type: single
+    text: >
+      Файл `main.mjs` запускають командою `node main.mjs`. Що виведе код?
+    text_en: "The file `main.mjs` is run with `node main.mjs`. What does the code print?"
+    code:
+      lang: javascript
+      source: |
+        console.log(typeof __dirname, typeof require, typeof import.meta.dirname);
+    options:
+      - text: "`undefined undefined string`: у ES-модулі немає `__dirname` і `require`, а теку файла дає `import.meta.dirname`"
+        text_en: "`undefined undefined string`: an ES module has no `__dirname` or `require`, and `import.meta.dirname` gives the file's directory"
+        correct: true
+      - text: "`string function string`: Node.js додає ці змінні в обгортку кожного модуля, незалежно від його типу чи розширення файла"
+        text_en: "`string function string`: Node.js adds these variables to the wrapper of every module, regardless of its type or file extension"
+      - text: "`undefined function undefined`: `require` доступний усюди, а шлях до теки в ESM можна отримати лише з `process.cwd()`"
+        text_en: "`undefined function undefined`: `require` is available everywhere, and in ESM the directory path comes only from `process.cwd()`"
+      - text: "`ReferenceError`: використання `typeof` на неоголошеній змінній в ES-модулі завжди кидає виняток"
+        text_en: "`ReferenceError`: using `typeof` on an undeclared variable in an ES module always throws an exception"
+    explanation: >
+      `__dirname` і `require` — особливості обгортки CommonJS, в ES-модулях їх немає. Натомість є `import.meta.dirname` та `import.meta.filename`.
+      `typeof` на неоголошеному ідентифікаторі не кидає помилки, а повертає `'undefined'`.
+    explanation_en: >
+      `__dirname` and `require` come from the CommonJS wrapper and do not exist in ES modules. Instead there are `import.meta.dirname` and
+      `import.meta.filename`. `typeof` on an undeclared identifier does not throw but returns `'undefined'`.
+    sources:
+      - https://nodejs.org/api/esm.html#importmetadirname
+      - https://nodejs.org/api/esm.html#differences-between-es-modules-and-commonjs
+
+  - id: nodejs-runtime-015
+    level: junior
+    type: multiple
+    text: Які твердження про `EventEmitter` з `node:events` правильні?
+    text_en: "Which statements about `EventEmitter` from `node:events` are true?"
+    options:
+      - text: "`emit()` викликає слухачів синхронно, у порядку, в якому їх зареєстровано"
+        text_en: "`emit()` calls listeners synchronously, in the order they were registered"
+        correct: true
+      - text: "Подія `'error'` без жодного зареєстрованого слухача перетворюється на викинутий виняток, і процес завершується"
+        text_en: "An `'error'` event with no registered listener is turned into a thrown exception, and the process exits"
+        correct: true
+      - text: "Слухач, доданий через `once()`, спрацьовує щонайбільше один раз і після цього автоматично знімається"
+        text_en: "A listener added via `once()` fires at most once and is then removed automatically"
+        correct: true
+      - text: "`emit()` ставить кожен виклик слухача в чергу event loop, тому код після `emit()` виконується раніше за слухачів"
+        text_en: "`emit()` queues every listener call on the event loop, so code after `emit()` runs before the listeners"
+      - text: "Подія `'error'` — звичайна подія: якщо слухача немає, `emit('error')` мовчки повертає `false`"
+        text_en: "The `'error'` event is an ordinary event: with no listener, `emit('error')` silently returns `false`"
+    explanation: >
+      Слухачі виконуються синхронно в порядку реєстрації, тож жодної черги event loop немає. Подія `'error'` особлива: без слухача помилка
+      викидається, і процес падає. `once()` знімає слухача після першого виклику.
+    explanation_en: >
+      Listeners run synchronously in registration order, so there is no event loop queue involved. The `'error'` event is special: with no listener
+      the error is thrown and the process crashes. `once()` removes the listener after its first call.
+    sources:
+      - https://nodejs.org/api/events.html#error-events
+      - https://nodejs.org/api/events.html#asynchronous-vs-synchronous
+
+  - id: nodejs-runtime-016
+    level: junior
+    type: single
+    text: Що виведе код?
+    text_en: "What does the code print?"
+    code:
+      lang: javascript
+      source: |
+        const buf = Buffer.from('abcdef');
+        const view = buf.subarray(0, 3);
+        view[0] = 0x5a; // 'Z'
+        console.log(buf.toString(), view.toString());
+    options:
+      - text: "`Zbcdef Zbc`: `subarray` повертає новий `Buffer` над тією самою пам'яттю, тож запис видно в обох"
+        text_en: "`Zbcdef Zbc`: `subarray` returns a new `Buffer` over the same memory, so the write is visible in both"
+        correct: true
+      - text: "`abcdef Zbc`: `subarray` копіює вибрані байти в окрему ділянку пам'яті, тож вихідний буфер лишається без змін"
+        text_en: "`abcdef Zbc`: `subarray` copies the selected bytes into a separate memory area, so the original buffer stays unchanged"
+      - text: "`Zbcdef bc`: запис через зріз зсуває початок вікна на один байт вперед"
+        text_en: "`Zbcdef bc`: writing through the slice moves the start of the window one byte forward"
+      - text: "`TypeError`: буфер, створений з рядка, доступний лише для читання за індексом"
+        text_en: "`TypeError`: a buffer created from a string is read-only by index"
+    explanation: >
+      `buf.subarray()` не копіює дані, а створює нове представлення тієї самої області пам'яті, тому зміна через зріз видно й у вихідному буфері.
+      Щоб отримати незалежну копію, треба скористатися `Buffer.from(view)` або `Buffer.copyBytesFrom`.
+    explanation_en: >
+      `buf.subarray()` does not copy data but creates a new view of the same memory region, so a change through the slice is visible in the original
+      buffer too. To get an independent copy, use `Buffer.from(view)` or `Buffer.copyBytesFrom`.
+    sources:
+      - https://nodejs.org/api/buffer.html#bufsubarraystart-end
+
+  - id: nodejs-runtime-017
+    level: middle
+    type: single
+    text: Що виведе код у Node.js 24 (мережі за адресою `10.255.255.1` немає, запит просто зависає)?
+    text_en: "What does the code print in Node.js 24 (there is no network at `10.255.255.1`, the request just hangs)?"
+    code:
+      lang: javascript
+      source: |
+        try {
+          await fetch('http://10.255.255.1', { signal: AbortSignal.timeout(50) });
+        } catch (e) {
+          console.log(e.name);
+        }
+        const ac = new AbortController();
+        ac.abort();
+        try {
+          await fetch('http://10.255.255.1', { signal: ac.signal });
+        } catch (e) {
+          console.log(e.name);
+        }
+    options:
+      - text: "`TimeoutError`, потім `AbortError`: сигнал із таймаутом відхиляє запит з іншою причиною, ніж ручний `abort()`"
+        text_en: "`TimeoutError`, then `AbortError`: a timeout signal rejects the request with a different reason than a manual `abort()`"
+        correct: true
+      - text: "`AbortError`, потім `AbortError`: будь-яке скасування через `AbortSignal` дає однакову помилку"
+        text_en: "`AbortError`, then `AbortError`: any cancellation via `AbortSignal` produces the same error"
+      - text: "`TimeoutError`, потім `TimeoutError`: ручний `abort()` без аргументів теж трактується як таймаут"
+        text_en: "`TimeoutError`, then `TimeoutError`: a manual `abort()` without arguments is also treated as a timeout"
+      - text: "Нічого: `AbortSignal` не впливає на `fetch`, тож перший запит висітиме, доки не спрацює таймаут сокета ОС"
+        text_en: "Nothing: `AbortSignal` has no effect on `fetch`, so the first request hangs until the OS socket timeout fires"
+    explanation: >
+      `AbortSignal.timeout(ms)` скасовує операцію з причиною `TimeoutError`, а `controller.abort()` без аргументу — з `AbortError`. `fetch` у Node.js
+      приймає сигнал і відхиляє проміс саме цією причиною.
+    explanation_en: >
+      `AbortSignal.timeout(ms)` cancels the operation with the reason `TimeoutError`, while `controller.abort()` with no argument uses `AbortError`.
+      `fetch` in Node.js accepts the signal and rejects its promise with exactly that reason.
+    sources:
+      - https://nodejs.org/api/globals.html#static-method-abortsignaltimeoutdelay
+      - https://nodejs.org/api/globals.html#abortcontrollerabortreason
+
+  - id: nodejs-runtime-018
+    level: middle
+    type: multiple
+    text: Які твердження про модуль `cluster` у Node.js правильні?
+    text_en: "Which statements about the `cluster` module in Node.js are true?"
+    options:
+      - text: "Воркери є окремими процесами з власною пам'яттю й event loop, тож змінні в пам'яті між ними не діляться"
+        text_en: "Workers are separate processes with their own memory and event loop, so in-memory variables are not shared between them"
+        correct: true
+      - text: "Воркери можуть слухати один порт, а основний процес розподіляє вхідні з'єднання між ними"
+        text_en: "Workers can listen on the same port, and the primary process distributes incoming connections among them"
+        correct: true
+      - text: "На всіх платформах, крім Windows, типова стратегія розподілу з'єднань — round-robin"
+        text_en: "On all platforms except Windows, the default connection distribution strategy is round-robin"
+        correct: true
+      - text: "Воркери кластера — це потоки в одному процесі, тому вони читають спільні змінні без серіалізації"
+        text_en: "Cluster workers are threads inside one process, so they read shared variables without serialization"
+      - text: "Один воркер, який упав, завжди зупиняє весь кластер, бо всі вони діляться одним серверним сокетом"
+        text_en: "A single crashed worker always stops the whole cluster, because they all share one server socket"
+    explanation: >
+      `cluster` породжує дочірні процеси, тому пам'ять не спільна, а стан (наприклад, сесії) варто виносити назовні. Процеси слухають один порт, і
+      основний процес розподіляє з'єднання по колу. Падіння одного воркера кластер не зупиняє, його можна перезапустити.
+    explanation_en: >
+      `cluster` spawns child processes, so memory is not shared, and state (such as sessions) should be moved outside. The processes listen on one port,
+      and the primary process distributes connections round-robin. A crash of one worker does not stop the cluster, and it can be restarted.
+    sources:
+      - https://nodejs.org/api/cluster.html#how-it-works
+      - https://nodejs.org/api/cluster.html#cluster
+
+  - id: nodejs-runtime-019
+    level: middle
+    type: single
+    text: >
+      У теці лежить `package.json` з вмістом `{ "type": "module" }` і файл `main.js`. Що станеться під час `node main.js` у Node.js 24?
+    text_en: >
+      A folder contains a `package.json` with `{ "type": "module" }` and a file `main.js`. What happens on `node main.js` in Node.js 24?
+    code:
+      lang: javascript
+      source: |
+        const fs = require('node:fs');
+        console.log(typeof fs.readFileSync);
+    options:
+      - text: "`ReferenceError: require is not defined in ES module scope`: `.js` стає ES-модулем, CommonJS потребує `.cjs`"
+        text_en: "`ReferenceError: require is not defined in ES module scope`: `.js` becomes an ES module, CommonJS needs `.cjs`"
+        correct: true
+      - text: "Виведе `function`: Node.js за розширенням `.js` завжди вважає файл CommonJS, а поле `type` читає лише бандлер"
+        text_en: "Prints `function`: Node.js always treats a `.js` file as CommonJS, and only the bundler reads the `type` field"
+      - text: "`SyntaxError: Cannot use import statement outside a module`, бо файл змішує обидві системи модулів"
+        text_en: "`SyntaxError: Cannot use import statement outside a module`, because the file mixes both module systems"
+      - text: "Виведе `function`: Node.js бачить `require`, перемикається на CommonJS і ігнорує `type` для цього файла"
+        text_en: "Prints `function`: Node.js sees `require`, switches to CommonJS and ignores `type` for this file"
+    explanation: >
+      Поле `type` у найближчому `package.json` визначає, як Node.js трактує файли `.js`. Зі значенням `module` це ES-модуль, де `require` недоступний.
+      Файли з розширенням `.cjs` завжди CommonJS, а `.mjs` — завжди ES-модулі.
+    explanation_en: >
+      The `type` field in the nearest `package.json` determines how Node.js treats `.js` files. With `module` it is an ES module, where `require` is
+      unavailable. Files with the `.cjs` extension are always CommonJS, and `.mjs` are always ES modules.
+    sources:
+      - https://nodejs.org/api/packages.html#type
+      - https://nodejs.org/api/packages.html#determining-module-system
+
+  - id: nodejs-runtime-020
+    level: middle
+    type: single
+    text: Що виведе CommonJS-скрипт у Node.js 24 і чому?
+    text_en: "What does this CommonJS script print in Node.js 24, and why?"
+    code:
+      lang: javascript
+      source: |
+        process.on('exit', (code) => {
+          console.log('exit', code);
+          setTimeout(() => console.log('timer in exit'), 0);
+        });
+        setTimeout(() => console.log('main timer'), 10);
+    options:
+      - text: "`main timer`, потім `exit 0`: після події `exit` event loop не працює, тож таймер у слухачі не спрацює"
+        text_en: "`main timer`, then `exit 0`: the event loop no longer runs after the `exit` event, so the timer in the listener never fires"
+        correct: true
+      - text: "`main timer`, `exit 0`, `timer in exit`: Node.js дочекається всіх таймерів, навіть тих, що створені всередині слухача події `exit`"
+        text_en: "`main timer`, `exit 0`, `timer in exit`: Node.js waits for all timers, even those created inside a listener of the `exit` event"
+      - text: "`exit 0`, потім `main timer`: слухач `exit` спрацьовує одразу після завершення синхронного коду скрипта"
+        text_en: "`exit 0`, then `main timer`: the `exit` listener fires right after the script's synchronous code finishes"
+      - text: "`main timer`, `timer in exit`, `exit 0`: таймер зі слухача встигає відпрацювати до завершення процесу"
+        text_en: "`main timer`, `timer in exit`, `exit 0`: the listener's timer manages to run before the process ends"
+    explanation: >
+      Подія `exit` виникає, коли в event loop більше немає роботи, а після слухачів процес завершується негайно. Тому в обробнику можна виконувати
+      лише синхронні дії, а асинхронна робота, запланована там, не виконається.
+    explanation_en: >
+      The `exit` event fires when the event loop has no more work, and the process ends immediately after the listeners. So a handler may only do
+      synchronous work, and asynchronous work scheduled there never runs.
+    sources:
+      - https://nodejs.org/api/process.html#event-exit
+
+  - id: nodejs-runtime-021
+    level: senior
+    type: multiple
+    text: >
+      Сервіс на Node.js 24 запускають із прапорцем `--permission` без жодних `--allow-*`. Які твердження про permission model правильні?
+    text_en: >
+      A Node.js 24 service is started with the `--permission` flag and no `--allow-*` flags. Which statements about the permission model are true?
+    options:
+      - text: "Спроба прочитати файл за межами дозволених шляхів завершується помилкою `ERR_ACCESS_DENIED`"
+        text_en: "An attempt to read a file outside the allowed paths fails with an `ERR_ACCESS_DENIED` error"
+        correct: true
+      - text: "Створення дочірнього процесу чи воркера потребує окремих дозволів `--allow-child-process` і `--allow-worker`"
+        text_en: "Spawning a child process or a worker requires separate grants, `--allow-child-process` and `--allow-worker`"
+        correct: true
+      - text: "Модель не гарантує безпеки щодо зловмисного коду, бо Node.js довіряє будь-якому коду, який його просять виконати"
+        text_en: "The model gives no security guarantee against malicious code, because Node.js trusts any code it is asked to run"
+        correct: true
+      - text: "Прапорець надійно ізолює недовірений код від ядра ОС, тож через нього безпечно запускати чужі плагіни"
+        text_en: "The flag reliably isolates untrusted code from the OS kernel, so it is safe to run third-party plugins through it"
+      - text: "Читання з файлової системи дозволене за замовчуванням, а `--allow-fs-read` потрібен лише для запису"
+        text_en: "Reading the file system is allowed by default, and `--allow-fs-read` is needed only for writing"
+    explanation: >
+      Із `--permission` доступ до файлової системи, процесів і воркерів дозволений лише за явними `--allow-*`, інакше буде `ERR_ACCESS_DENIED`. Але це
+      запобіжник для довіреного коду, а не пісочниця: документація прямо каже, що модель не захищає від зловмисного коду.
+    explanation_en: >
+      With `--permission`, access to the file system, processes and workers is allowed only through explicit `--allow-*` flags, otherwise
+      `ERR_ACCESS_DENIED` is thrown. But it is a safeguard for trusted code, not a sandbox: the documentation states that the model does not protect
+      against malicious code.
+    sources:
+      - https://nodejs.org/api/permissions.html#permission-model
+      - https://nodejs.org/api/permissions.html#process-based-permissions
+
+  - id: nodejs-runtime-022
+    level: senior
+    type: single
+    text: >
+      Основний потік передає воркеру великий `ArrayBuffer` двома способами: у першому випадку `postMessage(ab, [ab])`, у другому `postMessage(ab2)`.
+      Що виведе код?
+    text_en: >
+      The main thread sends a large `ArrayBuffer` to a worker in two ways: `postMessage(ab, [ab])` in the first case and `postMessage(ab2)` in the
+      second. What does the code print?
+    code:
+      lang: javascript
+      source: |
+        const ab = new ArrayBuffer(8);
+        worker.postMessage(ab, [ab]);
+        console.log('after transfer', ab.byteLength);
+        const ab2 = new ArrayBuffer(8);
+        worker.postMessage(ab2);
+        console.log('after copy', ab2.byteLength);
+    options:
+      - text: "`after transfer 0` і `after copy 8`: передача відриває буфер від відправника без копіювання, а звичайне повідомлення клонує дані"
+        text_en: "`after transfer 0` and `after copy 8`: a transfer detaches the buffer from the sender without copying, while a plain message clones the data"
+        correct: true
+      - text: "`after transfer 8` і `after copy 8`: обидва способи копіюють дані, а список передачі лише прискорює копіювання"
+        text_en: "`after transfer 8` and `after copy 8`: both ways copy the data, and the transfer list only speeds up the copying"
+      - text: "`after transfer 0` і `after copy 0`: будь-який `postMessage` з `ArrayBuffer` позбавляє відправника доступу до нього"
+        text_en: "`after transfer 0` and `after copy 0`: any `postMessage` with an `ArrayBuffer` deprives the sender of access to it"
+      - text: "`after transfer 8` і `after copy 0`: у першому виклику буфер лишається спільним, у другому його забирає воркер"
+        text_en: "`after transfer 8` and `after copy 0`: in the first call the buffer stays shared, in the second the worker takes it over"
+    explanation: >
+      Буфер зі списку передачі переходить до воркера без копіювання, а в потоці-відправнику стає «відокремленим» із довжиною 0. Без списку застосовується
+      алгоритм структурованого клонування, тож відправник зберігає свою копію. Для великих даних передача дешевша за клонування.
+    explanation_en: >
+      A buffer from the transfer list moves to the worker without copying and becomes "detached" with length 0 in the sending thread. Without the list
+      the structured clone algorithm applies, so the sender keeps its own copy. For large data, transferring is cheaper than cloning.
+    sources:
+      - https://nodejs.org/api/worker_threads.html#portpostmessagevalue-transferlist
+      - https://nodejs.org/api/worker_threads.html#workerpostmessagevalue-transferlist
+
+  - id: nodejs-runtime-023
+    level: senior
+    type: multiple
+    text: >
+      Під час розгортання HTTP-сервіс на Node.js 24 викликає `server.close()`, але процес не завершується ще хвилину: клієнти тримають keep-alive
+      з'єднання. Які твердження правильні?
+    text_en: >
+      During a deployment an HTTP service on Node.js 24 calls `server.close()`, but the process does not exit for another minute because clients hold
+      keep-alive connections. Which statements are true?
+    options:
+      - text: "`server.close()` припиняє приймати нові з'єднання й закриває простоюючі, а з'єднання з активним запитом лишаються відкритими"
+        text_en: "`server.close()` stops accepting new connections and closes idle ones, while connections with an active request stay open"
+        correct: true
+      - text: "`server.closeAllConnections()` обриває й активні запити, тож його викликають лише після пільгового таймауту"
+        text_en: "`server.closeAllConnections()` also cuts off active requests, so it is called only after a grace timeout"
+        correct: true
+      - text: "Подія `close` у сервера виникає лише після завершення всіх з'єднань, тому процес очікує на останній активний запит"
+        text_en: "The server's `close` event fires only after all connections have ended, so the process waits for the last active request"
+        correct: true
+      - text: "`server.close()` негайно обриває всі з'єднання, тож зависання процесу можливе лише через відкриті таймери"
+        text_en: "`server.close()` immediately cuts all connections, so the process can hang only because of open timers"
+      - text: "Достатньо поставити `server.keepAliveTimeout = 0` у момент закриття: це розриває поточні активні з'єднання"
+        text_en: "It is enough to set `server.keepAliveTimeout = 0` at close time: this breaks the currently active connections"
+    explanation: >
+      `server.close()` закриває лише неактивні з'єднання, а ті, що обслуговують запит, дочекаються його завершення, і лише тоді виникає `close`. Для
+      примусового завершення після пільгового періоду є `closeAllConnections()`. Зміна `keepAliveTimeout` діє на нові простої, а не рве наявні з'єднання.
+    explanation_en: >
+      `server.close()` closes only idle connections, while those serving a request wait for it to finish, and only then does `close` fire. For forced
+      shutdown after a grace period there is `closeAllConnections()`. Changing `keepAliveTimeout` affects new idle periods and does not tear down existing connections.
+    sources:
+      - https://nodejs.org/api/http.html#serverclosecallback
+      - https://nodejs.org/api/http.html#servercloseallconnections
+
+  - id: nodejs-runtime-024
+    level: senior
+    type: single
+    text: >
+      Сервіс має власну чергу завдань, яку обробляє один цикл `drain()`. Цикл запустився у контексті першого запиту, а кожен запит додає завдання, що
+      читає `AsyncLocalStorage`. Що виведе код і що з цього випливає?
+    text_en: >
+      A service has its own job queue processed by a single `drain()` loop. The loop started in the context of the first request, and each request adds
+      a job that reads `AsyncLocalStorage`. What does the code print, and what follows from it?
+    code:
+      lang: javascript
+      source: |
+        import { AsyncLocalStorage } from 'node:async_hooks';
+        const als = new AsyncLocalStorage();
+        const queue = [];
+        let running = false;
+        function enqueue(job) {
+          return new Promise((res) => {
+            queue.push({ job, res });
+            if (!running) { running = true; drain(); }
+          });
+        }
+        async function drain() {
+          while (queue.length) {
+            const { job, res } = queue.shift();
+            await null;
+            res(job());
+          }
+          running = false;
+        }
+        const handle = (id) => als.run({ id }, () => enqueue(() => als.getStore()?.id));
+        console.log((await Promise.all([handle('req-1'), handle('req-2'), handle('req-3')])).join(','));
+    options:
+      - text: "`req-1,req-1,req-1`: завдання виконуються в контексті циклу, що стартував у першому запиті, тож контекст треба прив'язувати до завдання"
+        text_en: "`req-1,req-1,req-1`: jobs run in the context of the loop that started in the first request, so the context must be bound to each job"
+        correct: true
+      - text: "`req-1,req-2,req-3`: `AsyncLocalStorage` запам'ятовує контекст у місці виклику `enqueue` і сам відновлює його для кожного завдання"
+        text_en: "`req-1,req-2,req-3`: `AsyncLocalStorage` remembers the context at the `enqueue` call site and restores it for each job itself"
+      - text: "`undefined,undefined,undefined`: після першого `await` усередині `drain()` контекст `AsyncLocalStorage` завжди втрачається"
+        text_en: "`undefined,undefined,undefined`: after the first `await` inside `drain()` the `AsyncLocalStorage` context is always lost"
+      - text: "`req-3,req-3,req-3`: усі завдання бачать контекст останнього виклику `als.run`, бо сховище одне на процес"
+        text_en: "`req-3,req-3,req-3`: all jobs see the context of the last `als.run` call, because the store is one per process"
+    explanation: >
+      Контекст `AsyncLocalStorage` тече разом із ланцюжком асинхронних викликів. Цикл `drain()` створено в контексті `req-1`, тому всі завдання, які він
+      виконує, бачать саме його. Для власних черг і пулів контекст слід зберігати разом із завданням, наприклад через `AsyncResource.bind()`.
+    explanation_en: >
+      The `AsyncLocalStorage` context flows along the chain of asynchronous calls. The `drain()` loop was created in the `req-1` context, so every job it
+      runs sees that one. For custom queues and pools, the context should be stored with the job, for example via `AsyncResource.bind()`.
+    sources:
+      - https://nodejs.org/api/async_context.html#using-asyncresource-for-a-worker-thread-pool
+      - https://nodejs.org/api/async_context.html#class-asynclocalstorage

@@ -314,3 +314,333 @@ questions:
       Uniqueness does not guarantee even distribution: `ObjectId` grows over time, so inserts go to the last chunk. Hashing distributes writes evenly, but range queries on the key are scattered across shards.
     sources:
       - https://www.mongodb.com/docs/manual/core/sharding-choose-a-shard-key/
+  - id: nosql-013
+    level: junior
+    type: single
+    text: >
+      Клієнт A виконав першу команду й отримав `OK`. За кілька секунд клієнт B виконує другу, поки ключ ще існує. Що поверне друга команда (Redis 8)?
+    text_en: >
+      Client A ran the first command and got `OK`. A few seconds later client B runs the second one while the key still exists. What does the second command return (Redis 8)?
+    code:
+      lang: text
+      source: |
+        SET lock:order:42 worker-1 NX EX 30
+        SET lock:order:42 worker-2 NX EX 30
+    options:
+      - text: "`nil`: ключ уже є, тож `NX` не дозволяє запис, а значення `worker-1` лишається"
+        text_en: "`nil`: the key already exists, so `NX` blocks the write and the value `worker-1` stays"
+        correct: true
+      - text: "`OK`: значення стає `worker-2`, а термін життя знову відлічується від 30 секунд"
+        text_en: "`OK`: the value becomes `worker-2` and the expiration restarts from 30 seconds"
+      - text: "`0`, як у команди `SETNX`, а значення ключа лишається без змін"
+        text_en: "`0`, as with the `SETNX` command, and the value of the key stays unchanged"
+      - text: "Помилка `ERR key exists`, після якої Redis закриває з'єднання клієнта B"
+        text_en: "An `ERR key exists` error, after which Redis closes the connection of client B"
+    explanation: >
+      `NX` дозволяє `SET` лише для ключа, якого ще немає, а якщо умову не виконано, команда повертає nil і нічого не змінює. Це основа простого блокування. `0` повертає окрема команда `SETNX`, а не `SET … NX`.
+    explanation_en: >
+      `NX` lets `SET` write only a key that does not exist yet, and if the condition is not met the command returns nil and changes nothing. This is the basis of a simple lock. `0` is returned by the separate `SETNX` command, not by `SET … NX`.
+    sources:
+      - https://redis.io/docs/latest/commands/set/
+      - https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+  - id: nosql-014
+    level: junior
+    type: single
+    text: Що поверне остання команда, якщо ключа `visits` раніше не було?
+    text_en: What does the last command return if the key `visits` did not exist before?
+    code:
+      lang: text
+      source: |
+        INCR visits
+        INCR visits
+        INCRBY visits 5
+        GET visits
+    options:
+      - text: "`\"7\"`: відсутній ключ перед першим `INCR` вважається нулем"
+        text_en: "`\"7\"`: a missing key counts as zero before the first `INCR`"
+        correct: true
+      - text: "`\"6\"`: перший `INCR` лише створює ключ зі значенням `0`, не додаючи одиницю"
+        text_en: "`\"6\"`: the first `INCR` only creates the key with value `0` without adding one"
+      - text: "`\"5\"`: `INCRBY` записує нове значення поверх попереднього лічильника"
+        text_en: "`\"5\"`: `INCRBY` writes a new value over the previous counter"
+      - text: "Помилка: `INCR` працює лише з ключем, який уже існує й містить число"
+        text_en: "An error: `INCR` works only with a key that already exists and holds a number"
+    explanation: >
+      Якщо ключа немає, `INCR` спершу вважає його нулем, тож після двох викликів значення — 2, а `INCRBY visits 5` дає 7. Команда атомарна, тому її безпечно викликати з багатьох клієнтів, а `GET` повертає значення рядком.
+    explanation_en: >
+      If the key does not exist, `INCR` first treats it as zero, so after two calls the value is 2 and `INCRBY visits 5` gives 7. The command is atomic, so many clients can call it safely, and `GET` returns the value as a string.
+    sources:
+      - https://redis.io/docs/latest/commands/incr/
+      - https://redis.io/docs/latest/commands/incrby/
+  - id: nosql-015
+    level: junior
+    type: multiple
+    text: Які твердження про типи даних Redis правильні?
+    text_en: Which statements about Redis data types are true?
+    options:
+      - text: "Set зберігає лише унікальні рядки й не гарантує порядок елементів"
+        text_en: "A set stores only unique strings and does not guarantee element order"
+        correct: true
+      - text: "У sorted set елементи унікальні, але кілька з них можуть мати однакову оцінку"
+        text_en: "In a sorted set the elements are unique, but several of them can share the same score"
+        correct: true
+      - text: "Hash зберігає пари «поле — значення» під одним ключем"
+        text_en: "A hash stores field-value pairs under a single key"
+        correct: true
+      - text: "Список (list) відхиляє значення, яке вже є в ньому, подібно до set"
+        text_en: "A list rejects a value that is already in it, similar to a set"
+      - text: "Sorted set дозволяє додати той самий елемент двічі з різними оцінками"
+        text_en: "A sorted set lets you add the same element twice with different scores"
+    explanation: >
+      Set і sorted set зберігають унікальні елементи, але впорядкування є лише в sorted set, де однакові оцінки розв'язуються лексикографічно. Повторне додавання елемента до sorted set лише оновлює його оцінку, а список повторів не відхиляє.
+    explanation_en: >
+      Sets and sorted sets store unique elements, but only the sorted set is ordered, with equal scores resolved lexicographically. Adding an element to a sorted set again only updates its score, and a list does not reject repeats.
+    sources:
+      - https://redis.io/docs/latest/develop/data-types/sets/
+      - https://redis.io/docs/latest/develop/data-types/sorted-sets/
+  - id: nosql-016
+    level: junior
+    type: single
+    text: Який документ поверне останній виклик у `mongosh`?
+    text_en: Which document does the last call in `mongosh` return?
+    code:
+      lang: javascript
+      source: |
+        db.users.insertOne({ _id: 1, name: "Anna", city: "Kyiv" })
+        db.users.replaceOne({ _id: 1 }, { name: "Anna B" })
+        db.users.findOne({ _id: 1 })
+    options:
+      - text: "`{ _id: 1, name: \"Anna B\" }`: `city` зникло, бо документ замінено цілком"
+        text_en: "`{ _id: 1, name: \"Anna B\" }`: `city` is gone because the whole document was replaced"
+        correct: true
+      - text: "`{ _id: 1, name: \"Anna B\", city: \"Kyiv\" }`: незазначені поля лишаються, як у `$set`"
+        text_en: "`{ _id: 1, name: \"Anna B\", city: \"Kyiv\" }`: unspecified fields stay, as with `$set`"
+      - text: "`{ name: \"Anna B\" }`: поле `_id` теж видаляється під час заміни документа"
+        text_en: "`{ name: \"Anna B\" }`: the `_id` field is also removed when the document is replaced"
+      - text: "Помилка: заміна має містити всі поля, зокрема `city`, а також `_id`"
+        text_en: "An error: the replacement must contain all the fields, including `city` and also `_id`"
+    explanation: >
+      `replaceOne` замінює весь документ, крім незмінного `_id`, тому поля, яких немає в заміні, пропадають. Щоб змінити лише `name`, використовують оператор `$set` в `updateOne`.
+    explanation_en: >
+      `replaceOne` replaces the entire document except the immutable `_id`, so fields missing from the replacement disappear. To change only `name`, use the `$set` operator in `updateOne`.
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/method/db.collection.replaceOne/
+  - id: nosql-017
+    level: middle
+    type: single
+    text: >
+      Треба знайти й видалити ~5 мільйонів ключів `session:*` у робочому Redis 8, який обслуговує живий трафік. Чому не слід використовувати `KEYS session:*` і що замість цього?
+    text_en: >
+      You need to find and delete ~5 million `session:*` keys in a production Redis 8 that serves live traffic. Why should you not use `KEYS session:*`, and what to use instead?
+    code:
+      lang: text
+      source: |
+        SCAN 0 MATCH session:* COUNT 500
+    options:
+      - text: "`KEYS` за один виклик обходить усі ключі й блокує сервер; `SCAN` іде порціями, але може повторити ключ"
+        text_en: "`KEYS` walks all keys in one call and blocks the server; `SCAN` works in batches but may repeat a key"
+        correct: true
+      - text: "`KEYS` повертає лише перші 10 000 збігів, тож для повного списку потрібен `SCAN`, який нічого не повторює"
+        text_en: "`KEYS` returns only the first 10,000 matches, so a full list needs `SCAN`, which never repeats anything"
+      - text: "`KEYS` не бачить ключів із терміном життя, а `SCAN` повертає і їх, і ключі, що вже прострочені"
+        text_en: "`KEYS` does not see keys that have a TTL, while `SCAN` returns them as well as already expired keys"
+      - text: "`KEYS` не підтримує шаблон із `*` у кінці, тоді як `SCAN` приймає будь-який шаблон"
+        text_en: "`KEYS` does not support a pattern with a trailing `*`, whereas `SCAN` accepts any pattern"
+    explanation: >
+      Redis виконує команди в одному потоці, тож `KEYS` на великій базі затримує всіх клієнтів. `SCAN` повертає порцію та курсор, а клієнт викликає його знову, доки курсор не стане `0`. Гарантій одноразовості немає, тому дії над результатом мають бути безпечними до повторного застосування, наприклад `UNLINK`.
+    explanation_en: >
+      Redis executes commands on a single thread, so `KEYS` on a large database stalls all clients. `SCAN` returns a batch and a cursor, and the client calls it again until the cursor becomes `0`. There is no once-only guarantee, so actions on the result must be safe to repeat, such as `UNLINK`.
+    sources:
+      - https://redis.io/docs/latest/commands/keys/
+      - https://redis.io/docs/latest/commands/scan/
+  - id: nosql-018
+    level: middle
+    type: multiple
+    text: Які твердження про цей конвеєр агрегації в MongoDB 8.2 правильні?
+    text_en: Which statements about this MongoDB 8.2 aggregation pipeline are true?
+    code:
+      lang: javascript
+      source: |
+        db.orders.createIndex({ status: 1 })
+        db.orders.aggregate([
+          { $match: { status: "paid" } },
+          { $group: { _id: "$customerId", total: { $sum: "$amount" } } },
+          { $sort: { total: -1 } },
+          { $limit: 3 }
+        ])
+    options:
+      - text: "`$match` на початку конвеєра може скористатися індексом по `status`"
+        text_en: "`$match` at the start of the pipeline can use the index on `status`"
+        correct: true
+      - text: "Без `$sort` порядок груп, які повертає `$group`, не гарантований"
+        text_en: "Without `$sort` the order of the groups returned by `$group` is not guaranteed"
+        correct: true
+      - text: "`$sort` перед `$limit` потрібен, щоб отримати саме три групи з найбільшою сумою"
+        text_en: "`$sort` before `$limit` is needed to get exactly the three groups with the largest total"
+        correct: true
+      - text: "`$group` повертає групи в порядку першої появи кожного `customerId` у колекції"
+        text_en: "`$group` returns the groups in the order each `customerId` first appears in the collection"
+      - text: "`$match`, поставлений після `$group`, так само використає індекс колекції по `status`"
+        text_en: "A `$match` placed after `$group` would use the collection index on `status` just the same"
+    explanation: >
+      Індекс колекції можна використати лише на початку конвеєра, де `$match` відсікає документи до решти етапів. `$group` порядок не гарантує, тому «топ-3» без `$sort` перед `$limit` був би довільним. Після `$group` етап працює вже з результатами групування, а не з документами колекції.
+    explanation_en: >
+      A collection index can be used only at the start of the pipeline, where `$match` filters documents before the other stages. `$group` guarantees no order, so a "top 3" without `$sort` before `$limit` would be arbitrary. After `$group` the stage works on grouping results, not on collection documents.
+    sources:
+      - https://www.mongodb.com/docs/manual/core/aggregation-pipeline-optimization/
+      - https://www.mongodb.com/docs/manual/reference/operator/aggregation/group/
+  - id: nosql-019
+    level: middle
+    type: single
+    text: >
+      У MongoDB 8.2 для колекції `orders` створено складений індекс. Який із запитів не зможе звузити діапазон сканування за цим індексом?
+    text_en: >
+      In MongoDB 8.2 a compound index was created on the `orders` collection. Which of the queries cannot narrow the index scan range with this index?
+    code:
+      lang: javascript
+      source: |
+        db.orders.createIndex({ status: 1, createdAt: -1 })
+    options:
+      - text: "`find({ createdAt: { $gt: new Date(\"2026-01-01\") } })`"
+        text_en: "`find({ createdAt: { $gt: new Date(\"2026-01-01\") } })`"
+        correct: true
+      - text: "`find({ status: \"paid\", createdAt: { $gt: new Date(\"2026-01-01\") } })`"
+        text_en: "`find({ status: \"paid\", createdAt: { $gt: new Date(\"2026-01-01\") } })`"
+      - text: "`find({ status: \"paid\" }).sort({ createdAt: -1 })`"
+        text_en: "`find({ status: \"paid\" }).sort({ createdAt: -1 })`"
+      - text: "`find({ status: { $in: [\"paid\", \"new\"] } })`"
+        text_en: "`find({ status: { $in: [\"paid\", \"new\"] } })`"
+    explanation: >
+      Складений індекс упорядкований спершу за `status`, а в межах кожного статусу за `createdAt`, тому він підтримує запити за префіксом: `status` або `status` разом із `createdAt`. Запит лише за `createdAt` не має умови на перше поле, і значення, що шукаються, розкидані по всьому індексу.
+    explanation_en: >
+      The compound index is ordered by `status` first and by `createdAt` within each status, so it supports queries on a prefix: `status`, or `status` together with `createdAt`. A query on `createdAt` alone has no condition on the first field, and the values it looks for are scattered across the whole index.
+    sources:
+      - https://www.mongodb.com/docs/manual/core/indexes/index-types/index-compound/
+  - id: nosql-020
+    level: middle
+    type: single
+    text: >
+      Redis 8 працює з увімкненим AOF і `appendfsync everysec`. Процес сервера раптово завершується через збій живлення. Які дані найімовірніше втратяться?
+    text_en: >
+      Redis 8 runs with AOF enabled and `appendfsync everysec`. The server process terminates abruptly because of a power failure. Which data is most likely to be lost?
+    options:
+      - text: "Записи приблизно за останню секунду, які ще не скинуто на диск викликом `fsync`"
+        text_en: "Writes from roughly the last second that have not yet been flushed to disk by `fsync`"
+        correct: true
+      - text: "Нічого: Redis фіксує кожну команду на диску до того, як відповісти клієнту"
+        text_en: "Nothing: Redis commits every command to disk before replying to the client"
+      - text: "Усі записи від останнього повного перезапису файлу AOF, оскільки журнал не читається"
+        text_en: "All writes since the last full rewrite of the AOF file, since the log cannot be read back"
+      - text: "Усі записи від останнього снапшота RDB, бо AOF у цьому режимі лише доповнює RDB"
+        text_en: "All writes since the last RDB snapshot, because AOF in this mode only supplements RDB"
+    explanation: >
+      За `everysec` Redis викликає `fsync` раз на секунду, тож у разі аварії можна втратити приблизно останню секунду записів. Фіксацію кожної команди до відповіді дає режим `always`, але він значно повільніший.
+    explanation_en: >
+      With `everysec` Redis calls `fsync` once per second, so in a disaster roughly the last second of writes can be lost. Committing every command before replying is the `always` mode, but it is much slower.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+  - id: nosql-021
+    level: senior
+    type: single
+    text: >
+      У Redis 8 розгорнули такий Lua-скрипт, але через помилку він ніколи не завершується. Скрипт устиг записати ключ `k`, а `busy-reply-threshold` минув. Що відбувається й що можна зробити?
+    text_en: >
+      A Lua script like this is deployed to Redis 8, but because of a bug it never finishes. It managed to write the key `k` first, and `busy-reply-threshold` has passed. What happens and what can be done?
+    code:
+      lang: text
+      source: |
+        EVAL "redis.call('SET', KEYS[1], 'x') while true do end" 1 k
+    options:
+      - text: "Інші клієнти отримують `BUSY`; `SCRIPT KILL` заборонено, бо скрипт писав, тож лишається `SHUTDOWN NOSAVE`"
+        text_en: "Other clients get `BUSY`; `SCRIPT KILL` is refused since the script wrote, so only `SHUTDOWN NOSAVE` is left"
+        correct: true
+      - text: "Redis сам перериває скрипт одразу після порогу, відкочує його запис, тож `k` зникає, а решта клієнтів працює далі"
+        text_en: "Redis aborts the script by itself right after the threshold, rolls back its write so `k` disappears, and other clients carry on"
+      - text: "Інші клієнти мовчки чекають без жодної відповіді, бо порогу не існує, доки скрипт не завершиться сам"
+        text_en: "Other clients wait silently without any reply, because there is no threshold, until the script finishes by itself"
+      - text: "`BUSY` отримують лише команди запису, а `SCRIPT KILL` відкотить усі зміни скрипта до його початку"
+        text_en: "Only write commands get `BUSY`, and `SCRIPT KILL` rolls all the script's changes back to its start"
+    explanation: >
+      Скрипт виконується атомарно й блокує сервер. Після порогу Redis відповідає `BUSY` на звичайні команди, але сам скрипт не зупиняє. `SCRIPT KILL` працює лише доти, доки скрипт нічого не записав, інакше порушилася б атомарність, і лишається зупинка сервера без збереження.
+    explanation_en: >
+      The script runs atomically and blocks the server. After the threshold Redis replies `BUSY` to normal commands but does not stop the script itself. `SCRIPT KILL` works only while the script has written nothing, otherwise atomicity would break, which leaves stopping the server without saving.
+    sources:
+      - https://redis.io/docs/latest/develop/programmability/
+  - id: nosql-022
+    level: senior
+    type: single
+    text: >
+      Один екземпляр Redis 8 тримає і кеш із TTL, і сесії без TTL. Задано `maxmemory` і `maxmemory-policy volatile-lru`. Пам'ять заповнилась, а всі ключі з TTL уже видалено. Що станеться з наступними записами?
+    text_en: >
+      A single Redis 8 instance holds both a cache with TTLs and sessions without TTL. `maxmemory` and `maxmemory-policy volatile-lru` are set. Memory is full and all keys with a TTL have already been evicted. What happens to the next writes?
+    options:
+      - text: "Видаляти нічого, тож команди, яким потрібна пам'ять, повертають помилку, як за `noeviction`"
+        text_en: "There is nothing to evict, so commands that need memory return an error, as under `noeviction`"
+        correct: true
+      - text: "Redis видаляє найдавніше використані сесії без TTL, бо `volatile` лише задає пріоритет кандидатів"
+        text_en: "Redis evicts the least recently used sessions without TTL, because `volatile` only sets candidate priority"
+      - text: "Redis видаляє випадкові ключі без TTL, бо політика `volatile-lru` переходить на `allkeys-random`"
+        text_en: "Redis evicts random keys without TTL, because the `volatile-lru` policy falls back to `allkeys-random`"
+      - text: "Redis блокує клієнтів, поки не спливе TTL хоча б одного ключа, а потім виконує запис"
+        text_en: "Redis blocks clients until the TTL of at least one key expires and then performs the write"
+    explanation: >
+      Політики `volatile-*` вибирають жертв лише серед ключів із TTL, а коли таких немає, поводяться як `noeviction`. Тому змішувати кеш і постійні дані в одному екземплярі з `volatile-*` небезпечно: сесії не видаляються, а нові записи відхиляються.
+    explanation_en: >
+      The `volatile-*` policies pick victims only among keys with a TTL, and when there are none they behave like `noeviction`. So mixing cache and persistent data in one instance with `volatile-*` is risky: the sessions are not evicted and new writes are rejected.
+    sources:
+      - https://redis.io/docs/latest/develop/reference/eviction/
+  - id: nosql-023
+    level: senior
+    type: multiple
+    text: Які твердження про атомарність і транзакції в MongoDB 8.2 правильні?
+    text_en: Which statements about atomicity and transactions in MongoDB 8.2 are true?
+    options:
+      - text: "Запис в один документ атомарний, навіть якщо змінює кілька полів чи вкладених масивів"
+        text_en: "A write to a single document is atomic even if it changes several fields or embedded arrays"
+        correct: true
+      - text: "`updateMany` атомарний для кожного документа, але вся операція разом не атомарна"
+        text_en: "`updateMany` is atomic per document, but the operation as a whole is not atomic"
+        correct: true
+      - text: "Транзакція, що триває довше за ліміт (типово менш як хвилина), буде скасована"
+        text_en: "A transaction that runs longer than the limit (by default under one minute) is aborted"
+        correct: true
+      - text: "Без транзакції `updateMany` відкочує всі зміни, якщо на одному документі виникла помилка"
+        text_en: "Without a transaction `updateMany` rolls back all changes if an error occurs on one document"
+      - text: "Зміни всередині транзакції видимі іншим клієнтам до `commit`, але можуть бути скасовані"
+        text_en: "Changes inside a transaction are visible to other clients before `commit` but may be aborted"
+    explanation: >
+      Атомарність гарантована на рівні одного документа, тому дані, які змінюють разом, часто вкладають в один документ. Багатодокументні операції без транзакції можуть виконатися частково, а зміни транзакції стають видимими іншим лише після `commit`. Тривалі транзакції скасовуються за `transactionLifetimeLimitSeconds`.
+    explanation_en: >
+      Atomicity is guaranteed at the level of a single document, so data that changes together is often embedded in one document. Multi-document operations without a transaction can complete partially, and transaction changes become visible to others only after `commit`. Long transactions are aborted under `transactionLifetimeLimitSeconds`.
+    sources:
+      - https://www.mongodb.com/docs/manual/core/write-operations-atomicity/
+      - https://www.mongodb.com/docs/manual/core/transactions-production-consideration/
+  - id: nosql-024
+    level: senior
+    type: single
+    text: >
+      Воркер A взяв блокування командою `SET lock:report 8f3a NX PX 30000`, але робота зайняла 40 секунд, після чого він викликав `DEL lock:report`. Яка тут проблема і як її виправити?
+    text_en: >
+      Worker A took a lock with `SET lock:report 8f3a NX PX 30000`, but the work took 40 seconds, after which it called `DEL lock:report`. What is the problem here and how do you fix it?
+    code:
+      lang: text
+      source: |
+        SET lock:report 8f3a NX PX 30000
+        # ... 40 seconds of work ...
+        DEL lock:report
+    options:
+      - text: "Ключ протермінувався й міг дістатися воркеру B, тож `DEL` знімає чуже блокування; потрібна перевірка токена скриптом"
+        text_en: "The key has expired and worker B may hold it, so `DEL` releases someone else's lock; check the token via a script"
+        correct: true
+      - text: "`DEL` на ключ, що протермінувався, повертає помилку, тож воркер A одразу дізнається про втрату свого блокування"
+        text_en: "`DEL` on an expired key returns an error, so worker A immediately learns that its own lock was lost"
+      - text: "`DEL` під час роботи скрипта блокує сервер на всі 40 секунд, тож блокування знімають лише командою `EXPIRE`"
+        text_en: "`DEL` blocks the server for the whole 40 seconds, so the lock is released only with `EXPIRE` instead"
+      - text: "Прапори `NX` і `PX` не можна поєднувати в одній команді, тож блокування взагалі не було встановлене"
+        text_en: "The `NX` and `PX` flags cannot be combined in one command, so the lock was never set"
+    explanation: >
+      Через 30 с ключ зник за TTL, і блокування могло перейти до іншого воркера. Випадковий токен у значенні й перевірка «видали, лише якщо значення збігається» (скрипт Lua або `DELEX` з Redis 8.4) не дають зняти чуже блокування. `DEL` на відсутній ключ помилки не дає, а повертає `0`.
+    explanation_en: >
+      After 30 s the key vanished through its TTL, and the lock could pass to another worker. A random token in the value and a "delete only if the value matches" check (a Lua script or `DELEX` since Redis 8.4) prevent releasing someone else's lock. `DEL` on a missing key gives no error but returns `0`.
+    sources:
+      - https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/

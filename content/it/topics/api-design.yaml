@@ -347,3 +347,377 @@ questions:
       place. WebSocket is needed when both sides actively send messages, but it is harder to scale and to pass through infrastructure.
     sources:
       - https://html.spec.whatwg.org/multipage/server-sent-events.html
+  - id: api-design-013
+    level: junior
+    type: single
+    text: >
+      Ресурс `/reports/12` підтримує лише читання. Що має відповісти сервер на цей запит?
+    text_en: >
+      The resource `/reports/12` supports read access only. What should the server respond to this request?
+    code:
+      lang: http
+      source: |
+        DELETE /reports/12 HTTP/1.1
+        Host: api.example.com
+    options:
+      - text: "`405 Method Not Allowed` із заголовком `Allow: GET, HEAD` з дозволеними методами"
+        text_en: '`405 Method Not Allowed` with an `Allow: GET, HEAD` header of permitted methods'
+        correct: true
+      - text: "`404 Not Found`, бо для методу `DELETE` такого маршруту на сервері немає взагалі"
+        text_en: '`404 Not Found`, because the server has no such route for the `DELETE` method'
+      - text: "`501 Not Implemented`, бо сервер ще не підтримує метод `DELETE`"
+        text_en: '`501 Not Implemented`, because the server does not support the `DELETE` method yet'
+      - text: "`400 Bad Request`, бо запит із таким методом синтаксично неправильний"
+        text_en: '`400 Bad Request`, because a request with this method is syntactically malformed'
+    explanation: >
+      `405` означає, що сервер знає метод, але цільовий ресурс його не підтримує, і RFC 9110 вимагає додати до такої відповіді `Allow`. `501` доречний, коли метод серверу невідомий або не реалізований
+      узагалі, а тут ресурс існує, тож `404` теж не підходить.
+    explanation_en: >
+      `405` means the server knows the method but the target resource does not support it, and RFC 9110 requires an `Allow` header in such a response. `501` fits when the method is
+      unknown or not implemented at all, and here the resource exists, so `404` does not fit either.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-405-method-not-allowed
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-allow
+  - id: api-design-014
+    level: junior
+    type: single
+    text: >
+      Ендпоїнт `POST /orders` приймає лише JSON. Клієнт надсилає тіло в XML. Який статус доречний?
+    text_en: >
+      The `POST /orders` endpoint accepts only JSON. A client sends an XML body. Which status fits?
+    code:
+      lang: http
+      source: |
+        POST /orders HTTP/1.1
+        Host: api.example.com
+        Content-Type: application/xml
+
+        <order><sku>A-1</sku></order>
+    options:
+      - text: "`415 Unsupported Media Type`, бо формат тіла запиту цей метод не підтримує"
+        text_en: '`415 Unsupported Media Type`, because this method does not support the format of the request body'
+        correct: true
+      - text: "`406 Not Acceptable`, бо сервер не може віддати відповідь у форматі, якого вимагає клієнт"
+        text_en: '`406 Not Acceptable`, because the server cannot produce a response in the format the client requires'
+      - text: "`422 Unprocessable Content`, бо XML добре сформований, але сервер не може його зрозуміти"
+        text_en: '`422 Unprocessable Content`, because the XML is well-formed but the server cannot make sense of it'
+      - text: "`409 Conflict`, бо формат тіла суперечить поточному стану ресурсу `/orders`"
+        text_en: '`409 Conflict`, because the body format conflicts with the current state of the `/orders` resource'
+    explanation: >
+      `415` сигналізує, що сервер відмовляється обробляти запит через формат тіла, який вказує `Content-Type`. `406` стосується протилежного напряму: сервер не може
+      відповісти у форматі з заголовка `Accept`. Тому клієнту корисно побачити в `415` заголовок `Accept` зі списком підтримуваних типів.
+    explanation_en: >
+      `415` signals that the server refuses the request because of the body format named in `Content-Type`. `406` concerns the opposite direction: the server cannot
+      respond in a format from the `Accept` header. That is why a `415` response is more useful to a client when it carries an `Accept` header listing the supported types.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-415-unsupported-media-type
+  - id: api-design-015
+    level: junior
+    type: multiple
+    text: Які твердження про метод `HEAD` за RFC 9110 правильні?
+    text_en: Which statements about the `HEAD` method are correct according to RFC 9110?
+    options:
+      - text: "У відповіді на `HEAD` сервер не надсилає тіла, лише статус і заголовки"
+        text_en: 'In a `HEAD` response the server sends no body, only the status and headers'
+        correct: true
+      - text: "Сервер має надсилати ті самі заголовки, що й на `GET` до цього ж ресурсу, хоча деякі може опустити"
+        text_en: 'The server should send the same headers it would send for a `GET` to the same resource, although it may omit some'
+        correct: true
+      - text: "`HEAD` є безпечним методом, тож його можна викликати для перевірки метаданих без зміни стану"
+        text_en: '`HEAD` is a safe method, so it can be used to check metadata without changing state'
+        correct: true
+      - text: "У відповіді на `HEAD` сервер повертає лише рядок статусу, а заголовки не надсилає, щоб заощадити трафік"
+        text_en: 'In a `HEAD` response the server returns only the status line and sends no headers, to save traffic'
+      - text: "Тіло запиту `HEAD` слугує фільтром, що визначає, які поля представлення сервер поверне"
+        text_en: 'The body of a `HEAD` request acts as a filter that decides which fields of the representation the server returns'
+    explanation: >
+      `HEAD` ідентичний `GET`, але без вмісту у відповіді, тому його використовують для метаданих (наприклад, `Content-Length`, `ETag`). Метод безпечний, а заголовки мають збігатися з `GET`,
+      крім тих, значення яких відоме лише під час генерації тіла. Вміст у самому запиті `HEAD` не має визначеної семантики.
+    explanation_en: >
+      `HEAD` is identical to `GET` except that the response has no content, so it is used for metadata (for example `Content-Length`, `ETag`). The method is safe, and the headers should match
+      `GET` except those whose value is only known while generating the body. Content in a `HEAD` request itself has no defined semantics.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-head
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-safe-methods
+  - id: api-design-016
+    level: junior
+    type: single
+    text: >
+      Клієнт API перевищив ліміт запитів на хвилину, виданий саме йому. Яка відповідь доречна за RFC 6585?
+    text_en: >
+      An API client exceeded the per-minute request limit assigned specifically to it. Which response fits RFC 6585?
+    options:
+      - text: "`429 Too Many Requests`, за потреби із заголовком `Retry-After` про час до повтору"
+        text_en: '`429 Too Many Requests`, optionally with a `Retry-After` header on time to retry'
+        correct: true
+      - text: "`503 Service Unavailable`, бо сервер тимчасово відмовляє в обслуговуванні всіх запитів"
+        text_en: '`503 Service Unavailable`, because the server temporarily refuses to serve any requests'
+      - text: "`403 Forbidden`, бо клієнт більше не має права звертатися до цього ресурсу"
+        text_en: '`403 Forbidden`, because the client is no longer allowed to access this resource'
+      - text: "`408 Request Timeout`, бо клієнт надсилав запити занадто довго"
+        text_en: '`408 Request Timeout`, because the client kept sending requests for too long'
+    explanation: >
+      `429` створено для обмеження частоти («rate limiting»): клієнт надіслав забагато запитів за відрізок часу. `Retry-After` необов'язковий, але допомагає не повторювати запит завчасно.
+      `503` описує проблему сервера, а не перевищення квоти конкретним клієнтом.
+    explanation_en: >
+      `429` exists for rate limiting: the client sent too many requests in a given period. `Retry-After` is optional but helps the client avoid retrying too early. `503` describes a
+      problem on the server side, not a specific client exceeding its quota.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc6585.html#section-4
+  - id: api-design-017
+    level: middle
+    type: single
+    text: >
+      Сервіс назавжди переніс створення замовлень зі `/v1/orders` на `/v2/orders`. Клієнти надсилають `POST` із JSON-тілом і мають автоматично повторити той самий `POST` на нову адресу.
+      Який статус вибрати?
+    text_en: >
+      A service permanently moved order creation from `/v1/orders` to `/v2/orders`. Clients send `POST` with a JSON body and must automatically repeat the same `POST` at the new address.
+      Which status should be chosen?
+    code:
+      lang: http
+      source: |
+        HTTP/1.1 3xx
+        Location: https://api.example.com/v2/orders
+    options:
+      - text: "`308 Permanent Redirect`: метод і тіло запиту при повторі не змінюються"
+        text_en: '`308 Permanent Redirect`: the method and body stay unchanged on the repeat'
+        correct: true
+      - text: "`301 Moved Permanently`: клієнт повторить `POST` без змін на нову адресу"
+        text_en: '`301 Moved Permanently`: the client repeats the `POST` unchanged at the new address'
+      - text: "`303 See Other`: клієнт повторить той самий `POST` і отримає результат за новою адресою"
+        text_en: '`303 See Other`: the client repeats the same `POST` and gets the result at the new address'
+      - text: "`307 Temporary Redirect`: цей код призначено для постійного переносу з незмінним методом"
+        text_en: '`307 Temporary Redirect`: this code is meant for a permanent move with the method unchanged'
+    explanation: >
+      Для `301` RFC 9110 дозволяє агентові з історичних причин змінити `POST` на `GET`, а `308` це забороняє. `307` зберігає метод, але означає тимчасовий перенос.
+      `303` навпаки каже клієнту виконати `GET` за новою адресою.
+    explanation_en: >
+      For `301`, RFC 9110 lets a user agent change `POST` to `GET` for historical reasons, while `308` forbids this. `307` keeps the method but means a temporary move.
+      `303` on the contrary tells the client to perform a `GET` at the new address.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-308-permanent-redirect
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-301-moved-permanently
+  - id: api-design-018
+    level: middle
+    type: single
+    text: >
+      Два клієнти одночасно намагаються створити профіль `PUT /profiles/alice`, і жоден не має перезаписати профіль, який уже створив інший. Що дає запит із цим заголовком, коли профіль уже існує?
+    text_en: >
+      Two clients try to create the profile `PUT /profiles/alice` at the same time, and neither may overwrite a profile the other already created. What does a request with this header give when the profile already exists?
+    code:
+      lang: http
+      source: |
+        PUT /profiles/alice HTTP/1.1
+        Host: api.example.com
+        If-None-Match: *
+        Content-Type: application/json
+
+        {"name": "Alice"}
+    options:
+      - text: "Сервер не виконує `PUT` і відповідає `412 Precondition Failed`, тож другий клієнт нічого не перезапише"
+        text_en: 'The server does not perform the `PUT` and responds `412 Precondition Failed`, so the second client overwrites nothing'
+        correct: true
+      - text: "Сервер виконує `PUT` і замінює профіль, а `If-None-Match` лише додає `ETag` у відповідь"
+        text_en: 'The server performs the `PUT` and replaces the profile, while `If-None-Match` only adds an `ETag` to the response'
+      - text: "Сервер відповідає `304 Not Modified`, бо в профілю вже є поточне представлення"
+        text_en: 'The server responds `304 Not Modified`, because the profile already has a current representation'
+      - text: "Сервер відповідає `409 Conflict`, бо сам заголовок `If-None-Match: *` описує конфлікт версій"
+        text_en: 'The server responds `409 Conflict`, because the `If-None-Match: *` header itself describes a version conflict'
+    explanation: >
+      `If-None-Match: *` істинний лише тоді, коли поточного представлення немає. Якщо профіль існує, умова хибна, і для методів, окрім `GET` та `HEAD`, сервер має відповісти `412`.
+      `304` дозволено лише для `GET` і `HEAD`.
+    explanation_en: >
+      `If-None-Match: *` is true only when there is no current representation. If the profile exists, the condition is false, and for methods other than `GET` and `HEAD` the server must
+      respond `412`. `304` is allowed only for `GET` and `HEAD`.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-if-none-match
+  - id: api-design-019
+    level: middle
+    type: multiple
+    text: >
+      Команда переходить з OpenAPI 3.0 на 3.1. Які твердження про 3.1 правильні?
+    text_en: >
+      A team moves from OpenAPI 3.0 to 3.1. Which statements about 3.1 are correct?
+    code:
+      lang: yaml
+      source: |
+        openapi: 3.1.0
+        info: { title: Demo, version: "1" }
+        components:
+          schemas:
+            Nick:
+              type: [string, "null"]
+    options:
+      - text: "Schema Object є надмножиною JSON Schema 2020-12, тож `type` працює за його правилами"
+        text_en: 'The Schema Object is a superset of JSON Schema 2020-12, so `type` follows its rules'
+        correct: true
+      - text: "Тип із `null` описують масивом у `type`, як вище, бо ключового слова `nullable` у 3.1 немає"
+        text_en: 'A type with `null` is an array in `type`, as above, because 3.1 has no `nullable`'
+        correct: true
+      - text: "Документ може містити лише `webhooks` без `paths`, якщо описує вхідні виклики"
+        text_en: 'A document may contain only `webhooks` without `paths` if it describes incoming calls'
+        correct: true
+      - text: "Для `null` у 3.1, як і в 3.0, потрібен прапорець `nullable: true` поруч із `type: string`"
+        text_en: 'In 3.1, as in 3.0, `null` needs the `nullable: true` flag next to `type: string`'
+      - text: "Поле `paths` у кореневому документі обов'язкове, а без нього валідатор відхиляє весь файл як помилковий"
+        text_en: 'The `paths` field is mandatory in the root document, and a validator rejects the whole file as invalid without it'
+    explanation: >
+      OpenAPI 3.1 вирівняв Schema Object з JSON Schema 2020-12, тому `nullable` з 3.0 замінив тип-масив із `"null"`. Також документ має містити принаймні одне з полів `paths`, `components` або `webhooks`,
+      тому файл лише з вебхуками коректний.
+    explanation_en: >
+      OpenAPI 3.1 aligned the Schema Object with JSON Schema 2020-12, so the 3.0 `nullable` was replaced by a type array containing `"null"`. The document must also contain at least one of
+      `paths`, `components` or `webhooks`, so a webhooks-only file is valid.
+    sources:
+      - https://spec.openapis.org/oas/v3.1.0.html#schema-object
+      - https://spec.openapis.org/oas/v3.1.0.html#openapi-document
+  - id: api-design-020
+    level: middle
+    type: single
+    text: >
+      Один ендпоїнт віддає JSON або XML залежно від заголовка `Accept`, а перед ним стоїть спільний кеш. Користувач із `Accept: application/json` іноді отримує XML, який закешував інший клієнт. Що виправить проблему?
+    text_en: >
+      One endpoint returns JSON or XML depending on the `Accept` header, and a shared cache sits in front of it. A user with `Accept: application/json` sometimes gets XML cached for another client. What fixes it?
+    options:
+      - text: "Додати до відповідей `Vary: Accept`, щоб кеш зберігав окремі копії для різних значень `Accept`"
+        text_en: 'Add `Vary: Accept` to the responses so the cache stores separate copies for different `Accept` values'
+        correct: true
+      - text: "Додати до відповідей `Content-Type`, бо кеш розрізняє копії за типом вмісту у відповіді"
+        text_en: 'Add `Content-Type` to the responses, because the cache tells copies apart by the content type of the response'
+      - text: "Повертати `Allow: GET` разом із відповіддю, щоб кеш не змішував представлення"
+        text_en: 'Return `Allow: GET` together with the response so the cache does not mix representations'
+      - text: "Додати `ETag` до відповіді: за ним кеш відрізняє JSON від XML для одного URL"
+        text_en: 'Add an `ETag` to the response: the cache uses it to tell JSON from XML for the same URL'
+    explanation: >
+      Кеш за замовчуванням ідентифікує відповідь за методом і URL. `Vary` перелічує заголовки запиту, що вплинули на вибір представлення, і розширює ключ кешу їхніми значеннями. `Content-Type` вже
+      є у відповіді, але не входить до ключа, а `ETag` лише перевіряє актуальність.
+    explanation_en: >
+      By default a cache identifies a response by method and URL. `Vary` lists the request headers that influenced the choice of representation and extends the cache key with their values.
+      `Content-Type` is already in the response but is not part of the key, and `ETag` only validates freshness.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-vary
+  - id: api-design-021
+    level: senior
+    type: multiple
+    text: >
+      Сервіс A викликає сервіс B по gRPC і сам обслуговує клієнтський виклик. Які твердження про дедлайни правильні?
+    text_en: >
+      Service A calls service B over gRPC while serving a client call itself. Which statements about deadlines are correct?
+    options:
+      - text: "Типово gRPC не встановлює дедлайну, тож клієнт без явно заданого може чекати відповіді необмежено довго"
+        text_en: 'By default gRPC sets no deadline, so a client without an explicit one can wait for a response indefinitely'
+        correct: true
+      - text: "Коли дедлайн минув, сервер скасовує виклик, але зупинити спавнену застосунком довгу роботу має сам код сервера"
+        text_en: 'When the deadline passes, the server cancels the call, but the server code itself must stop any long work the application spawned'
+        correct: true
+      - text: "Під час поширення дедлайн перетворюється на залишок часу, тож розсинхрон годинників двох серверів не псує відлік"
+        text_en: 'When propagated, the deadline becomes a remaining time, so clock skew between the two servers does not spoil the countdown'
+        correct: true
+      - text: "Якщо дедлайн минув на сервері, сервер завершує виклик зі статусом `DEADLINE_EXCEEDED` і відповідь клієнту надсилає"
+        text_en: 'When the deadline passes on the server, the server ends the call with `DEADLINE_EXCEEDED` and still sends the response to the client'
+      - text: "Типовий дедлайн виклику — 30 секунд, тому явно задавати його потрібно лише для довших викликів"
+        text_en: 'The default call deadline is 30 seconds, so it only has to be set explicitly for longer calls'
+    explanation: >
+      Без явного дедлайну клієнт може чекати вічно, а сервер скасовує виклик після його спливу, але фонова робота застосунку лишається на відповідальності коду. Поширюється дедлайн як залишок часу, тому годинники
+      не мають збігатися. `DEADLINE_EXCEEDED` бачить клієнт, що припинив чекати, а серверний бік отримує скасування.
+    explanation_en: >
+      Without an explicit deadline the client can wait forever, and the server cancels the call once it passes, but background work the application started remains the code's responsibility. The deadline is
+      propagated as remaining time, so clocks need not match. `DEADLINE_EXCEEDED` is what the client sees when it stops waiting, while the server side receives a cancellation.
+    sources:
+      - https://grpc.io/docs/guides/deadlines/#deadlines-on-the-client
+      - https://grpc.io/docs/guides/deadlines/#deadline-propagation
+  - id: api-design-022
+    level: senior
+    type: single
+    text: >
+      Схема GraphQL позначає поле `email` як `String!`, а `viewer` — як `Viewer` без `!`. Resolver `email` кидає виняток, а `ping` обчислюється успішно. Що в `data` за специфікацією GraphQL?
+    text_en: >
+      A GraphQL schema marks the field `email` as `String!`, while `viewer` is `Viewer` without `!`. The `email` resolver throws and `ping` resolves successfully. What is in `data` according to the GraphQL specification?
+    code:
+      lang: graphql
+      source: |
+        type Query { viewer: Viewer, ping: String! }
+        type Viewer { name: String!, email: String! }
+
+        query { viewer { name email } ping }
+    options:
+      - text: "`{\"viewer\": null, \"ping\": \"pong\"}`: помилка підіймається до найближчого nullable-батька, а `ping` не страждає"
+        text_en: '`{"viewer": null, "ping": "pong"}`: the error propagates up to the nearest nullable parent, and `ping` is unaffected'
+        correct: true
+      - text: "`null`: помилка в non-null полі скасовує весь результат запиту разом з `ping`"
+        text_en: '`null`: an error in a non-null field cancels the whole query result, including `ping`'
+      - text: "`{\"viewer\": {\"name\": \"Ann\", \"email\": null}, \"ping\": \"pong\"}`: `name` лишається, а `email` стає `null`"
+        text_en: '`{"viewer": {"name": "Ann", "email": null}, "ping": "pong"}`: `name` stays and `email` becomes `null`'
+      - text: "`{\"ping\": \"pong\"}`: невдалі поля просто вилучаються з відповіді, а решта лишається"
+        text_en: '`{"ping": "pong"}`: failed fields are simply removed from the response and the rest stays'
+    explanation: >
+      Non-null поле не може бути `null`, тому помилка передається батьківському полю. `viewer` nullable, тож він стає `null`, а `data` лишається об'єктом із `ping`. Якби `viewer` теж був `Viewer!`,
+      помилка дійшла б до кореня й `data` став би `null`.
+    explanation_en: >
+      A non-null field cannot be `null`, so the error is handed to the parent field. `viewer` is nullable, so it becomes `null`, and `data` stays an object with `ping`. If `viewer` were `Viewer!` as well,
+      the error would reach the root and `data` would become `null`.
+    sources:
+      - https://spec.graphql.org/October2021/#sec-Handling-Field-Errors
+  - id: api-design-023
+    level: senior
+    type: multiple
+    text: >
+      Клієнт і проксі автоматично повторюють запити після обриву з'єднання. Які твердження про це за RFC 9110 правильні?
+    text_en: >
+      A client and a proxy automatically retry requests after a connection failure. Which statements about this are correct according to RFC 9110?
+    options:
+      - text: "Клієнт не повинен автоматично повторювати запит неідемпотентним методом, якщо не знає, що семантика насправді ідемпотентна, або не може виявити, що запит не застосовано"
+        text_en: 'A client should not automatically retry a request with a non-idempotent method unless it knows the semantics are actually idempotent or can detect that the request was never applied'
+        correct: true
+      - text: "Проксі не має права автоматично повторювати неідемпотентні запити"
+        text_en: 'A proxy must not automatically retry non-idempotent requests'
+        correct: true
+      - text: "Клієнт не повинен автоматично повторювати вже невдалий автоматичний повтор"
+        text_en: 'A client should not automatically retry a failed automatic retry'
+        correct: true
+      - text: "Метод `POST` можна завжди безпечно повторювати, якщо з'єднання закрилось до отримання будь-якої частини відповіді"
+        text_en: 'A `POST` can always be safely retried if the connection closed before any part of a response was received'
+      - text: "Метод `PUT` не можна повторювати автоматично, бо він змінює стан на сервері"
+        text_en: 'A `PUT` must not be retried automatically, because it changes state on the server'
+    explanation: >
+      Автоповтор безпечний лише для ідемпотентних методів (`GET`, `PUT`, `DELETE`) або коли клієнт знає, що запит не застосовано, наприклад за ідемпотентним ключем. Обрив до відповіді не доводить, що
+      сервер нічого не зробив, тож `POST` повторювати наосліп не можна. `PUT` ідемпотентний, і повтор не змінює результат.
+    explanation_en: >
+      Automatic retry is safe only for idempotent methods (`GET`, `PUT`, `DELETE`) or when the client knows the request was not applied, for example via an idempotency key. A connection drop before a response
+      does not prove the server did nothing, so a `POST` cannot be retried blindly. `PUT` is idempotent, and a retry does not change the outcome.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-idempotent-methods
+  - id: api-design-024
+    level: senior
+    type: single
+    text: >
+      Сервер видає слабкі валідатори (`W/"v5"`). Клієнт хоче захистити оновлення від перезапису чужих змін і надсилає `If-Match` з отриманим тегом, хоча документ не змінювався. Що відповість сервер, що виконує RFC 9110?
+    text_en: >
+      A server issues weak validators (`W/"v5"`). A client wants to protect an update from overwriting others' changes and sends `If-Match` with the received tag, although the document has not changed. What will a server that follows RFC 9110 respond?
+    code:
+      lang: http
+      source: |
+        GET /docs/9 HTTP/1.1
+        -> 200 OK
+           ETag: W/"v5"
+
+        PUT /docs/9 HTTP/1.1
+        If-Match: W/"v5"
+    options:
+      - text: "`412 Precondition Failed`: `If-Match` вимагає сильного порівняння, а слабкий тег із сильним ніколи не збігається"
+        text_en: '`412 Precondition Failed`: `If-Match` requires strong comparison, and a weak tag never matches under strong comparison'
+        correct: true
+      - text: "`200 OK`: теги збігаються, бо документ не змінювався і значення в `W/\"v5\"` однакові"
+        text_en: '`200 OK`: the tags match, because the document has not changed and the values in `W/"v5"` are identical'
+      - text: "`304 Not Modified`: збіг тегів у `If-Match` означає, що змінювати нічого не треба"
+        text_en: '`304 Not Modified`: a tag match in `If-Match` means there is nothing to change'
+      - text: "`428 Precondition Required`: слабкий тег рахується відсутнім, тож сервер вимагає умовний запит"
+        text_en: '`428 Precondition Required`: a weak tag counts as missing, so the server demands a conditional request'
+    explanation: >
+      Для `If-Match` сервер зобов'язаний застосовувати сильне порівняння, а пара `W/"1"` і `W/"1"` за ним не збігається. Слабкі теги придатні для `If-None-Match` і кешування,
+      але не для захисту від втрачених оновлень, тому для цього видають сильні `ETag`. `304` у відповідь на `PUT` не використовується.
+    explanation_en: >
+      For `If-Match` the server must apply strong comparison, and the pair `W/"1"` and `W/"1"` does not match under it. Weak tags suit `If-None-Match` and caching but not protection from lost updates,
+      so strong `ETag` values are issued for that. `304` is not used in response to a `PUT`.
+    sources:
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-if-match
+      - https://www.rfc-editor.org/rfc/rfc9110.html#name-comparison

@@ -394,3 +394,400 @@ questions:
     sources:
       - https://fastify.dev/docs/latest/Reference/Lifecycle/
       - https://fastify.dev/docs/latest/Reference/Hooks/
+  - id: express-fastify-013
+    level: junior
+    type: single
+    text: >
+      Express 5.3. Маршрут і `app.use` зареєстровано в такому порядку. Що станеться при запиті `GET /`?
+    text_en: 'Express 5.3. A route and an `app.use` are registered in this order. What happens on `GET /`?'
+    code:
+      lang: javascript
+      source: |
+        const app = express();
+
+        app.get('/', (req, res) => res.send('home'));
+
+        app.use((req, res, next) => {
+          console.log('log');
+          next();
+        });
+    options:
+      - text: "Клієнт отримає `home`, а `log` не виведеться: обробник уже відповів, і запит до нижчого `app.use` не доходить"
+        text_en: 'The client gets `home` and `log` is not printed: the handler has already responded, so the request never reaches the later `app.use`'
+        correct: true
+      - text: "Спершу виведеться `log`, потім клієнт отримає `home`, бо `app.use` завжди виконується перед маршрутами"
+        text_en: 'First `log` is printed, then the client gets `home`, because `app.use` always runs before the routes'
+      - text: "Клієнт отримає `home`, а `log` виведеться вже після відповіді, бо middleware викликається для кожного запиту"
+        text_en: 'The client gets `home` and `log` is printed after the response, because middleware is invoked for every request'
+      - text: "Express кине помилку під час старту, бо `app.use` не можна реєструвати після маршруту"
+        text_en: 'Express throws an error at startup, because `app.use` cannot be registered after a route'
+    explanation: >
+      Express проходить стек обробників у порядку реєстрації. Обробник `GET /` не викликає `next()` і сам надсилає відповідь, тож ланцюжок на ньому завершується.
+      Middleware, який має виконуватися для всіх маршрутів, треба реєструвати раніше за них.
+    explanation_en: >
+      Express walks the handler stack in registration order. The `GET /` handler does not call `next()` and sends the response itself, so the chain ends there.
+      Middleware that must run for all routes has to be registered before them.
+    sources:
+      - https://expressjs.com/en/guide/using-middleware.html
+      - https://expressjs.com/en/guide/writing-middleware.html
+  - id: express-fastify-014
+    level: junior
+    type: multiple
+    text: Які частини вхідного запиту Fastify 5 можна валідувати через ключ `schema` у параметрах маршруту?
+    text_en: 'Which parts of the incoming request can Fastify 5 validate through the `schema` key in the route options?'
+    options:
+      - text: "Тіло запиту — `body`, наприклад JSON у `POST` чи `PUT`"
+        text_en: 'The request body: `body`, for example JSON in `POST` or `PUT`'
+        correct: true
+      - text: "Рядок запиту — `querystring` (або `query`), наприклад `?page=2`"
+        text_en: 'The query string: `querystring` (or `query`), for example `?page=2`'
+        correct: true
+      - text: "Параметри шляху — `params`, наприклад `:id` у `/users/:id`"
+        text_en: 'The path parameters: `params`, for example `:id` in `/users/:id`'
+        correct: true
+      - text: "Заголовки запиту — `headers`, наприклад `authorization`"
+        text_en: 'The request headers: `headers`, for example `authorization`'
+        correct: true
+      - text: "HTTP-метод запиту — `method`, наприклад `GET` чи `POST`"
+        text_en: 'The HTTP method of the request: `method`, for example `GET` or `POST`'
+    explanation: >
+      Fastify валідує чотири частини запиту: `body`, `querystring`, `params` і `headers`. Ключа `method` у `schema` немає: метод задається
+      самим маршрутом, наприклад `fastify.get` або `fastify.post`.
+    explanation_en: >
+      Fastify validates four parts of the request: `body`, `querystring`, `params` and `headers`. There is no `method` key in `schema`:
+      the method is set by the route itself, for example `fastify.get` or `fastify.post`.
+    sources:
+      - https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/#validation
+  - id: express-fastify-015
+    level: junior
+    type: single
+    text: >
+      Fastify 5. Сервер не запускають через `listen`. Що виведе цей код?
+    text_en: 'Fastify 5. The server is never started with `listen`. What does this code print?'
+    code:
+      lang: javascript
+      source: |
+        import Fastify from 'fastify';
+
+        const app = Fastify();
+        app.get('/ping', async () => ({ ok: true }));
+
+        const res = await app.inject({ method: 'GET', url: '/ping' });
+        console.log(res.statusCode, res.body);
+    options:
+      - text: "`200 {\"ok\":true}`: `inject` проганяє запит крізь маршрутизацію й хуки без відкритого порту"
+        text_en: '`200 {"ok":true}`: `inject` runs the request through routing and hooks without an open port'
+        correct: true
+      - text: "Помилку, бо без `listen` сервер не зареєстрував маршрути й кожен запит дає `404`"
+        text_en: 'An error, because without `listen` the server has not registered the routes and every request gives `404`'
+      - text: "`200 [object Object]`, бо `body` у відповіді `inject` — це ще не серіалізований об'єкт"
+        text_en: '`200 [object Object]`, because `body` in the `inject` response is not yet a serialized object'
+      - text: "`undefined undefined`, бо `inject` повертає лише проміс без даних, поки сервер не слухає порт"
+        text_en: '`undefined undefined`, because `inject` returns only a promise without data while the server is not listening on a port'
+    explanation: >
+      `inject` імітує HTTP-запит усередині процесу (через light-my-request), тому порт не потрібен, а `ready` Fastify викликає сам.
+      `body` — вже серіалізований рядок JSON, тому тести маршрутів зручно писати без `listen`.
+    explanation_en: >
+      `inject` simulates an HTTP request inside the process (via light-my-request), so no port is needed and Fastify calls `ready` itself.
+      `body` is already a serialized JSON string, which makes it convenient to test routes without `listen`.
+    sources:
+      - https://fastify.dev/docs/latest/Guides/Testing/#testing-with-http-injection
+  - id: express-fastify-016
+    level: junior
+    type: single
+    text: >
+      Express 5.3. Роутер змонтовано за префіксом. Що відповість застосунок на `GET /api/users`?
+    text_en: 'Express 5.3. A router is mounted under a prefix. What does the app respond to `GET /api/users`?'
+    code:
+      lang: javascript
+      source: |
+        const router = express.Router();
+        router.get('/users', (req, res) => {
+          res.send(`${req.baseUrl} ${req.path}`);
+        });
+
+        app.use('/api', router);
+    options:
+      - text: "`/api /users`: `baseUrl` — префікс монтування, а `path` — шлях відносно роутера"
+        text_en: '`/api /users`: `baseUrl` is the mount prefix and `path` is the path relative to the router'
+        correct: true
+      - text: "`/api/users /api/users`: обидві властивості містять повний шлях запиту"
+        text_en: '`/api/users /api/users`: both properties contain the full request path'
+      - text: "` /api/users`: `baseUrl` порожній, а `path` — повний шлях, бо префікс монтування в роутер не передається"
+        text_en: '` /api/users`: `baseUrl` is empty and `path` is the full path, because the mount prefix is not passed to the router'
+      - text: "`/api/users /users`: `baseUrl` містить і префікс, і назву маршруту, а `path` — лише сегмент маршруту"
+        text_en: '`/api/users /users`: `baseUrl` contains both the prefix and the route name, while `path` is only the route segment'
+    explanation: >
+      Під час входу в змонтований роутер Express відрізає префікс від `req.url`, тому `req.path` стає відносним (`/users`), а відрізане лишається в `req.baseUrl` (`/api`).
+      Повний шлях можна зібрати з `req.originalUrl`.
+    explanation_en: >
+      When entering a mounted router, Express strips the prefix from `req.url`, so `req.path` becomes relative (`/users`) and the stripped part stays in `req.baseUrl` (`/api`).
+      The full path is available in `req.originalUrl`.
+    sources:
+      - https://expressjs.com/en/5x/api/request#reqbaseurl
+      - https://expressjs.com/en/5x/api/request#reqpath
+  - id: express-fastify-017
+    level: middle
+    type: single
+    text: >
+      Express 5.3. Маршрут із «зірочкою» в шляху. Що станеться під час виконання цього коду?
+    text_en: 'Express 5.3. A route with a bare star in the path. What happens when this code runs?'
+    code:
+      lang: javascript
+      source: |
+        const app = express();
+
+        app.get('/files/*', (req, res) => {
+          res.send(req.params[0]);
+        });
+    options:
+      - text: "Реєстрація кидає помилку про відсутнє ім'я параметра: зірочці потрібне ім'я, як-от `*splat`"
+        text_en: 'Registration throws an error about a missing parameter name: the star needs a name, like `*splat`'
+        correct: true
+      - text: "Маршрут працює, як в Express 4: `req.params[0]` містить усе, що йде після `/files/`, зокрема слеші"
+        text_en: 'The route works as in Express 4: `req.params[0]` contains everything after `/files/`, slashes included'
+      - text: "Маршрут реєструється, але `req.params` лишається порожнім, бо безіменна зірочка нічого не захоплює"
+        text_en: 'The route is registered, but `req.params` stays empty, because a bare star captures nothing'
+      - text: "Express лише друкує попередження й ігнорує цей маршрут, а решта застосунку стартує"
+        text_en: 'Express only prints a warning and ignores this route, while the rest of the app starts'
+    explanation: >
+      Express 5 використовує `path-to-regexp` 8, де символ `*` має бути іменованим параметром (`*splat`). Захоплене значення Express 5 повертає масивом сегментів,
+      наприклад `req.params.splat` дорівнює `['a', 'b']` для `/files/a/b`. Помилка виникає одразу при виклику `app.get`, до першого запиту.
+    explanation_en: >
+      Express 5 uses `path-to-regexp` 8, where `*` must be a named parameter (`*splat`). Express 5 returns the captured value as an array of segments,
+      for example `req.params.splat` equals `['a', 'b']` for `/files/a/b`. The error appears immediately on the `app.get` call, before the first request.
+    sources:
+      - https://expressjs.com/en/guide/migrating-5.html#path-route-matching-syntax
+  - id: express-fastify-018
+    level: middle
+    type: single
+    text: >
+      Express 5.3 без жодних налаштувань `query parser`. Що поверне цей маршрут на `GET /q?filter[a]=1&t=1&t=2`?
+    text_en: 'Express 5.3 with no `query parser` setting. What does this route return for `GET /q?filter[a]=1&t=1&t=2`?'
+    code:
+      lang: javascript
+      source: |
+        app.get('/q', (req, res) => res.json(req.query));
+    options:
+      - text: "`{\"filter[a]\":\"1\",\"t\":[\"1\",\"2\"]}`: простий парсер не будує вкладених об'єктів, а повторний ключ збирає в масив"
+        text_en: '`{"filter[a]":"1","t":["1","2"]}`: the simple parser builds no nested objects and gathers a repeated key into an array'
+        correct: true
+      - text: "`{\"filter\":{\"a\":\"1\"},\"t\":[\"1\",\"2\"]}`: скобки в ключі розгортаються у вкладений об'єкт, як в Express 4"
+        text_en: '`{"filter":{"a":"1"},"t":["1","2"]}`: brackets in the key expand into a nested object, as in Express 4'
+      - text: "`{\"filter[a]\":\"1\",\"t\":\"2\"}`: для повторюваного ключа береться лише останнє значення"
+        text_en: '`{"filter[a]":"1","t":"2"}`: for a repeated key only the last value is taken'
+      - text: "`{\"filter[a]\":\"1\",\"t\":\"1,2\"}`: повторні значення склеюються в один рядок через кому"
+        text_en: '`{"filter[a]":"1","t":"1,2"}`: repeated values are joined into one comma-separated string'
+    explanation: >
+      В Express 5 типовий `query parser` — `simple` (вбудований `node:querystring`), а в Express 4 був `extended` (бібліотека `qs`).
+      Вкладені об'єкти з `filter[a]=1` повертає лише `app.set('query parser', 'extended')`. Масив для повторного ключа робить і `simple`.
+    explanation_en: >
+      In Express 5 the default `query parser` is `simple` (built-in `node:querystring`), while Express 4 used `extended` (the `qs` library).
+      Nested objects from `filter[a]=1` come back only with `app.set('query parser', 'extended')`. A repeated key becomes an array in `simple` as well.
+    sources:
+      - https://expressjs.com/en/guide/migrating-5.html#reqquery
+  - id: express-fastify-019
+    level: middle
+    type: single
+    text: >
+      Fastify 5. Кастомного `setErrorHandler` немає. Що отримає клієнт на `GET /e`?
+    text_en: 'Fastify 5. There is no custom `setErrorHandler`. What does the client get on `GET /e`?'
+    code:
+      lang: javascript
+      source: |
+        const app = Fastify();
+
+        app.get('/e', async () => {
+          throw new Error('boom');
+        });
+    options:
+      - text: "`500` і JSON `{\"statusCode\":500,\"error\":\"Internal Server Error\",\"message\":\"boom\"}`"
+        text_en: '`500` and the JSON `{"statusCode":500,"error":"Internal Server Error","message":"boom"}`'
+        correct: true
+      - text: "`500` з HTML-сторінкою та стеком викликів, як у режимі розробки Express"
+        text_en: '`500` with an HTML page and a stack trace, as in Express development mode'
+      - text: "`500` із тілом `{\"statusCode\":500,\"error\":\"Internal Server Error\"}`, а `message` приховано"
+        text_en: '`500` with the body `{"statusCode":500,"error":"Internal Server Error"}` and `message` hidden'
+      - text: "Клієнт не отримає відповіді: необроблене виняток у async-обробнику завершує процес Node"
+        text_en: 'The client gets no response: an unhandled exception in an async handler terminates the Node process'
+    explanation: >
+      Відхилений проміс async-обробника Fastify передає в обробник помилок; типовий відповідає JSON із `statusCode`, `error` і `message`.
+      Код береться з `error.statusCode`, а без нього — `500`. Тому текст внутрішньої помилки легко витекти клієнту; його заміняють власним `setErrorHandler`.
+    explanation_en: >
+      Fastify passes a rejected promise from an async handler to the error handler; the default one replies with JSON containing `statusCode`, `error` and `message`.
+      The code comes from `error.statusCode` and defaults to `500`. This makes it easy to leak internal error text to the client; replace it with your own `setErrorHandler`.
+    sources:
+      - https://fastify.dev/docs/latest/Reference/Errors/
+      - https://fastify.dev/docs/latest/Reference/Routes/#async-await
+  - id: express-fastify-020
+    level: middle
+    type: multiple
+    text: >
+      Fastify 5.12 з типовими налаштуваннями Ajv. Які твердження про валідацію схеми маршруту правильні?
+    text_en: 'Fastify 5.12 with the default Ajv settings. Which statements about route schema validation are true?'
+    code:
+      lang: javascript
+      source: |
+        app.get('/s', {
+          schema: { querystring: { type: 'object', properties: { n: { type: 'integer' } } } },
+        }, async (req) => req.query.n);
+
+        app.post('/b', {
+          schema: {
+            body: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { a: { type: 'string' }, d: { type: 'integer', default: 7 } },
+            },
+          },
+        }, async (req) => req.body);
+    options:
+      - text: "На `GET /s?n=5` обробник бачить `req.query.n` як число `5`: Ajv приводить типи"
+        text_en: 'On `GET /s?n=5` the handler sees `req.query.n` as the number `5`: Ajv coerces types'
+        correct: true
+      - text: "Для `POST /b` з тілом `{\"a\":\"x\",\"z\":1}` поле `z` тихо видаляється, і запит не відхиляється"
+        text_en: 'For `POST /b` with the body `{"a":"x","z":1}` the field `z` is silently removed and the request is not rejected'
+        correct: true
+      - text: "Для `POST /b` з тілом `{\"a\":\"x\"}` обробник бачить `d: 7`: значення `default` підставляється в `req.body`"
+        text_en: 'For `POST /b` with the body `{"a":"x"}` the handler sees `d: 7`: the `default` value is filled into `req.body`'
+        correct: true
+      - text: "Валідація працює з копією даних, тож `req.body` в обробнику лишається таким, як надійшов від клієнта"
+        text_en: 'Validation works on a copy of the data, so `req.body` in the handler stays exactly as it arrived from the client'
+      - text: "Поле `z`, якого немає в схемі з `additionalProperties: false`, завжди дає відповідь `400`"
+        text_en: 'A field `z` missing from a schema with `additionalProperties: false` always produces a `400` response'
+    explanation: >
+      Fastify налаштовує Ajv з `coerceTypes: 'array'`, `useDefaults: true` і `removeAdditional: true` та валідує дані на місці, тож обробник бачить уже змінений `req.body` і `req.query`.
+      Через `removeAdditional` зайві поля при `additionalProperties: false` видаляються, а не дають `400`. Це зручно, але ховає помилки клієнта.
+    explanation_en: >
+      Fastify configures Ajv with `coerceTypes: 'array'`, `useDefaults: true` and `removeAdditional: true` and validates data in place, so the handler sees the already modified `req.body` and `req.query`.
+      Because of `removeAdditional`, extra fields under `additionalProperties: false` are removed rather than producing `400`. This is convenient but hides client mistakes.
+    sources:
+      - https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/#validation
+  - id: express-fastify-021
+    level: senior
+    type: single
+    text: >
+      Express 5.3. Обробник стрімить великий файл клієнту: заголовки й частину тіла вже надіслано, коли потік кидає помилку.
+      Як має поводитися власний error-middleware?
+    text_en: 'Express 5.3. A handler streams a large file to the client: the headers and part of the body have already been sent when the stream throws an error. How should a custom error middleware behave?'
+    code:
+      lang: javascript
+      source: |
+        app.use((err, req, res, next) => {
+          // what goes here?
+        });
+    options:
+      - text: "Перевірити `res.headersSent` і, якщо заголовки пішли, викликати `next(err)`, щоб типовий обробник закрив з'єднання"
+        text_en: 'Check `res.headersSent` and, if the headers have gone out, call `next(err)` so the default handler closes the connection'
+        correct: true
+      - text: "Викликати `res.status(500).json({ error: 'fail' })`: Express замінить уже надіслану відповідь на повідомлення про помилку"
+        text_en: 'Call `res.status(500).json({ error: ''fail'' })`: Express replaces the response already sent with an error message'
+      - text: "Викликати `res.writeHead(500)` і `res.end()`: статус можна змінити, доки тіло не завершено"
+        text_en: 'Call `res.writeHead(500)` and `res.end()`: the status can be changed as long as the body is not finished'
+      - text: "Проковтнути помилку без дій: відповідь і так завершиться сама, а клієнт отримає повне тіло"
+        text_en: 'Swallow the error and do nothing: the response will finish on its own and the client will get the full body'
+    explanation: >
+      Після надсилання заголовків статус змінити не можна: спроба `res.status().json()` кине `ERR_HTTP_HEADERS_SENT`. Документація радить делегувати помилку
+      типовому обробнику, який у такому разі закриває з'єднання, і клієнт бачить обірвану відповідь, а не нібито успішну. Без цього відповідь залишилась би незавершеною й висіла б до таймаута.
+    explanation_en: >
+      Once the headers are sent, the status cannot be changed: calling `res.status().json()` throws `ERR_HTTP_HEADERS_SENT`. The documentation advises delegating the error to
+      the default handler, which then closes the connection, so the client sees an aborted response rather than an apparently successful one. Otherwise the response would stay unfinished and hang until a timeout.
+    sources:
+      - https://expressjs.com/en/guide/error-handling.html#the-default-error-handler
+      - https://nodejs.org/api/errors.html#err_http_headers_sent
+  - id: express-fastify-022
+    level: senior
+    type: multiple
+    text: >
+      Fastify 5.12. На SIGTERM сервіс викликає `await app.close()` для graceful shutdown. Які твердження про закриття з'єднань правильні?
+    text_en: 'Fastify 5.12. On SIGTERM a service calls `await app.close()` for a graceful shutdown. Which statements about closing connections are true?'
+    options:
+      - text: "Типове `'idle'` закриває бездіяльні keep-alive з'єднання, а активні запити дообробляються"
+        text_en: 'The default `''idle''` closes idle keep-alive connections while active requests are finished'
+        correct: true
+      - text: "`forceCloseConnections: true` негайно руйнує всі постійні з'єднання, зокрема з активними запитами"
+        text_en: '`forceCloseConnections: true` immediately destroys all persistent connections, including active requests'
+        correct: true
+      - text: "Хуки `onClose` плагінів виконуються під час `close()`: там закривають пул БД чи клієнт кешу"
+        text_en: 'Plugin `onClose` hooks run during `close()`: that is where the DB pool or cache client is closed'
+        correct: true
+      - text: "Із `'idle'` запити в обробці теж обриваються одразу, а `close()` чекає лише закриття бездіяльних сокетів"
+        text_en: 'With `''idle''` the requests in progress are also cut off right away, and `close()` waits only for idle sockets to close'
+      - text: "`close()` завершує процес Node сам, тому код очищення після нього не потрібен"
+        text_en: '`close()` terminates the Node process itself, so no cleanup code is needed after it'
+    explanation: >
+      `close()` зупиняє приймання нових з'єднань, запускає хуки `preClose` і `onClose` та закриває сервер; поведінку з'єднань задає `forceCloseConnections`.
+      За типового `'idle'` активні запити дообробляються, а `true` обриває й їх. Процес `close()` не завершує: після нього застосунок сам виходить, коли в циклі подій нічого не лишилось.
+    explanation_en: >
+      `close()` stops accepting new connections, runs the `preClose` and `onClose` hooks and closes the server; connection behavior is set by `forceCloseConnections`.
+      With the default `'idle'` active requests are finished, while `true` cuts them off too. `close()` does not end the process: the app exits on its own when nothing is left in the event loop.
+    sources:
+      - https://fastify.dev/docs/latest/Reference/Server/#forcecloseconnections
+      - https://fastify.dev/docs/latest/Reference/Hooks/#onclose
+  - id: express-fastify-023
+    level: senior
+    type: single
+    text: >
+      Fastify 5.12. Розробник хоче зберігати користувача поточного запиту як `request.user` і декорує запит порожнім об'єктом. Що відбудеться?
+    text_en: 'Fastify 5.12. A developer wants to keep the current user as `request.user` and decorates the request with an empty object. What happens?'
+    code:
+      lang: javascript
+      source: |
+        const app = Fastify();
+
+        app.decorateRequest('user', {});
+
+        app.addHook('onRequest', async (request) => {
+          request.user.id = await authenticate(request);
+        });
+    options:
+      - text: "`decorateRequest` кидає `FST_ERR_DEC_REFERENCE_TYPE` під час реєстрації; безпечно — `null` і присвоєння в хуку"
+        text_en: '`decorateRequest` throws `FST_ERR_DEC_REFERENCE_TYPE` at registration; the safe way is `null` plus assignment in a hook'
+        correct: true
+      - text: "Кожен запит отримує власну копію `{}`, тож поля `user.id` різних запитів не змішуються між собою"
+        text_en: 'Each request gets its own copy of `{}`, so the `user.id` fields of different requests do not mix'
+      - text: "Код працює, але один об'єкт `{}` спільний для всіх запитів, тож `user.id` одного запиту видно в інших"
+        text_en: 'The code works, but one `{}` object is shared by all requests, so one request''s `user.id` is visible in others'
+      - text: "Помилка з'явиться лише під час першого запиту, коли хук спробує записати в `request.user.id`, а старт пройде"
+        text_en: 'The error appears only on the first request, when the hook tries to write to `request.user.id`, while startup passes'
+    explanation: >
+      Значення декоратора зберігається один раз і підставляється в прототип запиту, тому об'єкт-посилання став би спільним для всіх запитів і призвів би до витоку даних між користувачами.
+      Fastify 5 забороняє такі значення й кидає помилку при старті. Тип `null` або рядок безпечні, бо замінюються присвоєнням.
+    explanation_en: >
+      A decorator value is stored once and placed on the request prototype, so a reference-type object would be shared by all requests and could leak data between users.
+      Fastify 5 forbids such values and throws at startup. `null` or a string are safe, because they are replaced by assignment.
+    sources:
+      - https://fastify.dev/docs/latest/Reference/Decorators/#decorators
+  - id: express-fastify-024
+    level: senior
+    type: single
+    text: >
+      Express 5.3. Вебхук підписано HMAC SHA-256 від точного тіла запиту, а сервіс перевіряє підпис у обробнику після `express.json()`.
+      Перевірка то проходить, то ні, хоч ключ правильний. Що з цим робити?
+    text_en: 'Express 5.3. A webhook is signed with HMAC SHA-256 over the exact request body, and the service verifies the signature in the handler after `express.json()`. The check sometimes passes and sometimes fails although the key is right. What should be done?'
+    code:
+      lang: javascript
+      source: |
+        app.post('/hook', express.json(), (req, res) => {
+          const body = JSON.stringify(req.body);
+          const mac = createHmac('sha256', secret).update(body).digest('hex');
+          res.sendStatus(mac === req.get('x-signature') ? 200 : 401);
+        });
+    options:
+      - text: "Зберегти сирі байти через `express.json({ verify })` і рахувати HMAC від них, а не від `JSON.stringify(req.body)`"
+        text_en: 'Keep the raw bytes via `express.json({ verify })` and compute the HMAC from them, not from `JSON.stringify(req.body)`'
+        correct: true
+      - text: "Додати `express.json({ strict: false })`: тоді `JSON.stringify(req.body)` завжди відтворює вихідний рядок байт у байт, з пробілами"
+        text_en: 'Add `express.json({ strict: false })`: then `JSON.stringify(req.body)` always reproduces the original string byte for byte, spaces included'
+      - text: "Порівнювати підписи через `==` замість `===`, бо типи рядків у заголовку й у `digest` можуть розходитися між запитами"
+        text_en: 'Compare the signatures with `==` instead of `===`, because the string types in the header and in `digest` may differ between requests'
+      - text: "Поставити `app.set('json spaces', 0)`: це змусить Express зберігати вихідне форматування тіла запиту від клієнта"
+        text_en: 'Set `app.set(''json spaces'', 0)`: this makes Express preserve the original formatting of the request body'
+    explanation: >
+      Парсер перетворює байти на об'єкт, і зворотна серіалізація не гарантує тих самих байтів: можуть змінитися пробіли, порядок ключів, екранування. Підпис рахують від сирого тіла,
+      яке дає опція `verify(req, res, buf)` у `express.json` або `express.raw`. Саме порівняння MAC краще робити через `crypto.timingSafeEqual`.
+    explanation_en: >
+      The parser turns bytes into an object, and serializing back does not guarantee the same bytes: whitespace, key order or escaping may change. The signature is computed over the raw body,
+      which the `verify(req, res, buf)` option of `express.json` or `express.raw` provides. The MAC itself is best compared with `crypto.timingSafeEqual`.
+    sources:
+      - https://expressjs.com/en/resources/middleware/body-parser.html#verify

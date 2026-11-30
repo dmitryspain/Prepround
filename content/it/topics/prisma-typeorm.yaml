@@ -326,3 +326,369 @@ questions:
       This is baselining: the initial migration describes the current schema, and `migrate resolve --applied` only records it in `_prisma_migrations` without running the SQL. After that `migrate deploy` applies only new migrations. Running the initial migration on a populated database would fail on the already existing tables.
     sources:
       - https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/baselining
+  - id: prisma-typeorm-013
+    level: junior
+    type: single
+    text: Prisma 7. Потрібно повернути всі поля моделі `User`, крім `password`. Що для цього використати?
+    text_en: Prisma 7. You need to return all fields of the `User` model except `password`. What should you use?
+    options:
+      - text: 'Параметр `omit: { password: true }` у запиті або глобально в конструкторі клієнта'
+        text_en: 'The `omit: { password: true }` option in the query, or globally in the client constructor'
+        correct: true
+      - text: 'Параметр `exclude: { password: true }` разом із `select: true`, що поверне решту скалярних полів'
+        text_en: 'The `exclude: { password: true }` option together with `select: true`, which returns the remaining scalar fields'
+      - text: 'Параметр `include: { password: false }`, який вимикає поле так само, як і завантаження зв''язку'
+        text_en: 'The `include: { password: false }` option, which switches the field off the same way as loading a relation'
+      - text: Лише `select` з переліком усіх інших полів, бо вилучати окремі поля Prisma Client не вміє
+        text_en: Only `select` listing every other field, because Prisma Client cannot remove individual fields
+    explanation: >
+      `omit` залишає типовий результат і прибирає лише названі поля, його можна задати для одного запиту чи для всього клієнта. `select` зручний, коли потрібна невелика підмножина полів, а `include` стосується лише зв'язків. Опції `exclude` у Prisma Client немає.
+    explanation_en: >
+      `omit` keeps the default result and removes only the named fields; it can be set for one query or for the whole client. `select` is handy when you need a small subset of fields, and `include` concerns relations only. Prisma Client has no `exclude` option.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/queries/excluding-fields
+  - id: prisma-typeorm-014
+    level: junior
+    type: multiple
+    text: >
+      Prisma 7, схема нижче. Які твердження про цей зв'язок один-до-багатьох правильні?
+    text_en: Prisma 7, the schema is below. Which statements about this one-to-many relation are true?
+    code:
+      lang: prisma
+      source: |
+        model User {
+          id    Int    @id @default(autoincrement())
+          posts Post[]
+        }
+
+        model Post {
+          id       Int  @id @default(autoincrement())
+          authorId Int
+          author   User @relation(fields: [authorId], references: [id])
+        }
+    options:
+      - text: Поля зв'язку `author` і `posts` існують лише на рівні Prisma, власних колонок у БД вони не мають
+        text_en: The relation fields `author` and `posts` exist only at the Prisma level and have no columns of their own in the database
+        correct: true
+      - text: Зовнішньому ключу в БД відповідає скалярне поле `authorId`, яке лежить у таблиці моделі `Post`
+        text_en: The foreign key in the database corresponds to the scalar field `authorId`, which lives in the table of the `Post` model
+        correct: true
+      - text: 'Поле `posts` на боці списку не можна зробити необов''язковим: запис `Post[]?` недопустимий'
+        text_en: 'The `posts` field on the list side cannot be made optional: the notation `Post[]?` is not allowed'
+        correct: true
+      - text: Поле `posts Post[]` створює в таблиці `User` колонку-масив зі списком ідентифікаторів постів
+        text_en: The `posts Post[]` field creates an array column in the `User` table holding the list of post ids
+      - text: Атрибут `@relation(fields, references)` обов'язково вказувати з обох боків зв'язку одночасно
+        text_en: The `@relation(fields, references)` attribute must be specified on both sides of the relation at once
+    explanation: >
+      Зовнішній ключ зберігає лише скалярне поле `authorId`, а `author` і `posts` — віртуальні поля, які Prisma Client використовує для навігації. `@relation(fields, references)` пишуть тільки на боці, що містить ключ, а на боці списку поле завжди обов'язкове.
+    explanation_en: >
+      Only the scalar field `authorId` stores the foreign key, while `author` and `posts` are virtual fields that Prisma Client uses for navigation. `@relation(fields, references)` is written only on the side that holds the key, and on the list side the field is always required.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-schema/data-model/relations
+      - https://www.prisma.io/docs/orm/v7/prisma-schema/data-model/relations/one-to-many-relations
+  - id: prisma-typeorm-015
+    level: junior
+    type: single
+    text: Prisma 7, PostgreSQL. Яку роль відіграє `adapter` у цьому коді?
+    text_en: Prisma 7, PostgreSQL. What role does `adapter` play in this code?
+    code:
+      lang: typescript
+      source: |
+        import { PrismaClient } from './generated/prisma/client.ts';
+        import { PrismaPg } from '@prisma/adapter-pg';
+
+        const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+        const prisma = new PrismaClient({ adapter });
+    options:
+      - text: 'Це драйвер-адаптер: Prisma 7 підключається до БД через Node-драйвер `pg`, який надає застосунок'
+        text_en: 'It is a driver adapter: Prisma 7 connects to the database through the Node `pg` driver that the application supplies'
+        correct: true
+      - text: Це необов'язковий кеш результатів, який лише пришвидшує повторні читання; без нього клієнт теж підключиться
+        text_en: It is an optional result cache that only speeds up repeated reads; the client connects without it too
+      - text: Це шар міграцій, який під час першого запиту застосовує файли з теки `prisma/migrations` до БД
+        text_en: It is a migrations layer that applies the files from the `prisma/migrations` folder to the database on the first query
+      - text: Це плагін типів, який оновлює згенерований клієнт після зміни `schema.prisma` без команди `prisma generate`
+        text_en: It is a typing plugin that refreshes the generated client after `schema.prisma` changes without running `prisma generate`
+    explanation: >
+      У Prisma 7 клієнт працює через драйвер-адаптер: він обгортає Node-драйвер БД (тут `pg`), і саме драйвер відкриває з'єднання та веде пул. Без адаптера клієнт для реляційної БД не створюється, а ні кеш, ні міграції, ні генерацію типів адаптер не стосується.
+    explanation_en: >
+      In Prisma 7 the client works through a driver adapter: it wraps the database's Node driver (here `pg`), and it is the driver that opens connections and manages the pool. A client for a relational database cannot be created without an adapter, and the adapter has nothing to do with caching, migrations, or type generation.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/introduction
+  - id: prisma-typeorm-016
+    level: junior
+    type: single
+    text: Prisma 7. У таблиці `User` немає запису з `id` 999. Що станеться під час виконання цього коду?
+    text_en: Prisma 7. The `User` table has no record with `id` 999. What happens when this code runs?
+    code:
+      lang: typescript
+      source: |
+        const user = await prisma.user.update({
+          where: { id: 999 },
+          data: { name: 'Anna' },
+        });
+    options:
+      - text: Буде кинуто `PrismaClientKnownRequestError` з кодом `P2025`, бо запису для оновлення не існує
+        text_en: A `PrismaClientKnownRequestError` with code `P2025` is thrown, because the record to update does not exist
+        correct: true
+      - text: Метод поверне `null`, як `findUnique`, коли за умовою нічого не знайдено, і виконання продовжиться
+        text_en: The method returns `null`, like `findUnique` when nothing matches, and execution continues
+      - text: 'Метод поверне `{ count: 0 }`, а виняток не виникне, бо кількість змінених рядків просто нульова'
+        text_en: 'The method returns `{ count: 0 }` and no exception occurs, because the number of changed rows is simply zero'
+      - text: Prisma створить запис із `id` 999, бо `update` без запису поводиться як `upsert` за унікальним ключем
+        text_en: Prisma creates a record with `id` 999, because `update` without a record behaves like `upsert` by the unique key
+    explanation: >
+      `update` змінює рівно один наявний запис і, якщо його немає, кидає помилку `P2025`. Відповідь без винятку з `{ count: 0 }` дає `updateMany`, а створення за відсутності запису — це `upsert`.
+    explanation_en: >
+      `update` changes exactly one existing record and throws error `P2025` if there is none. A response with `{ count: 0 }` and no exception comes from `updateMany`, and creating when the record is missing is what `upsert` does.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/reference/prisma-client-reference
+      - https://www.prisma.io/docs/orm/v7/reference/error-reference
+  - id: prisma-typeorm-017
+    level: middle
+    type: multiple
+    text: >
+      Prisma 7, PostgreSQL. Створення другого поста в цьому виклику завершилося помилкою.
+      Які твердження правильні?
+    text_en: Prisma 7, PostgreSQL. Creating the second post in this call failed with an error. Which statements are true?
+    code:
+      lang: typescript
+      source: |
+        await prisma.user.create({
+          data: {
+            email: 'a@example.com',
+            posts: { create: [{ title: 'one' }, { title: 'two' }] },
+          },
+        });
+    options:
+      - text: Користувач і пости записуються в одній транзакції, тож після помилки користувача в БД не буде
+        text_en: The user and the posts are written in one transaction, so after the error the database has no user
+        correct: true
+      - text: Явний `$transaction` для атомарності цього виклику не потрібен, бо вкладений запис уже транзакційний
+        text_en: An explicit `$transaction` is not needed for atomicity of this call, because a nested write is already transactional
+        correct: true
+      - text: Замість `create` у `posts` можна використати `connectOrCreate`, щоб прив'язати наявний пост або створити новий
+        text_en: Instead of `create`, `posts` could use `connectOrCreate` to link an existing post or create a new one
+        correct: true
+      - text: Користувач і пост `one` збережуться, а відкотиться лише створення поста `two`
+        text_en: The user and post `one` will be saved, and only the creation of post `two` will be rolled back
+      - text: Атомарність дають лише вкладені `create`, а вкладені `update` і `delete` потребують окремого `$transaction`
+        text_en: Only nested `create` is atomic, while nested `update` and `delete` need a separate `$transaction`
+    explanation: >
+      Вкладений запис Prisma виконує як одну транзакцію: якщо будь-яка частина падає, відкочується все, тож збереженого користувача без постів не буде. Це стосується створення, оновлення й видалення на будь-якому рівні вкладення, а `connectOrCreate` дозволяє або прив'язати наявний запис, або створити новий.
+    explanation_en: >
+      Prisma runs a nested write as one transaction: if any part fails, everything is rolled back, so there is no saved user without posts. This covers creating, updating, and deleting at any nesting level, and `connectOrCreate` lets you either link an existing record or create a new one.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/queries/relation-queries
+  - id: prisma-typeorm-018
+    level: middle
+    type: single
+    text: >
+      Prisma 7, PostgreSQL. Значення `id` приходить від користувача як рядок. Який із двох
+      викликів захищений від SQL-ін'єкції?
+    text_en: Prisma 7, PostgreSQL. The `id` value arrives from the user as a string. Which of the two calls is protected against SQL injection?
+    code:
+      lang: typescript
+      source: |
+        const id = req.query.id; // untrusted input
+
+        const a = await prisma.$queryRaw`SELECT * FROM "User" WHERE id = ${id}`;
+        const b = await prisma.$queryRawUnsafe(`SELECT * FROM "User" WHERE id = ${id}`);
+    options:
+      - text: 'Лише перший: шаблонний тег передає значення окремим параметром, а в другому рядок збирається ще до виклику'
+        text_en: 'Only the first: the template tag passes the value as a separate parameter, while in the second the string is built before the call'
+        correct: true
+      - text: Обидва, бо Prisma екранує лапки в будь-якому рядку SQL, який передано в методи сімейства `$queryRaw`
+        text_en: Both, because Prisma escapes quotes in any SQL string passed to the `$queryRaw` family of methods
+      - text: Лише другий, бо суфікс `Unsafe` означає, що Prisma додатково перевіряє рядок на ін'єкції перед виконанням
+        text_en: Only the second, because the `Unsafe` suffix means Prisma additionally scans the string for injections before running it
+      - text: Жоден, бо шаблонний літерал у JavaScript склеюється в єдиний рядок ще до того, як Prisma його отримає
+        text_en: Neither, because a JavaScript template literal is glued into a single string before Prisma ever receives it
+    explanation: >
+      `$queryRaw` працює як тегований шаблон: Prisma сама складає підготовлений запит і передає `${id}` окремим параметром, тому вміст значення не стає частиною SQL. У `$queryRawUnsafe` приходить уже готовий рядок, у якому `id` вбудований у текст запиту, і цим користуються для ін'єкції.
+    explanation_en: >
+      `$queryRaw` works as a tagged template: Prisma builds the prepared statement itself and passes `${id}` as a separate parameter, so the value never becomes part of the SQL. `$queryRawUnsafe` receives an already built string with `id` embedded in the query text, and that is what injection exploits.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/using-raw-sql/raw-queries
+  - id: prisma-typeorm-019
+    level: middle
+    type: single
+    text: >
+      TypeORM 1.1. У БД три користувачі, у кожного по три пости, зв'язок `posts` є `@OneToMany`.
+      Скільки користувачів і постів поверне цей запит?
+    text_en: TypeORM 1.1. The database has three users, each with three posts, and the `posts` relation is `@OneToMany`. How many users and posts does this query return?
+    code:
+      lang: typescript
+      source: |
+        const users = await dataSource
+          .getRepository(User)
+          .createQueryBuilder('user')
+          .leftJoinAndSelect('user.posts', 'post')
+          .orderBy('user.id')
+          .limit(2)
+          .getMany();
+    options:
+      - text: 'Одного користувача з двома постами: `LIMIT` діє на рядки результату `JOIN`, а не на сутності'
+        text_en: 'One user with two posts: `LIMIT` applies to the rows of the `JOIN` result, not to entities'
+        correct: true
+      - text: Двох користувачів по три пости, бо TypeORM сам перетворює `limit` на пагінацію за сутностями
+        text_en: Two users with three posts each, because TypeORM itself turns `limit` into pagination by entities
+      - text: Двох користувачів по два пости, бо `limit` застосовується окремо на кожному рівні вкладеності
+        text_en: Two users with two posts each, because `limit` is applied separately at each nesting level
+      - text: Помилку виконання, бо `limit` не можна поєднувати з `leftJoinAndSelect` у `QueryBuilder`
+        text_en: A runtime error, because `limit` cannot be combined with `leftJoinAndSelect` in `QueryBuilder`
+    explanation: >
+      `limit` додає `LIMIT 2` до SQL, а `JOIN` вже розмножив користувачів на рядки з постами, тож дві перші рядки належать одному користувачеві. Для пагінації за сутностями служать `take` і `skip`: TypeORM спершу вибирає ідентифікатори батьківських сутностей, а потім завантажує їхні пости.
+    explanation_en: >
+      `limit` adds `LIMIT 2` to the SQL, and the `JOIN` has already multiplied users into rows with posts, so the first two rows belong to one user. `take` and `skip` exist for pagination by entities: TypeORM first selects the ids of the parent entities and then loads their posts.
+    sources:
+      - https://typeorm.io/docs/query-builder/select-query-builder
+      - https://typeorm.io/docs/performance-optimization/pagination
+  - id: prisma-typeorm-020
+    level: middle
+    type: single
+    text: >
+      TypeORM 1.1. У таблиці є рядок `{ id: 1, name: 'old', bio: 'b1' }`, обидва поля
+      `name` і `bio` — nullable `varchar`. Що буде в рядку після двох викликів `save`?
+    text_en: 'TypeORM 1.1. The table has a row `{ id: 1, name: ''old'', bio: ''b1'' }`, and both `name` and `bio` are nullable `varchar` columns. What will the row contain after the two `save` calls?'
+    code:
+      lang: typescript
+      source: |
+        await repo.save({ id: 1, name: 'new', bio: undefined });
+        await repo.save({ id: 1, bio: null });
+        const row = await repo.findOneBy({ id: 1 });
+    options:
+      - text: "`{ id: 1, name: 'new', bio: null }`: `undefined` пропускається, а `null` записується як `NULL`"
+        text_en: "`{ id: 1, name: 'new', bio: null }`: `undefined` is skipped, while `null` is written as `NULL`"
+        correct: true
+      - text: "`{ id: 1, name: 'new', bio: 'b1' }`: другий виклик нічого не змінює, бо `null` вважається відсутнім значенням"
+        text_en: "`{ id: 1, name: 'new', bio: 'b1' }`: the second call changes nothing, because `null` is treated as a missing value"
+      - text: "`{ id: 1, name: null, bio: null }`: `save` повністю замінює рядок, а пропущені поля скидає в `NULL`"
+        text_en: "`{ id: 1, name: null, bio: null }`: `save` replaces the whole row and resets the omitted fields to `NULL`"
+      - text: "`{ id: 1, name: 'old', bio: null }`: `save` без повного екземпляра сутності не змінює жодного поля, крім `null`"
+        text_en: "`{ id: 1, name: 'old', bio: null }`: `save` without a full entity instance changes no field except the `null` one"
+    explanation: >
+      `save` робить часткове оновлення: поля зі значенням `undefined` пропускаються й лишаються як у БД, а `null` — звичайне значення, яке записується як `NULL`. Тому перший виклик змінює лише `name`, а другий лише очищає `bio`. Окремий рядок перезаписувати цілком `save` не вміє.
+    explanation_en: >
+      `save` performs a partial update: fields with the value `undefined` are skipped and stay as in the database, while `null` is an ordinary value written as `NULL`. So the first call changes only `name` and the second only clears `bio`. `save` does not overwrite a whole row.
+    sources:
+      - https://typeorm.io/docs/working-with-entity-manager/repository-api
+  - id: prisma-typeorm-021
+    level: senior
+    type: single
+    text: >
+      Prisma 7, PostgreSQL, `@prisma/adapter-pg` зі стандартними налаштуваннями. Після
+      міграції з Prisma 6 під піковим навантаженням запити зависають на десятки секунд,
+      а помилки тайм-ауту очікування з'єднання немає. Яка причина й що зробити?
+    text_en: Prisma 7, PostgreSQL, `@prisma/adapter-pg` with default settings. After migrating from Prisma 6, requests hang for tens of seconds under peak load and there is no connection-wait timeout error. What is the cause and what should you do?
+    options:
+      - text: Пулом керує драйвер `pg` (`max` 10, а `connectionTimeoutMillis` 0 — без тайм-ауту), тому задати обидва значення в конфігурації адаптера
+        text_en: The `pg` driver manages the pool (`max` 10 and `connectionTimeoutMillis` 0, meaning no timeout), so set both values in the adapter configuration
+        correct: true
+      - text: Prisma 7 і далі обмежує очікування з'єднання десятьма секундами через `pool_timeout`, тож зависає сама БД; збільште `statement_timeout`
+        text_en: Prisma 7 still limits the connection wait to ten seconds through `pool_timeout`, so the database itself hangs; increase `statement_timeout`
+      - text: Адаптер не використовує пул і відкриває нове з'єднання на кожен запит, тому слід збільшити `maxWait` в опціях транзакцій
+        text_en: The adapter does not use a pool and opens a new connection per query, so you should increase `maxWait` in the transaction options
+      - text: Причина в `timeout` інтерактивних транзакцій, який за замовчуванням п'ять секунд; його потрібно збільшити, і черга зникне
+        text_en: The cause is the interactive transaction `timeout`, which is five seconds by default; increasing it will make the queue disappear
+    explanation: >
+      У Prisma 7 пул з'єднань належить Node-драйверу, а не рушію Prisma, тож і типові значення беруться з драйвера: для `pg` це `max` 10 і відсутність тайм-ауту очікування, на відміну від 10 с `pool_timeout` у Prisma 6. Черга до 10 з'єднань тоді чекає нескінченно, поки не задати `connectionTimeoutMillis` (і за потреби `max`).
+    explanation_en: >
+      In Prisma 7 the connection pool belongs to the Node driver, not to the Prisma engine, so the defaults come from the driver too: for `pg` that is `max` 10 and no wait timeout, unlike the 10 s `pool_timeout` in Prisma 6. The queue for 10 connections then waits indefinitely until you set `connectionTimeoutMillis` (and `max` if needed).
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/databases-connections/connection-pool
+  - id: prisma-typeorm-022
+    level: senior
+    type: multiple
+    text: >
+      Prisma 7. Які твердження про розширення клієнта через `$extends` правильні?
+    text_en: Prisma 7. Which statements about client extensions via `$extends` are true?
+    code:
+      lang: typescript
+      source: |
+        const logged = prisma.$extends({
+          query: {
+            $allOperations({ model, operation, args, query }) {
+              console.log(model, operation);
+              return query(args);
+            },
+          },
+        });
+    options:
+      - text: Виклик `$extends` повертає новий розширений клієнт, а початковий `prisma` лишається без змін
+        text_en: Calling `$extends` returns a new extended client, and the original `prisma` stays unchanged
+        correct: true
+      - text: Розширення типу `query` не застосовується до вкладених читань і записів усередині одного виклику
+        text_en: A `query` extension does not apply to nested reads and writes inside one call of a top-level operation
+        correct: true
+      - text: Для сирих запитів на кшталт `$queryRaw` колбек `$allOperations` викликається, а `model` у ньому `undefined`
+        text_en: For raw queries such as `$queryRaw` the `$allOperations` callback is invoked, and `model` in it is `undefined`
+        correct: true
+      - text: Обчислюване поле з `result`-розширення додається до таблиці в БД як нова колонка під час наступної міграції
+        text_en: A computed field from a `result` extension becomes a new database column in the next migration
+      - text: Виклик `$extends` змінює глобальний клієнт на місці, тож розширення діє на всі наявні посилання на `prisma`
+        text_en: Calling `$extends` mutates the global client in place, so every reference to `prisma` is affected
+    explanation: >
+      Розширений клієнт — окрема обгортка, а стандартний клієнт не змінюється, тому в застосунку можна тримати кілька варіантів. `query`-розширення спрацьовує на викликах верхнього рівня й не бачить вкладених операцій. Обчислюване поле `result` віртуальне: воно рахується в JavaScript і до схеми БД не потрапляє.
+    explanation_en: >
+      An extended client is a separate wrapper and the standard client is not changed, so an application can hold several variants. A `query` extension fires on top-level calls and does not see nested operations. A `result` computed field is virtual: it is calculated in JavaScript and never reaches the database schema.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/prisma-client/client-extensions
+      - https://www.prisma.io/docs/orm/v7/prisma-client/client-extensions/query
+  - id: prisma-typeorm-023
+    level: senior
+    type: single
+    text: >
+      TypeORM 1.1, PostgreSQL. Сутність `Doc` має `@VersionColumn`. Два редактори завантажили
+      той самий запис, кожен змінив `title` і викликав `repo.save(entity)`. Другий збереже
+      зміни без помилки й затре перші. Чому так і як виявляти такий конфлікт?
+    text_en: TypeORM 1.1, PostgreSQL. The `Doc` entity has a `@VersionColumn`. Two editors loaded the same record, each changed `title` and called `repo.save(entity)`. The second one saves without an error and overwrites the first. Why does this happen and how do you detect such a conflict?
+    options:
+      - text: '`save` лише збільшує версію, не порівнюючи її; конфлікт ловить `findOne` із `lock: { mode: ''optimistic'', version }`'
+        text_en: '`save` only increments the version without comparing it; the conflict is caught by `findOne` with `lock: { mode: ''optimistic'', version }`'
+        correct: true
+      - text: Другий `save` має кидати помилку, а мовчки він проходить, бо потрібно ввімкнути `synchronize` для колонки з версією
+        text_en: The second `save` should throw, and it passes silently only because `synchronize` must be enabled for the version column
+      - text: Потрібно підняти рівень ізоляції до `SERIALIZABLE`, і тоді два окремі читання в різних запитах виявлять конфлікт
+        text_en: You need to raise the isolation level to `SERIALIZABLE`, and then two separate reads in different requests will detect the conflict
+      - text: Замінити `@VersionColumn` на `@UpdateDateColumn`, бо лише позначка часу порівнюється з БД під час кожного збереження
+        text_en: Replace `@VersionColumn` with `@UpdateDateColumn`, because only a timestamp is compared with the database on every save
+    explanation: >
+      `@VersionColumn` автоматично збільшується під час `save`, але в `UPDATE` версія не потрапляє в умову `WHERE`, тож застарілий екземпляр просто перезаписує рядок. Оптимістичне блокування вмикають явно: `findOne` з `lock: { mode: 'optimistic', version }`, де `version` — значення, яке бачив користувач, і при розбіжності кидається `OptimisticLockVersionMismatchError`. Рівень ізоляції не допоможе, бо читання й запис відбуваються в різних запитах.
+    explanation_en: >
+      `@VersionColumn` is incremented automatically on `save`, but the version does not end up in the `WHERE` of the `UPDATE`, so a stale instance simply overwrites the row. Optimistic locking is enabled explicitly: `findOne` with `lock: { mode: 'optimistic', version }`, where `version` is the value the user saw, and a mismatch throws `OptimisticLockVersionMismatchError`. The isolation level would not help, because the read and the write happen in different requests.
+    sources:
+      - https://typeorm.io/docs/entity/entities
+      - https://typeorm.io/docs/working-with-entity-manager/find-options
+  - id: prisma-typeorm-024
+    level: senior
+    type: single
+    text: >
+      Prisma 7, PostgreSQL, на `email` є `@unique`. Під одночасними першими запитами для нового
+      `email` цей `upsert` інколи падає з помилкою `P2002`. Чому й що робити?
+    text_en: Prisma 7, PostgreSQL, `email` has `@unique`. Under concurrent first requests for a new `email` this `upsert` sometimes fails with error `P2002`. Why does this happen and what should you do?
+    code:
+      lang: typescript
+      source: |
+        await prisma.user.upsert({
+          where: { email },
+          update: { name },
+          create: { email, name, profile: { create: { bio: '' } } },
+        });
+    options:
+      - text: 'Через вкладений `create` це не `INSERT … ON CONFLICT`: Prisma читає й пише окремо, тож гонка можлива; повторити виклик при `P2002`'
+        text_en: 'Because of the nested `create` this is not `INSERT … ON CONFLICT`: Prisma reads and writes separately, so a race is possible; retry the call on `P2002`'
+        correct: true
+      - text: '`upsert` у Prisma ніколи не атомарний на PostgreSQL, тому кожен виклик треба обгортати в транзакцію `Serializable`'
+        text_en: Prisma `upsert` is never atomic on PostgreSQL, so every call must be wrapped in a `Serializable` transaction
+      - text: Помилку дає пул з'єднань, бо два запити одночасно беруть одне з'єднання; достатньо збільшити `max` в адаптері
+        text_en: The error comes from the connection pool, because two requests take the same connection at once; raising `max` in the adapter is enough
+      - text: Prisma перевіряє унікальність лише у власній пам'яті, тож гонку прибере додавання `@@index([email])` до схеми
+        text_en: Prisma checks uniqueness only in its own memory, so adding `@@index([email])` to the schema will remove the race
+    explanation: >
+      Prisma віддає `upsert` базі як `INSERT … ON CONFLICT`, лише коли запит без вкладених операцій, зачіпає одну модель і має одне унікальне поле з однаковим значенням у `where` і `create`. Вкладений `create` ламає ці умови, тож Prisma виконує перевірку й запис окремо, і другий паралельний запит натрапляє на `P2002`. Документація радить обробити цю помилку повтором.
+    explanation_en: >
+      Prisma hands an `upsert` to the database as `INSERT … ON CONFLICT` only when the query has no nested operations, touches one model, and has a single unique field with the same value in `where` and `create`. The nested `create` breaks these conditions, so Prisma checks and writes separately, and the second concurrent request hits `P2002`. The documentation advises handling this error with a retry.
+    sources:
+      - https://www.prisma.io/docs/orm/v7/reference/prisma-client-reference

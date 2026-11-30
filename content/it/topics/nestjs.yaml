@@ -346,3 +346,378 @@ questions:
       Entry goes in the order global, controller, route, and the response comes back in reverse, because the Observables are resolved in a first-in, last-out manner.
     sources:
       - https://docs.nestjs.com/faq/request-lifecycle#interceptors
+  - id: nestjs-013
+    level: junior
+    type: single
+    text: >
+      NestJS 12 з типовим Express-адаптером. Обидва обробники успішно повертають значення, а `@HttpCode` ніде не вказано.
+      Які статус-коди отримає клієнт для `POST /cats` і для `GET /cats`?
+    text_en: 'NestJS 12 with the default Express adapter. Both handlers return a value successfully, and `@HttpCode` is not used anywhere. Which status codes will the client get for `POST /cats` and for `GET /cats`?'
+    code:
+      lang: typescript
+      source: |
+        @Controller('cats')
+        export class CatsController {
+          @Post()
+          create() { return { id: 1 }; }
+
+          @Get()
+          findAll() { return []; }
+        }
+    options:
+      - text: "`201` для `POST`, `200` для `GET`"
+        text_en: "`201` for `POST`, `200` for `GET`"
+        correct: true
+      - text: "`200` для обох запитів, бо обробники лише повертають значення"
+        text_en: "`200` for both requests, because the handlers only return a value"
+      - text: "`201` для обох запитів, бо в обох випадках повернуто тіло відповіді"
+        text_en: "`201` for both requests, because both responses carry a body"
+      - text: "`201` для `POST` і `204` для `GET`, бо масив порожній"
+        text_en: "`201` for `POST` and `204` for `GET`, because the array is empty"
+    explanation: >
+      За замовчуванням успішна відповідь має код 200, окрім `POST`, який дає 201. Порожній масив не змінює код: `204` потрібно задавати явно через `@HttpCode(204)`.
+    explanation_en: >
+      By default a successful response has status 200, except for `POST`, which gives 201. An empty array does not change the code: `204` has to be set explicitly with `@HttpCode(204)`.
+    sources:
+      - https://docs.nestjs.com/controllers#request-object
+  - id: nestjs-014
+    level: junior
+    type: multiple
+    text: Які твердження про модулі й видимість провайдерів у NestJS правильні?
+    text_en: 'Which statements about modules and provider visibility in NestJS are true?'
+    options:
+      - text: "Провайдера, якого немає в `exports` свого модуля, інший модуль не отримає, навіть імпортувавши цей модуль"
+        text_en: "A provider that is not listed in `exports` of its module cannot be obtained by another module, even if that module imports it"
+        correct: true
+      - text: "`@Global()`-модуль достатньо зареєструвати один раз, і його експортовані провайдери доступні без `imports`"
+        text_en: "A `@Global()` module needs to be registered only once, and its exported providers are available without `imports`"
+        correct: true
+      - text: "Модуль може вказати імпортований модуль у `exports`, і тоді модулі, що імпортують його, також бачать експорти того модуля"
+        text_en: "A module can list an imported module in `exports`, and then the modules that import it also see the exports of that module"
+        correct: true
+      - text: "Провайдер, оголошений у `providers` будь-якого модуля, можна ін'єктувати в будь-який контролер застосунку без імпорту"
+        text_en: "A provider declared in `providers` of any module can be injected into any controller of the application without an import"
+      - text: "`@Global()` робить доступними всі провайдери модуля, навіть ті, яких немає в `exports`"
+        text_en: "`@Global()` makes all providers of the module available, even the ones missing from `exports`"
+    explanation: >
+      Модуль інкапсулює свої провайдери: назовні видно лише `exports`, а видимість між модулями задають `imports`. `@Global()` прибирає потребу в `imports`, але не в `exports`; реекспорт модуля пересилає його експорти далі.
+    explanation_en: >
+      A module encapsulates its providers: only `exports` are visible outside, and `imports` define visibility between modules. `@Global()` removes the need for `imports` but not for `exports`; re-exporting a module passes its exports on.
+    sources:
+      - https://docs.nestjs.com/modules#shared-modules
+      - https://docs.nestjs.com/modules#global-modules
+  - id: nestjs-015
+    level: junior
+    type: single
+    text: >
+      NestJS 12 з типовим Express-адаптером, налаштувань конфліктів маршрутів немає. Що поверне `GET /users/me`?
+    text_en: 'NestJS 12 with the default Express adapter and no route conflict settings. What does `GET /users/me` return?'
+    code:
+      lang: typescript
+      source: |
+        @Controller('users')
+        export class UsersController {
+          @Get(':id')
+          findOne(@Param('id') id: string) { return { route: 'findOne', id }; }
+
+          @Get('me')
+          me() { return { route: 'me' }; }
+        }
+    options:
+      - text: "`{ route: 'findOne', id: 'me' }`: параметричний маршрут оголошено першим і він перехоплює запит"
+        text_en: "`{ route: 'findOne', id: 'me' }`: the parametric route is declared first and intercepts the request"
+        correct: true
+      - text: "`{ route: 'me' }`: статичний шлях завжди важливіший за параметричний незалежно від порядку"
+        text_en: "`{ route: 'me' }`: a static path always wins over a parametric one regardless of order"
+      - text: "Помилка `409 Conflict`, бо два маршрути збігаються з одним шляхом"
+        text_en: "A `409 Conflict` error, because two routes match the same path"
+      - text: "Застосунок не запуститься, бо Nest виявить конфлікт маршрутів під час старту"
+        text_en: "The application will not start, because Nest detects the route conflict at startup"
+    explanation: >
+      Nest реєструє маршрути в порядку оголошення, а Express-адаптер чутливий до порядку, тому `:id` ловить `me`; ніяких попереджень під час запуску немає. Параметричні маршрути оголошують після статичних.
+    explanation_en: >
+      Nest registers routes in declaration order, and the Express adapter is order-sensitive, so `:id` catches `me` with no warning at startup. Parametric routes are declared after static ones.
+    sources:
+      - https://docs.nestjs.com/controllers#route-conflicts-and-resolution-order
+  - id: nestjs-016
+    level: junior
+    type: single
+    text: >
+      Значення `'secret'` зареєстровано в модулі як провайдер зі строковим токеном `'API_KEY'`.
+      Як отримати його в конструкторі `ReportService`?
+    text_en: 'The value `''secret''` is registered in a module as a provider with the string token `''API_KEY''`. How do you get it in the `ReportService` constructor?'
+    code:
+      lang: typescript
+      source: |
+        @Module({
+          providers: [
+            { provide: 'API_KEY', useValue: 'secret' },
+            ReportService,
+          ],
+        })
+        export class ReportModule {}
+    options:
+      - text: "`constructor(@Inject('API_KEY') private readonly key: string) {}`"
+        text_en: "`constructor(@Inject('API_KEY') private readonly key: string) {}`"
+        correct: true
+      - text: "`constructor(private readonly key: string) {}`: Nest знайде провайдера за типом `string`"
+        text_en: "`constructor(private readonly key: string) {}`: Nest finds the provider by the `string` type"
+      - text: "`constructor(@Inject(String) private readonly key: string) {}`: токеном стає клас `String`"
+        text_en: "`constructor(@Inject(String) private readonly key: string) {}`: the `String` class becomes the token"
+      - text: "`constructor(@Param('API_KEY') private readonly key: string) {}`: значення беруть із контексту DI"
+        text_en: "`constructor(@Param('API_KEY') private readonly key: string) {}`: the value is taken from the DI context"
+    explanation: >
+      Для класових провайдерів токен виводиться з типу параметра, а рядок чи символ як токен треба назвати явно через `@Inject(token)`. Тип `string` не є токеном, тож за ним Nest нічого не знайде.
+    explanation_en: >
+      For class providers the token is inferred from the parameter type, but a string or symbol token must be named explicitly with `@Inject(token)`. The `string` type is not a token, so Nest finds nothing by it.
+    sources:
+      - https://docs.nestjs.com/fundamentals/custom-providers#non-class-based-provider-tokens
+  - id: nestjs-017
+    level: middle
+    type: single
+    text: >
+      NestJS 12 з глобальним `ValidationPipe({ whitelist: true })`. Клас `CreateUserDto` описано нижче.
+      Клієнт надсилає `POST /users` з тілом `{"name":"Ann","age":30}`. Що поверне обробник?
+    text_en: 'NestJS 12 with a global `ValidationPipe({ whitelist: true })`. The `CreateUserDto` class is shown below. A client sends `POST /users` with the body `{"name":"Ann","age":30}`. What does the handler return?'
+    code:
+      lang: typescript
+      source: |
+        export class CreateUserDto {
+          @IsString()
+          name: string;
+
+          age: number;
+        }
+
+        @Post()
+        create(@Body() dto: CreateUserDto) { return dto; }
+    options:
+      - text: "`{ \"name\": \"Ann\" }` зі статусом 201: `age` вилучено, бо в нього немає декоратора валідації"
+        text_en: "`{ \"name\": \"Ann\" }` with status 201: `age` is removed because it has no validation decorator"
+        correct: true
+      - text: "`{ \"name\": \"Ann\", \"age\": 30 }`: тип `number` у класі гарантує, що поле лишиться"
+        text_en: "`{ \"name\": \"Ann\", \"age\": 30 }`: the `number` type in the class guarantees the field stays"
+      - text: "Відповідь `400`: `age` не описано в DTO, тому `whitelist` відхиляє запит"
+        text_en: "A `400` response: `age` is not described in the DTO, so `whitelist` rejects the request"
+      - text: "`{ \"name\": \"Ann\", \"age\": 30 }`, бо `whitelist` вилучає лише поля, яких немає в класі DTO"
+        text_en: "`{ \"name\": \"Ann\", \"age\": 30 }`, because `whitelist` removes only fields that do not exist in the DTO class"
+    explanation: >
+      `whitelist: true` лишає лише властивості, що мають хоча б один декоратор валідації. Тип TypeScript у рантаймі стертий і нічого не вирішує, тож `age` зникає без помилки; помилку дає лише `forbidNonWhitelisted: true`. Виправлення: додати `@IsInt()` або `@Allow()`.
+    explanation_en: >
+      `whitelist: true` keeps only the properties that have at least one validation decorator. The TypeScript type is erased at runtime and decides nothing, so `age` disappears without an error; only `forbidNonWhitelisted: true` produces an error. The fix is to add `@IsInt()` or `@Allow()`.
+    sources:
+      - https://docs.nestjs.com/application/validation#stripping-properties
+  - id: nestjs-018
+    level: middle
+    type: single
+    text: >
+      NestJS 12, власних exception filters немає. Обробник кидає звичайну помилку, а не `HttpException`.
+      Що отримає клієнт на `GET /orders/1` і що буде з помилкою?
+    text_en: 'NestJS 12, no custom exception filters. The handler throws a plain error, not an `HttpException`. What does the client get on `GET /orders/1`, and what happens to the error?'
+    code:
+      lang: typescript
+      source: |
+        @Get(':id')
+        findOne() {
+          throw new Error('connection to db-7 refused');
+        }
+    options:
+      - text: "`500` з тілом `{ statusCode: 500, message: 'Internal server error' }`, а подробиці помилки Nest лише логує"
+        text_en: "`500` with the body `{ statusCode: 500, message: 'Internal server error' }`, while Nest only logs the error details"
+        correct: true
+      - text: "`500` із `message: 'connection to db-7 refused'`, бо вбудований фільтр передає текст помилки клієнту"
+        text_en: "`500` with `message: 'connection to db-7 refused'`, because the built-in filter passes the error text to the client"
+      - text: "`400 Bad Request`, бо не-HTTP помилку Nest трактує як помилку клієнта й показує її текст"
+        text_en: "`400 Bad Request`, because Nest treats a non-HTTP error as a client error and shows its text"
+      - text: "Запит завершиться таймаутом, бо без власного фільтра відповідь ніхто не надішле"
+        text_en: "The request ends with a timeout, because without a custom filter nobody sends a response"
+    explanation: >
+      Вбудований глобальний фільтр обробляє й винятки, які не є `HttpException`: відповідає загальним `500`, а текст внутрішньої помилки клієнту не віддає. Це захищає від витоку деталей інфраструктури.
+    explanation_en: >
+      The built-in global filter also handles exceptions that are not `HttpException`: it replies with a generic `500` and does not give the internal error text to the client. This prevents leaking infrastructure details.
+    sources:
+      - https://docs.nestjs.com/exception-filters#built-in-http-exceptions
+  - id: nestjs-019
+    level: middle
+    type: multiple
+    text: >
+      NestJS 12. Метадані `roles` задано на контролері й на одному з методів, а guard читає їх через `Reflector`.
+      Які твердження правильні для цього коду?
+    text_en: 'NestJS 12. The `roles` metadata is set on the controller and on one of the methods, and a guard reads it through `Reflector`. Which statements are true for this code?'
+    code:
+      lang: typescript
+      source: |
+        const Roles = (...r: string[]) => SetMetadata('roles', r);
+
+        @Controller('x') @Roles('admin') @UseGuards(RolesGuard)
+        class XController {
+          @Get('a') @Roles('user') a() {}
+          @Get('b') b() {}
+        }
+
+        // inside RolesGuard.canActivate(context):
+        const keys = [context.getHandler(), context.getClass()];
+        const first = this.reflector.getAllAndOverride('roles', keys);
+        const all = this.reflector.getAllAndMerge('roles', keys);
+    options:
+      - text: "Для `GET /x/a` змінна `first` дорівнює `['user']`: значення методу перекриває значення класу"
+        text_en: "For `GET /x/a` the variable `first` equals `['user']`: the method value overrides the class value"
+        correct: true
+      - text: "Для `GET /x/a` змінна `all` дорівнює `['user', 'admin']`: масиви методу й класу об'єднано"
+        text_en: "For `GET /x/a` the variable `all` equals `['user', 'admin']`: the method and class arrays are merged"
+        correct: true
+      - text: "Для `GET /x/b` обидві змінні дорівнюють `['admin']`: беруться метадані класу"
+        text_en: "For `GET /x/b` both variables equal `['admin']`: the class metadata is used"
+        correct: true
+      - text: "Для `GET /x/a` змінна `first` дорівнює `['user', 'admin']`, бо рівні об'єднуються"
+        text_en: "For `GET /x/a` the variable `first` equals `['user', 'admin']`, because the levels are merged"
+      - text: "Для `GET /x/b` змінна `first` дорівнює `undefined`: у методу немає метаданих"
+        text_en: "For `GET /x/b` the variable `first` equals `undefined`: the method has no metadata"
+    explanation: >
+      `getAllAndOverride` повертає перше визначене значення в порядку цілей (метод, потім клас), а `getAllAndMerge` об'єднує масиви. Для `b` метод метаданих не має, тому береться значення класу.
+    explanation_en: >
+      `getAllAndOverride` returns the first defined value in the order of targets (handler, then class), while `getAllAndMerge` merges the arrays. For `b` the method has no metadata, so the class value is used.
+    sources:
+      - https://docs.nestjs.com/guards#putting-it-all-together
+  - id: nestjs-020
+    level: middle
+    type: single
+    text: >
+      NestJS 12 у Kubernetes. Провайдер із `onModuleDestroy` закриває пул з'єднань з БД. У `main.ts` лише `NestFactory.create`
+      і `app.listen`. Під час rolling update Pod отримує `SIGTERM`. Що станеться з хуками завершення?
+    text_en: 'NestJS 12 in Kubernetes. A provider with `onModuleDestroy` closes the database connection pool. `main.ts` has only `NestFactory.create` and `app.listen`. During a rolling update the Pod receives `SIGTERM`. What happens to the shutdown hooks?'
+    options:
+      - text: "Їх не викличуть: реакцію на сигнали вмикає `app.enableShutdownHooks()`, якого немає"
+        text_en: "They will not run: reacting to signals is enabled by `app.enableShutdownHooks()`, which is missing"
+        correct: true
+      - text: "Nest сам перехопить `SIGTERM` і викличе `onModuleDestroy` та `onApplicationShutdown`"
+        text_en: "Nest intercepts `SIGTERM` itself and calls `onModuleDestroy` and `onApplicationShutdown`"
+      - text: "Викличеться лише `onApplicationShutdown`, а `onModuleDestroy` потребує окремого прапорця"
+        text_en: "Only `onApplicationShutdown` is called, while `onModuleDestroy` needs a separate flag"
+      - text: "Node дочекається завершення відкритих запитів і лише потім викличе хуки Nest"
+        text_en: "Node waits for open requests to finish and only then calls the Nest hooks"
+    explanation: >
+      Хуки завершення виконуються під час явного `app.close()` або, якщо ввімкнено `enableShutdownHooks()`, під час системних сигналів. Без цього `SIGTERM` завершує процес за типовою поведінкою Node, і пул не закривається коректно.
+    explanation_en: >
+      Shutdown hooks run on an explicit `app.close()` or, if `enableShutdownHooks()` is enabled, on system signals. Without it `SIGTERM` ends the process with the default Node behavior, and the pool is not closed cleanly.
+    sources:
+      - https://docs.nestjs.com/fundamentals/lifecycle-events#application-shutdown
+  - id: nestjs-021
+    level: senior
+    type: single
+    text: >
+      NestJS 12, багатоорендний застосунок на 10 клієнтів. Request-scoped провайдер `TenantConnection` читає заголовок `x-tenant-id`
+      і віддає з'єднання з БД цього клієнта. Від нього залежить більша частина сервісів, тому все піддерево залежностей
+      створюється на кожен запит, і затримка зростає. Що зі вбудованих засобів Nest зменшить витрати, зберігши окремий екземпляр піддерева на кожного клієнта?
+    text_en: 'NestJS 12, a multi-tenant application with 10 customers. The request-scoped provider `TenantConnection` reads the `x-tenant-id` header and returns that customer''s database connection. Most services depend on it, so the whole dependency subtree is created for every request and latency grows. Which built-in Nest mechanism reduces the cost while keeping a separate subtree instance for each customer?'
+    options:
+      - text: "Зареєструвати `ContextIdStrategy`, що групує запити за тенантом, і додати `durable: true` до `Scope.REQUEST`"
+        text_en: "Register a `ContextIdStrategy` that groups requests by tenant and add `durable: true` to `Scope.REQUEST`"
+        correct: true
+      - text: "Лише додати `durable: true` до провайдера: Nest сам згрупує запити за заголовком `x-tenant-id`"
+        text_en: "Just add `durable: true` to the provider: Nest groups requests by the `x-tenant-id` header on its own"
+      - text: "Перевести провайдер на `Scope.TRANSIENT`, бо тоді Nest створює по одному екземпляру на кожного тенанта"
+        text_en: "Switch the provider to `Scope.TRANSIENT`, because then Nest creates one instance per tenant"
+      - text: "Зробити провайдер singleton і тримати поточного тенанта в полі сервісу, яке оновлює кожен запит"
+        text_en: "Make the provider a singleton and keep the current tenant in a service field that every request updates"
+    explanation: >
+      Durable-провайдери дозволяють спільно використовувати піддерево залежностей для запитів з однаковою ознакою, яку визначає зареєстрована `ContextIdStrategy`; без стратегії групування немає. Поле в singleton змішало б тенантів між паралельними запитами, а `TRANSIENT` дає екземпляр на кожного споживача, а не на тенанта.
+    explanation_en: >
+      Durable providers let requests with the same attribute share a dependency subtree, and that attribute is defined by a registered `ContextIdStrategy`; without a strategy there is no grouping. A field in a singleton would mix tenants across concurrent requests, and `TRANSIENT` gives an instance per consumer, not per tenant.
+    sources:
+      - https://docs.nestjs.com/fundamentals/injection-scopes#durable-providers
+  - id: nestjs-022
+    level: senior
+    type: multiple
+    text: >
+      NestJS 12. Глобальний `@Catch()`-фільтр зареєстровано через `APP_FILTER`, а на двох маршрутах діє
+      `@UseFilters(MethodFilter)`. Які твердження про обробку винятків правильні?
+    text_en: 'NestJS 12. A global `@Catch()` filter is registered through `APP_FILTER`, and `@UseFilters(MethodFilter)` is applied on two routes. Which statements about exception handling are true?'
+    code:
+      lang: typescript
+      source: |
+        @Catch()                // global, via APP_FILTER
+        class AllFilter implements ExceptionFilter { catch(e, host) { /* reply 500 */ } }
+
+        @Catch(HttpException)   // on the route
+        class MethodFilter implements ExceptionFilter { catch(e, host) { /* reply 418 */ } }
+
+        @Get('f') @UseFilters(MethodFilter) f() { throw new HttpException('x', 400); }
+        @Get('e') @UseFilters(MethodFilter) e() { throw new Error('plain'); }
+    options:
+      - text: "`GET /f` обробляє лише `MethodFilter`, бо виняток не передається від фільтра до фільтра"
+        text_en: "`GET /f` is handled only by `MethodFilter`, because an exception is not passed from one filter to another"
+        correct: true
+      - text: "`GET /e` обробляє глобальний фільтр, бо `MethodFilter` ловить лише `HttpException` і його нащадків"
+        text_en: "`GET /e` is handled by the global filter, because `MethodFilter` catches only `HttpException` and its subclasses"
+        correct: true
+      - text: "`@Catch()` без аргументів перехоплює винятки будь-якого типу, а не лише `HttpException`"
+        text_en: "`@Catch()` without arguments catches exceptions of any type, not only `HttpException`"
+        correct: true
+      - text: "`GET /f` спершу обробляє `MethodFilter`, а потім виняток іде у глобальний фільтр як у ланцюжку"
+        text_en: "`GET /f` is first handled by `MethodFilter`, and then the exception goes to the global filter as in a chain"
+      - text: "`GET /e` лишиться без відповіді, бо `MethodFilter` приймає виняток, а відповісти не може"
+        text_en: "`GET /e` is left without a response, because `MethodFilter` takes over the exception but cannot reply"
+    explanation: >
+      Фільтри шукають знизу вгору (маршрут, контролер, глобальний), і перший, чий `@Catch` підходить за типом, обробляє виняток остаточно. Якщо тип не підходить, пошук іде далі, тому звичайна `Error` потрапляє до `@Catch()`. Ланцюжка не виходить: виняток між фільтрами не передається.
+    explanation_en: >
+      Filters are searched from the bottom up (route, controller, global), and the first one whose `@Catch` matches the type handles the exception for good. If the type does not match, the search moves on, so a plain `Error` reaches `@Catch()`. There is no chain: an exception is not passed between filters.
+    sources:
+      - https://docs.nestjs.com/faq/request-lifecycle#filters
+      - https://docs.nestjs.com/exception-filters#catch-everything
+  - id: nestjs-023
+    level: senior
+    type: single
+    text: >
+      NestJS 12. Контролер має interceptor, який через `catchError` рахує помилки для метрик і перекидає їх далі.
+      Глобальний `ValidationPipe` і `ParseIntPipe` активні. Які з трьох запитів interceptor побачить як помилку?
+    text_en: 'NestJS 12. A controller has an interceptor that counts errors for metrics through `catchError` and rethrows them. A global `ValidationPipe` and `ParseIntPipe` are active. Which of the three requests will the interceptor see as an error?'
+    code:
+      lang: typescript
+      source: |
+        @Controller('t') @UseInterceptors(MetricsInterceptor)
+        class TController {
+          @Get('g') @UseGuards(DenyGuard) g() {}          // guard throws ForbiddenException
+          @Get('p') p(@Query('n', ParseIntPipe) n: number) {}  // called with ?n=x
+          @Get('h') h() { throw new Error('boom'); }
+        }
+    options:
+      - text: "`/t/p` і `/t/h`: помилку пайпа й помилку обробника, але не відмову guard"
+        text_en: "`/t/p` and `/t/h`: the pipe error and the handler error, but not the guard rejection"
+        correct: true
+      - text: "Усі три: interceptor огортає весь конвеєр запиту, зокрема й guards"
+        text_en: "All three: the interceptor wraps the whole request pipeline, guards included"
+      - text: "Лише `/t/h`: пайпи, як і guards, виконуються до interceptor і поза його `Observable`"
+        text_en: "Only `/t/h`: pipes, like guards, run before the interceptor and outside its `Observable`"
+      - text: "`/t/g` і `/t/h`: guard кидає виняток уже всередині виклику `next.handle()`"
+        text_en: "`/t/g` and `/t/h`: the guard throws inside the `next.handle()` call"
+    explanation: >
+      Порядок такий: guards, потім перша половина interceptor, потім pipes, потім обробник. Відмова guard настає до входу в interceptor, тож його `catchError` не бачить. Пайпи й обробник працюють усередині `next.handle()`, тому їхні помилки проходять через оператор.
+    explanation_en: >
+      The order is: guards, then the first half of the interceptor, then pipes, then the handler. A guard rejection happens before the interceptor is entered, so its `catchError` does not see it. Pipes and the handler run inside `next.handle()`, so their errors pass through the operator.
+    sources:
+      - https://docs.nestjs.com/faq/request-lifecycle#summary
+      - https://docs.nestjs.com/interceptors#more-operators
+  - id: nestjs-024
+    level: senior
+    type: single
+    text: >
+      NestJS 12. `ExportService` має `Scope.REQUEST`, відкриває з'єднання з брокером в `onModuleInit` і закриває його в `onModuleDestroy`.
+      Після релізу з'являються неочищені з'єднання. Що правильно про ці хуки й як це виправити?
+    text_en: 'NestJS 12. `ExportService` has `Scope.REQUEST`, opens a broker connection in `onModuleInit` and closes it in `onModuleDestroy`. After a release, unreleased connections appear. What is true about these hooks and how do you fix it?'
+    options:
+      - text: "Для request-scoped класів хуки життєвого циклу не викликаються; з'єднанням має володіти singleton-провайдер"
+        text_en: "Lifecycle hooks are not triggered for request-scoped classes; the connection should be owned by a singleton provider"
+        correct: true
+      - text: "`onModuleInit` викликається на кожен запит, а `onModuleDestroy` лише під час `app.close()`, тож треба додати `enableShutdownHooks()`"
+        text_en: "`onModuleInit` is called for every request, while `onModuleDestroy` only runs on `app.close()`, so you need to add `enableShutdownHooks()`"
+      - text: "Обидва хуки викликаються на кожен запит, тому причина в тому, що не вмикали `durable: true`"
+        text_en: "Both hooks are called for every request, so the cause is that `durable: true` was not enabled"
+      - text: "Обидва хуки викликаються один раз для першого запиту, а наступні запити використовують те саме з'єднання"
+        text_en: "Both hooks are called once for the first request, and later requests reuse the same connection"
+    explanation: >
+      Request-scoped класи створюються на кожен запит і не прив'язані до життєвого циклу застосунку, тому Nest не запускає для них `onModuleInit`/`onModuleDestroy`. Ресурси відкривають і закривають у singleton-провайдері, а request-scoped сервіс бере їх звідти.
+    explanation_en: >
+      Request-scoped classes are created for each request and are not tied to the application lifecycle, so Nest does not run `onModuleInit`/`onModuleDestroy` for them. Resources are opened and closed in a singleton provider, and the request-scoped service takes them from there.
+    sources:
+      - https://docs.nestjs.com/fundamentals/lifecycle-events
