@@ -19,8 +19,11 @@ public interface IAccountRepository
 
     void RemoveSessions(IEnumerable<UserSession> sessions);
 
-    /// <summary>Writes the tracked changes in one transaction.</summary>
-    Task SaveChangesAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Writes the tracked changes in one transaction. A concurrent request that took a unique key or removed a row
+    /// being changed is not an exception: nothing is written, the tracked changes are dropped, and the result is false.
+    /// </summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>The session with this token hash, untracked; null when there is none.</summary>
     Task<UserSession?> FindSessionAsync(byte[] tokenHash, CancellationToken cancellationToken);

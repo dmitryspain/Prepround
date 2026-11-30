@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Prepround.Application.Accounts;
 using Prepround.Domain.Accounts;
 
@@ -32,7 +33,24 @@ public sealed class AccountRepository : IAccountRepository
 
     public void RemoveSessions(IEnumerable<UserSession> sessions) => _context.UserSessions.RemoveRange(sessions);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        // A concurrency exception: a row this request updates or deletes (a stale session, the user) is already gone.
+        catch (DbUpdateException exception)
+            when (exception is DbUpdateConcurrencyException
+                  || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Nothing was written: the transaction of SaveChanges rolled back. Dropping the tracked rows lets the
+            // caller start over with what the other request wrote.
+            _context.ChangeTracker.Clear();
+            return false;
+        }
+    }
 
     /// <summary>Untracked: the per-request write goes through <see cref="TouchSessionAsync"/>.</summary>
     public Task<UserSession?> FindSessionAsync(byte[] tokenHash, CancellationToken cancellationToken) =>
@@ -60,26 +78,27 @@ public sealed class AccountRepository : IAccountRepository
             .Where(user => user.Id == userId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
 
-    /// <summary>The earliest identity names the provider: today every user has exactly one.</summary>
+    /// <summary>
+    /// The earliest identity names the provider: today every user has exactly one. One statement, so an account deleted
+    /// meanwhile reads as gone instead of as a user without an identity.
+    /// </summary>
     public async Task<AccountSummary?> GetSummaryAsync(Guid userId, CancellationToken cancellationToken)
     {
         var user = await _context.Users.AsNoTracking()
             .Where(user => user.Id == userId)
-            .Select(user => new { user.CreatedAt })
+            .Select(user => new
+            {
+                user.CreatedAt,
+                Provider = _context.UserIdentities
+                    .Where(identity => identity.UserId == user.Id)
+                    .OrderBy(identity => identity.CreatedAt)
+                    .ThenBy(identity => identity.Provider)
+                    .Select(identity => identity.Provider)
+                    .FirstOrDefault(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
-        if (user is null)
-        {
-            return null;
-        }
 
-        var provider = await _context.UserIdentities.AsNoTracking()
-            .Where(identity => identity.UserId == userId)
-            .OrderBy(identity => identity.CreatedAt)
-            .ThenBy(identity => identity.Provider)
-            .Select(identity => identity.Provider)
-            .FirstAsync(cancellationToken);
-
-        return new AccountSummary(user.CreatedAt, provider);
+        return user?.Provider is { } provider ? new AccountSummary(user.CreatedAt, provider) : null;
     }
 
     public async Task<IReadOnlyList<TestResult>> GetResultsAsync(Guid userId, CancellationToken cancellationToken) =>

@@ -867,7 +867,9 @@
 - **Поза скоупом:** результати й «бачені» (PRP-052), фронт (PRP-053), GitHub / passkeys, ролі в API (лише колонка).
 
 ### PRP-052 · Історія в акаунті на API: `/api/me/results`, `/api/me/seen`, «бачені» в `POST /api/tests`
-- **Статус:** in-progress
+- **Статус:** done
+- **Результат (2026-11-30):** PASS з 1 кола (tester перервано лімітом, продовжено); тести: total 610 / failed 0 (+49), `grading.spec.ts` 20 passed; мутації 4/4. Хвости PRP-051 (1)–(3) закрито й закріплено тестами.
+- **Хвости:** до PRP-054 вирішити `finishedAt` (`+00:00` з бекенду vs `Z` у `HistoryEntry` фронту) — нормалізувати в `api.service.ts` або віддавати `Z`; у spec 5.6 внести `{results:[…]}`, `{saved, skipped}`, коди `Results.*`/`Seen.*` (разом із 5.4–5.5 з PRP-051); 413 перевіряється лише в Kestrel; тестовий хелпер `AccountTestApi` чистить пул Npgsql (інакше `max_connections`). Звіти: `reports/PRP-052-{coder,tester}.md`.
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend

@@ -41,13 +41,24 @@ public sealed class SignInWithGoogleHandler : ICommandHandler<SignInWithGoogleCo
         }
 
         var now = _timeProvider.GetUtcNow();
-        var user = await _repository.FindUserByIdentityAsync(IdentityProviders.Google, subject.Value, cancellationToken);
+
+        // Two first sign-ins with the same sub at once (two tabs) both find no user, and the identity key rejects the
+        // second insert; that request then starts over and signs in to the account the other one created.
+        return await TrySignInAsync(subject.Value, now, cancellationToken)
+               ?? await TrySignInAsync(subject.Value, now, cancellationToken)
+               ?? throw new InvalidOperationException("The sign-in lost a unique-key race twice in a row.");
+    }
+
+    /// <returns>Null when a concurrent request took a unique key first; nothing was written then.</returns>
+    private async Task<SignInResponse?> TrySignInAsync(string subject, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var user = await _repository.FindUserByIdentityAsync(IdentityProviders.Google, subject, cancellationToken);
         if (user is null)
         {
             // Version 7: time-ordered ids keep the primary key index compact.
             user = new User(Guid.CreateVersion7(now), now);
             _repository.AddUser(user);
-            _repository.AddIdentity(new UserIdentity(IdentityProviders.Google, subject.Value, user.Id, now));
+            _repository.AddIdentity(new UserIdentity(IdentityProviders.Google, subject, user.Id, now));
         }
         else
         {
@@ -61,7 +72,10 @@ public sealed class SignInWithGoogleHandler : ICommandHandler<SignInWithGoogleCo
         _repository.AddSession(session);
 
         // The user, the identity and the session are written in one transaction.
-        await _repository.SaveChangesAsync(cancellationToken);
+        if (!await _repository.TrySaveChangesAsync(cancellationToken))
+        {
+            return null;
+        }
 
         return new SignInResponse(token, session.ExpiresAt, new SignedInUser(user.CreatedAt));
     }

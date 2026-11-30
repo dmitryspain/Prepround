@@ -60,6 +60,24 @@ public sealed class TestGenerationRepository : ITestGenerationRepository
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>A semi-join on the questions of the topics, so the account's other seen ids never leave the database.</summary>
+    public async Task<IReadOnlyList<string>> GetSeenQuestionIdsAsync(
+        Guid userId,
+        string fieldId,
+        IReadOnlyCollection<string> topicIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = topicIds.ToArray();
+
+        return await _context.UserSeenQuestions.AsNoTracking()
+            .Where(seen => seen.UserId == userId
+                           && _context.Questions.Any(question => question.Id == seen.QuestionId
+                                                                 && question.FieldId == fieldId
+                                                                 && ids.Contains(question.TopicId)))
+            .Select(seen => seen.QuestionId)
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>One query for all the picked questions, so a test of 100 questions costs no more round trips than one of 10.</summary>
     public async Task<IReadOnlyList<QuestionTranslation>> GetTranslationsAsync(
         IReadOnlyCollection<string> questionIds,

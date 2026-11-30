@@ -20,6 +20,13 @@ public sealed record GenerateTestQuery(
     /// </summary>
     [JsonIgnore]
     public string? Language { get; init; }
+
+    /// <summary>
+    /// The signed-in user, set by the controller from a valid session and never read from the body; null for an
+    /// anonymous request. The account's seen questions then join <see cref="ExcludeQuestionIds"/> (ADR 007, section 5).
+    /// </summary>
+    [JsonIgnore]
+    public Guid? UserId { get; init; }
 }
 
 /// <param name="Count">Questions to take from the topic; a missing value binds as 0 and fails as too small.</param>

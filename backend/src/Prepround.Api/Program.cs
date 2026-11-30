@@ -67,7 +67,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors();
-// Before the rate limiter: the account policy counts requests per user id.
+// Before the rate limiter: the account policy counts requests per user id. Which endpoints look the session up is
+// decided by SessionAuthenticationHandler, not by a branch here: without this call on the app itself WebApplication
+// would add its own UseAuthentication for every request.
 app.UseAuthentication();
 // After CORS: the CORS middleware answers preflight requests itself, so they never spend rate-limit permits,
 // and a 429 still carries Access-Control-Allow-Origin, so the browser lets the frontend read it.

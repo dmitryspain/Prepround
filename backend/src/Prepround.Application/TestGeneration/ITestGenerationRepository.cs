@@ -27,6 +27,15 @@ public interface ITestGenerationRepository
     Task<IReadOnlyList<Question>> GetQuestionsAsync(IReadOnlyCollection<string> questionIds, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Ids of the user's seen questions (ADR 007, section 5) among the questions of the topics of the field, active or not.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetSeenQuestionIdsAsync(
+        Guid userId,
+        string fieldId,
+        IReadOnlyCollection<string> topicIds,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Translations of the picked questions to a translation language, untracked, in no particular order; a question
     /// without one is absent. Read in one go for the picked questions only, never for the whole topic.
     /// </summary>

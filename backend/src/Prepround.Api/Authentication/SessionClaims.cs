@@ -12,6 +12,10 @@ public static class SessionClaims
         Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
                    ?? throw new InvalidOperationException("The request is not authenticated by the Session scheme."));
 
+    /// <summary>The account id when the request carried a valid session; null for an anonymous one.</summary>
+    public static Guid? FindUserId(this ClaimsPrincipal user) =>
+        user.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId ? Guid.Parse(userId) : null;
+
     /// <summary>The id of the session the request came with; only for requests that passed <c>[Authorize]</c>.</summary>
     public static Guid GetSessionId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(SessionId)

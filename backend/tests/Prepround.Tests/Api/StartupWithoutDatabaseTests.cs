@@ -40,6 +40,27 @@ public class StartupWithoutDatabaseTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("Bearer some-token")]
+    [InlineData("Bearer ")]
+    [InlineData("Basic dXNlcjpwYXNz")]
+    public async Task Health_with_an_authorization_header_never_looks_up_a_session_in_the_unreachable_database(string authorization)
+    {
+        // PRP-051 tail (1): only endpoints with [Authorize] or [OptionalSession] read the session from the database.
+        const string unreachable = "Host=127.0.0.1;Port=1;Database=prepround;Username=prepround;Password=prepround;Timeout=1";
+        await using var factory = ApiFactory.Create(settings: new Dictionary<string, string?>
+        {
+            [ApiFactory.ConnectionStringKey] = unreachable,
+        });
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+        request.Headers.TryAddWithoutValidation("Authorization", authorization);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task Health_is_ok_in_production_without_database()
     {

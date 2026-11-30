@@ -295,6 +295,60 @@ public class GenerateTestHandlerTests
     }
 
     [Fact]
+    public async Task Seen_questions_of_the_account_are_excluded_like_the_body_ones_and_merge_with_them()
+    {
+        // alpha on the high level: 12 questions; 4 excluded by the body, 4 by the account, 2 by both. 6 stay unseen.
+        var body = Enumerable.Range(1, 4).Select(index => (string?)$"alpha-b-{index:00}").ToList();
+        var account = Enumerable.Range(3, 4).Select(index => $"alpha-b-{index:00}").ToList();
+        var unseen = Enumerable.Range(7, 6).Select(index => $"alpha-b-{index:00}").ToList();
+        var userId = Guid.NewGuid();
+
+        foreach (var seed in Enumerable.Range(1, 20))
+        {
+            var repository = Repository(alphaLevels: [High]);
+            repository.Seen.AddRange(account);
+
+            var result = await Handle(
+                Query(levels: [High], topics: [("alpha", 6)]) with { ExcludeQuestionIds = body, UserId = userId },
+                repository,
+                seed);
+
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+            Assert.Equal(unseen, result.Value.Questions.Select(question => question.Id).Order());
+            var load = Assert.Single(repository.SeenLoads);
+            Assert.Equal((userId, FieldId), (load.UserId, load.FieldId));
+            Assert.Equal(["alpha"], load.TopicIds);
+        }
+    }
+
+    [Fact]
+    public async Task Anonymous_request_never_reads_seen_questions()
+    {
+        var repository = Repository();
+        repository.Seen.AddRange(repository.Questions.Select(question => question.Id));
+
+        var result = await Handle(Query(), repository);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(repository.SeenLoads);
+    }
+
+    [Fact]
+    public async Task Limit_of_10_000_is_on_the_body_only_account_seen_ids_on_top_do_not_fail()
+    {
+        var repository = Repository();
+        repository.Seen.AddRange(Enumerable.Range(0, 5_000).Select(index => $"seen-{index}"));
+        var body = Enumerable.Range(0, 10_000).Select(index => (string?)$"x-{index}").ToList();
+
+        var passed = await Handle(Query() with { ExcludeQuestionIds = body, UserId = Guid.NewGuid() }, repository);
+        var failed = await Handle(
+            Query() with { ExcludeQuestionIds = body.Append("x-last").ToList(), UserId = Guid.NewGuid() }, repository);
+
+        Assert.True(passed.IsSuccess, passed.IsFailure ? passed.Error.Message : null);
+        Assert.Equal(GenerateTestErrors.TooManyExcludedCode, failed.Error.Code);
+    }
+
+    [Fact]
     public async Task Cancellation_token_reaches_every_repository_call()
     {
         using var cts = new CancellationTokenSource();
@@ -303,6 +357,19 @@ public class GenerateTestHandlerTests
         await new GenerateTestHandler(repository, new Random(1)).Handle(Query(), cts.Token);
 
         Assert.Equal(3, repository.Tokens.Count);
+        Assert.All(repository.Tokens, token => Assert.Equal(cts.Token, token));
+    }
+
+    [Fact]
+    public async Task Cancellation_token_reaches_the_seen_lookup_of_a_signed_in_request()
+    {
+        using var cts = new CancellationTokenSource();
+        var repository = Repository();
+
+        await new GenerateTestHandler(repository, new Random(1)).Handle(Query() with { UserId = Guid.NewGuid() }, cts.Token);
+
+        Assert.Single(repository.SeenLoads);
+        Assert.Equal(4, repository.Tokens.Count);
         Assert.All(repository.Tokens, token => Assert.Equal(cts.Token, token));
     }
 
@@ -510,6 +577,20 @@ internal sealed class FakeTestGenerationRepository(Field field) : ITestGeneratio
                 $"Explanation of {id}",
                 DateTimeOffset.UnixEpoch));
         }
+    }
+
+    /// <summary>What <see cref="GetSeenQuestionIdsAsync"/> returns for any user: the account's seen ids, as the database gives them.</summary>
+    public List<string> Seen { get; } = [];
+
+    /// <summary>Every <see cref="GetSeenQuestionIdsAsync"/> call: for which user, field and topics.</summary>
+    public List<(Guid UserId, string FieldId, IReadOnlyList<string> TopicIds)> SeenLoads { get; } = [];
+
+    public Task<IReadOnlyList<string>> GetSeenQuestionIdsAsync(
+        Guid userId, string fieldId, IReadOnlyCollection<string> topicIds, CancellationToken cancellationToken)
+    {
+        Tokens.Add(cancellationToken);
+        SeenLoads.Add((userId, fieldId, topicIds.ToList()));
+        return Task.FromResult<IReadOnlyList<string>>(Seen.ToList());
     }
 
     public void Deactivate(params string[] ids)

@@ -96,6 +96,14 @@ public sealed class GenerateTestHandler : IQueryHandler<GenerateTestQuery, Gener
         }
 
         var excluded = (query.ExcludeQuestionIds ?? []).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+        // Signed in: the account's seen questions count as excluded too. Not under the limit above, which is on the body.
+        if (query.UserId is { } userId)
+        {
+            excluded.UnionWith(await _repository.GetSeenQuestionIdsAsync(
+                userId, field.Field.Id, topics.Value.Select(topic => topic.Topic.Id).ToList(), cancellationToken));
+        }
+
         var picks = topics.Value
             .Select(topic => new TopicPick(
                 available[topic.Topic.Id]
