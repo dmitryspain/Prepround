@@ -110,6 +110,27 @@ public class CorsTests
         Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 
+    [Theory]
+    [InlineData("/api/tests")]
+    [InlineData("/api/me/results")]
+    public async Task Preflight_for_json_post_with_authorization_is_allowed(string path)
+    {
+        // PRP-054: signed in, the front sends Bearer on POST /api/tests (spec 5.2) and POST /api/me/results (spec 5.6).
+        await using var factory = ApiFactory.Create();
+        using var client = factory.CreateClient();
+        using var request = Preflight(FrontendDevOrigin, "POST", path);
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(FrontendDevOrigin, AllowOrigin(response));
+        Assert.Contains("POST", HeaderValues(response, "Access-Control-Allow-Methods"), StringComparer.OrdinalIgnoreCase);
+        var allowed = HeaderValues(response, "Access-Control-Allow-Headers");
+        Assert.Contains("authorization", allowed, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("content-type", allowed, StringComparer.OrdinalIgnoreCase);
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
     private static HttpRequestMessage Preflight(string origin, string method, string path = "/api/health")
     {
         var request = new HttpRequestMessage(HttpMethod.Options, path);
