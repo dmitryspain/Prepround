@@ -38,7 +38,7 @@
 
 1. Фронт **ліниво** вантажить `https://accounts.google.com/gsi/client` лише тоді, коли людина відкриває вхід (кнопка «Увійти» на `/settings` або в шапці). Хто не входить, той Google-скрипт не завантажує, і Google про візит не дізнається.
 2. Кнопка «Sign in with Google» (режим popup / JS callback, FedCM) → `credential` (ID token, JWT) → `POST /api/auth/google { "credential": "…" }`.
-3. API перевіряє ID token: підпис за JWKS Google (OIDC discovery `https://accounts.google.com/.well-known/openid-configuration`, кеш ключів за `Cache-Control`), `iss` ∈ {`accounts.google.com`, `https://accounts.google.com`}, `aud` = `Auth:Google:ClientId`, `exp` не минув (допуск 2 хв), `sub` непорожній. **Ідентифікатор — `sub`, не email** (email може змінюватись; так радить Google).
+3. API перевіряє ID token: підпис за JWKS Google (OIDC discovery `https://accounts.google.com/.well-known/openid-configuration`; ключі кешує `ConfigurationManager<OpenIdConnectConfiguration>` з налаштуваннями за замовчуванням: автооновлення раз на 12 год і негайний `RequestRefresh` для невідомого `kid`, частоту якого обмежує сама бібліотека. `Cache-Control` бібліотека не читає; ротацію ключів Google це покриває, уточнено 2026-11-30 після PRP-051), `iss` ∈ {`accounts.google.com`, `https://accounts.google.com`}, `aud` = `Auth:Google:ClientId`, `exp` не минув (допуск 2 хв), `sub` непорожній. **Ідентифікатор — `sub`, не email** (email може змінюватись; так радить Google).
 4. API знаходить або створює користувача й видає **власний сесійний токен**: 32 випадкові байти (`RandomNumberGenerator`), base64url. У БД лежить лише SHA-256 від токена. Відповідь: `{ "token": "…", "expiresAt": "…", "user": { "createdAt": "…" } }`.
 5. Фронт тримає токен у `localStorage` під ключем `prepround.auth.v1` (через `core/storage.ts`) разом з ім'ям і email для показу, які він сам розкодував із `credential`. **На сервер ім'я та email не потрапляють.** `ApiService` додає `Authorization: Bearer <token>` до запитів `/api/me/*` і `POST /api/tests`.
 6. Термін: сесія живе 60 днів від останнього використання (`last_used_at` оновлюється не частіше разу на добу), не більше 10 сесій на користувача (найстаріша видаляється). Вихід — `DELETE /api/auth/session` видаляє рядок. `401` від API → фронт стирає `prepround.auth.v1` і показує «Сесія закінчилась, увійдіть знову».
@@ -78,7 +78,7 @@
 2. «Перенести»: `POST /api/me/seen` (усі id, ≤ 10 000), потім `POST /api/me/results` пачками до 50 записів. Сервер ідемпотентний за (`UserId`, `ClientId`): повтор після обриву (холодний старт Render ~25 с) дублікатів не дає. Після успіху всіх пачок фронт видаляє локальні `history.v1` і `seen.v1`.
 3. «Не зараз»: локальні дані лишаються, а в `prepround.auth.v1` ставиться позначка «питали», щоб не питати щоразу; кнопка «Перенести з цього пристрою» лишається на `/settings`.
 4. Поки людина в акаунті, джерело історії й «вже бачених» — сервер. Завершений тест спершу кладеться в `prepround.outbox.v1`, потім іде `POST /api/me/results`; невдача → повтор при наступному відкритті сайту чи вході. Після виходу видно лише локальні дані цього пристрою (якщо їх не переносили).
-5. **«Вже бачені» для входу:** `POST /api/tests` з дійсним Bearer сам додає `UserSeenQuestions` вибраних тем до `excludeQuestionIds`; клієнт в акаунті шле `[]`. Недійсний або прострочений токен у `POST /api/tests` ігнорується (тест не має падати через вхід), а `/api/me/*` з ним дають `401`. Збереження результату додає його питання в `UserSeenQuestions`.
+5. **«Вже бачені» для входу:** `POST /api/tests` з дійсним Bearer сам додає `UserSeenQuestions` вибраних тем до `excludeQuestionIds`; клієнт в акаунті шле лише id питань із результатів, що ще чекають у `prepround.outbox.v1` (зазвичай `[]`; уточнено 2026-11-30, PRP-054). Недійсний або прострочений токен у `POST /api/tests` ігнорується (тест не має падати через вхід), а `/api/me/*` з ним дають `401`. Збереження результату додає його питання в `UserSeenQuestions`.
 6. «Очистити історію» в акаунті — `DELETE /api/me/results` (результати й «вже бачені», як spec 3.5).
 
 ## 6. Що стає з «відповіді перевіряє клієнт»
@@ -113,7 +113,7 @@
   - `account` — усі `/api/me/*` і `DELETE /api/auth/session`: 60/хв на id користувача (після автентифікації; для анонімного — IP);
   - `tests` — без змін, 30/хв на IP;
   - тіло: 1 МБ (наявний ліміт), пачка `results` ≤ 50, `seen` ≤ 10 000 id.
-- **CSP** (`PreproundWeb/public/_headers`): `script-src 'self' https://accounts.google.com/gsi/client https://static.cloudflareinsights.com`, `connect-src 'self' https://prepround-api.onrender.com https://accounts.google.com/gsi/ https://cloudflareinsights.com`, `frame-src https://accounts.google.com/gsi/`, `style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style` (список з документації GIS, звірити в картці). `theme-init.js` уже окремим файлом (knowledge, «Оформлення»), тож `'unsafe-inline'` для скриптів не треба.
+- **CSP** (`PreproundWeb/public/_headers`): `script-src 'self' https://accounts.google.com/gsi/client https://static.cloudflareinsights.com`, `connect-src 'self' https://prepround-api.onrender.com https://accounts.google.com/gsi/ https://cloudflareinsights.com`, `frame-src https://accounts.google.com/gsi/`, `style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style` (список з документації GIS, звірити в картці). `theme-init.js` уже окремим файлом (knowledge, «Оформлення»), тож `'unsafe-inline'` для скриптів не треба. **Але** збірка Angular з `inlineCritical` (beasties) кладе в `index.html` inline-`<script>`, який перемикає `media` основного CSS з `print` на `all` (перевірено на `dist/web/browser/index.html` 2026-11-30). Під `script-src 'self'` його заблоковано, і сайт лишиться без основних стилів. Тому PRP-053 вимикає `inlineCritical` в `angular.json`, а не додає хеш. Список доменів GIS звірено з developers.google.com/identity/gsi/web/guides/get-google-api-clientid 2026-11-30; COOP не задаємо (з FedCM не потрібен).
 
 ## 9. Аналітика відвідувань і завершених тестів (без прив'язки до входу)
 
@@ -132,10 +132,12 @@
 2. PRP-056 (власник, аналітика) — будь-коли після схвалення.
 3. PRP-049 (`/privacy`) і PRP-048 (власник: OAuth-клієнт у статусі Testing, Search Console). Google вимагає адресу політики ще до публікації застосунку.
 4. PRP-050 → PRP-051 → PRP-052 (бекенд).
-5. PRP-053 → PRP-054 (фронт). **Кнопка входу ховається, доки `googleClientId` в `environment.production.ts` дорівнює `null`** (правило 32: увімкнення — окремий перемикач, а не порядок push).
+5. PRP-053 → PRP-054 → PRP-057 (фронт). **Кнопка входу ховається, доки `googleClientId` в `environment*.ts` порожній (`''`)** (правило 32: увімкнення — окремий перемикач, а не порядок push).
 6. PRP-055 (власник, прод): міграція й роль у Neon → змінна Render → push бекенду → `curl` → `googleClientId` у прод-environment → push фронту → вхід із двох пристроїв.
 
 ## 11. Що змінити в spec і CLAUDE.md після схвалення (PM пропонує, головна сесія вносить)
+
+> **2026-11-30:** PM підготував усі правки нижче разом із контрактом PRP-051/052 (spec 3.5, 3.8, 5, 5.2–5.6, 6; CLAUDE.md) патчем `backend/.claude/reports/stage6-spec-claude.patch`; головна сесія застосовує `git apply`. Рішення про дати: API віддає ISO 8601 з `+00:00`, а фронт нормалізує `finishedAt` у `api.service.ts` до `toISOString()` (`Z`), PRP-054.
 
 - **spec 3.5:** заголовок «(лише на пристрої)» → «на пристрої або в акаунті»; абзац про вхід, джерело даних, перенесення, outbox; «Очистити історію» в акаунті стирає серверні дані.
 - **spec, новий 3.8 «Акаунт (необов'язковий)»:** вхід Google, що зберігається, вихід, видалення, експорт, `/privacy`, 401 → вихід.

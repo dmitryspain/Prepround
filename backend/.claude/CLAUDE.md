@@ -3,7 +3,7 @@
 Тести для підготовки до співбесід. Людина вибирає напрям, стек, рівні, кількість питань і розподіл по темах, проходить тест із таймером і бачить, які теми провисають. Живе на **https://prepround.pages.dev** (API — `prepround-api.onrender.com`, БД — Neon), українською й англійською.
 
 - Специфікація (джерело правди для поведінки): `backend/.claude/pm/spec.md`.
-- Рішення (ADR): `backend/.claude/pm/decisions/` — 001 стек і архітектура, 002 формат контенту, 003 фронт в окремому репо, 004 джерела контенту, 005 деплой, 006 дві мови.
+- Рішення (ADR): `backend/.claude/pm/decisions/` — 001 стек і архітектура, 002 формат контенту, 003 фронт в окремому репо, 004 джерела контенту, 005 деплой, 006 дві мови, 007 акаунти.
 - Беклог: `backend/.claude/pm/backlog.md` (виконані картки — `backlog-archive.md`).
 - **Головна сесія** (не субагенти) веде роботу за `backend/.claude/pm/process.md`: «погнали», хвилі, деплой, git, економія токенів. Субагентам цей файл читати не треба.
 
@@ -23,14 +23,14 @@
 - Каталог: галузь (IT) → шкала рівнів → напрями (Backend, Frontend, DevOps) → стеки. Стек — лише набір тем за замовчуванням (у кожної спільної теми є ще стек з неї самої); тему можна додати будь-яку. Теми належать галузі, не стеку.
 - **Рівні — дані, не код:** шкалу задає `field.yaml`; назв рівнів у коді немає.
 - Тест: рівні, 1–100 питань (за замовчуванням 20, автозниження до доступних), розподіл по темах (максимум теми = активні питання на вибраних рівнях мовою сайту), таймер 60 с × питання. `single` — 1 правильний, `multiple` — ≥ 2, зараховуємо лише повністю правильну відповідь. Варіанти перемішуються, пояснення обов'язкове. «Перевірити» показує правильні варіанти й блокує відповідь.
-- Реєстрації немає: історія й «вже бачені» — на пристрої. Відповіді перевіряє клієнт (рішення 001).
+- Вхід необов'язковий (Google, ADR 007): без нього історія й «вже бачені» — на пристрої, з ним — в акаунті на сервері (spec 3.8, 5.4–5.6). Відповіді перевіряє клієнт (рішення 001); результат, збережений в акаунті, сервер перераховує сам.
 - Контент пише `content-author` за офіційною документацією (рішення 004); застосунок читає питання лише з БД, куди їх кладе `ContentTool import` (рішення 002).
 - Дві мови (ADR 006): інтерфейс і контент uk/en, мова контенту — `?lang=` в API; англійський тест бере лише перекладені питання.
 
 ## Архітектура бекенду
 
 Clean Architecture, CQRS-хендлери без MediatR, стандартний DI (рішення 001).
-- `Prepround.Domain` — сутності й `Result`/`Error`; `Prepround.Application` — запити/команди/хендлери (`Abstractions/Messaging`), вибір питань, валідація контенту, абстракції репозиторіїв; `Prepround.Infrastructure` — EF Core + Npgsql, міграції, репозиторії, YAML, імпорт; `Prepround.Api` — тонкі контролери, CORS, rate limiting; `Prepround.ContentTool` — `validate` / `import`.
+- `Prepround.Domain` — сутності й `Result`/`Error`; `Prepround.Application` — запити/команди/хендлери (`Abstractions/Messaging`), вибір питань, валідація контенту, абстракції репозиторіїв; `Prepround.Infrastructure` — EF Core + Npgsql, міграції, репозиторії, YAML, імпорт; `Prepround.Api` — тонкі контролери, CORS, rate limiting, автентифікація `Session` (Bearer; БД питає лише на ендпоінтах з `[Authorize]` / `[OptionalSession]`); `Prepround.ContentTool` — `validate` / `import`.
 - `tests/Prepround.Tests`: xUnit v3, ручні фейки без мок-бібліотек, інтеграційні — `WebApplicationFactory` + Testcontainers.
 
 ## Конвенції
@@ -38,15 +38,15 @@ Clean Architecture, CQRS-хендлери без MediatR, стандартний
 - Хендлер повертає `Result` / `Result<T>`; помилка `new Error("Area.Code", "Повідомлення українською.")`. Нова фіча = `XxxQuery`/`XxxCommand` (record) + `XxxHandler` у папці фічі + тонкий екшен. Залежності — через конструктор у `private readonly _name`.
 - Коментарі й XML-doc англійською, коротко, «чому». Тексти інтерфейсу — лише в `PreproundWeb/src/app/core/i18n/messages/` (uk, en); `Error.Message` і повідомлення ContentTool українською (для розробника).
 - **Нічого з каталогу не хардкодимо:** у `src` обох репо немає `junior`, `middle`, `dotnet`, `ef-core` тощо як ідентифікаторів.
-- Id контенту стабільні й не перевикористовуються; зникле питання імпорт деактивує. Випадковість — лише через шов з DI. Час — UTC (`timestamptz`). Акаунтів і персональних даних немає.
-- **Секрети** лише в user-secrets / змінних середовища (виняток: dev-рядок локального `prepround-postgres` в `appsettings.Development.json`). Агенти до Neon не ходять; прод перевіряють лише `curl` до публічних адрес.
+- Id контенту стабільні й не перевикористовуються; зникле питання імпорт деактивує. Випадковість — лише через шов з DI. Час — UTC (`timestamptz`). Персональних даних мінімум: на сервері лише Google `sub` і результати тестів; email, ім'я й IP не зберігаємо. Нова таблиця = гранти в `backend/deploy/neon-app-role.sql` (тест це перевіряє).
+- **Секрети** лише в user-secrets / змінних середовища (виняток: dev-рядок локального `prepround-postgres` в `appsettings.Development.json`). На Render — рядок ролі `prepround_app` (каталог лише `SELECT`, таблиці акаунтів — запис). `Auth:Google:ClientId` не секрет: лежить в `appsettings.Production.json`, порожній = вхід вимкнено (`503 Auth.SignInDisabled`). Агенти до Neon не ходять; прод перевіряють лише `curl` до публічних адрес.
 - Схему БД змінюємо лише новою EF-міграцією, старі не редагуємо. Пакети — лише дозволені карткою або рішенням 001; версії NuGet лише в `Directory.Packages.props`; `backend/nuget.config` не прибирати.
 
 ## Фронтенд (`PreproundWeb`, шляхи від його кореня; там свій CLAUDE.md)
 
 - Angular 22: standalone, сигнали, zoneless, Vitest, SCSS; без NgRx і UI-бібліотек. Кольори лише через токени тем (`var(--…)`); `matchMedia` — через токен `MEDIA`; верстка спершу під телефон.
 - HTTP і маппінг DTO — лише `core/api.service.ts`, моделі — `core/models.ts`; адреса API — токен `API_BASE_URL` (`environment.ts` / `environment.production.ts`). `ApiService` сам додає `lang`.
-- Локальні дані — лише через `core/storage.ts` (ключі `prepround.history.v1`, `prepround.prefs.v1`). Мову пише лише `PrefsService`; `navigator.languages` — через `BROWSER_LANGUAGES`.
+- Локальні дані — лише через `core/storage.ts` (ключі `prepround.history.v1`, `prepround.seen.v1`, `prepround.prefs.v1`, `prepround.auth.v1`, `prepround.outbox.v1`). Bearer додає лише `ApiService`; скрипт Google (GIS) вантажиться ліниво через DI-шов; порожній `googleClientId` в environment = входу в UI немає. Мову пише лише `PrefsService`; `navigator.languages` — через `BROWSER_LANGUAGES`.
 - Текст контенту не вставляємо через `[innerHTML]`; inline-код рендерить pipe, що спершу екранує.
 - **Правило контракту (рішення 003):** зміна ендпоінта/DTO/формату в тій самій картці оновлює бекенд і `api.service.ts`/`models.ts`; джерело — spec, розділ 5. Tester проганяє тести обох репо.
 

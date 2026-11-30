@@ -30,11 +30,23 @@
 - **PRP-035 у проді (2026-11-26):** логотип під час тесту веде на `/` з підтвердженням виходу; клітинки таблиці без номера й легенди, «N питань».
 - **PRP-034 у проді (2026-11-26):** головна `/` і налаштування `/setup` на окремих сторінках, вибір стеку кліком, перемикач мови з макета, за замовчуванням Aurora + акцент 350.
 - **PRP-033 у проді (2026-11-26):** міграцію `CatalogIcons` і значення icon/symbol застосовано в Neon через SQL Editor (без прод-імпорту — інших змін контенту не було), обидва репо запушено, сайт перевірено.
-- **Етап 6 «Акаунти» (запит власника 2026-11-30, «бери» → план готовий; ADR 007 `accepted` 2026-11-30, повний звіт `reports/auth-plan-pm.md`):** вхід лише через Google (GIS, ID token → власний сесійний токен у `localStorage`, бо фронт і API — різні сайти за PSL), на сервері лише `sub` і результати; перенесення історії з пристрою за згодою; ролі закладено колонкою `Users.Role`; аналітика — Cloudflare Web Analytics (перегляди `/result` = завершені тести), власний лічильник — в «Ідеях».
-  - **ADR 007 схвалено 2026-11-30**, аналітика — Cloudflare. **Домен — `prepround.net`** (власник купить пізніше, 2026-11-30; від нього залежать адреси в PRP-048/049/055, CORS, Search Console; `pp.ua` і промо $1 розглянуто). Контакт (політика, User support email) — `prepround.app@gmail.com`; історію зі старої адреси `pages.dev` не переносимо (власник 2026-11-30). Чекає власника: домен. PRP-050/051/052 done 2026-11-30 (610 / failed 0), PRP-056 done (бікон у проді). **Бекенд не запушено** (d81ba49…0c97c26): міграцію `Accounts` у Neon не застосовано — головній сесії заблоковано, чекає власника. **Далі заблоковано власником:** PRP-053 — Client ID (Google Cloud вимагає 2SV на `prepround.app@gmail.com`); PRP-049/048/055 — домен `prepround.net`. Перед PRP-053/054 — внести в spec 5.4–5.6 контракт із PRP-051/052 і вирішити `finishedAt`.
-  - **Після схвалення, по порядку:** PRP-056 (власник, аналітика, будь-коли) · PRP-049 (`/privacy`) → PRP-048 (власник: OAuth-клієнт, Search Console) · PRP-050 (схема, гранти) → PRP-051 (вхід на API) → PRP-052 (історія на API) → PRP-053 (вхід у фронті, CSP) → PRP-054 (синхронізація, перенесення) → PRP-055 (власник: Neon, Render, публікація).
-  - Кроки власника: PRP-048 (Google Cloud Console, Search Console), PRP-055 (роль `prepround_app` у Neon, змінна Render, Publish app), PRP-056 (Cloudflare). Вхід у проді вмикає лише `googleClientId` у PRP-055, тож push PRP-049…PRP-054 людям нічого не відкриває.
-  - Черга глибини (Go 5 → Vue 5 → PHP 6) не залежить від етапу 6 і може йти між його картками; спільних файлів немає, ліміт одночасних агентів — за `process.md`. Картку Go дає PM за запитом.
+- **Етап 6 «Акаунти» (ADR 007 accepted; розблоковано для coder 2026-11-30, PM, `reports/stage6-unblock-pm.md`):**
+  - **Done:** PRP-050/051/052 (бекенд, 610 / failed 0) і PRP-056 (аналітика). Міграцію `Accounts` застосовано в Neon 2026-11-30, бекенд у проді: `POST /api/auth/google` → `503 Auth.SignInDisabled` (curl 2026-11-30).
+  - **Спершу головна сесія:** `git apply backend/.claude/reports/stage6-spec-claude.patch` (з кореня `Prepround`; `--check` пройшов). Він вносить spec 3.5, 3.8, 5, 5.2–5.6, 6 і правки `backend/.claude/CLAUDE.md` з ADR 007 розділу 11. PM сам spec і CLAUDE.md не редагує.
+  - **Готово для coder зараз, по порядку:**
+    1. **PRP-049** — `/privacy` і токен `GOOGLE_CLIENT_ID`;
+    2. **PRP-053** — вхід, сесія, `/settings`, CSP, `inlineCritical: false`;
+    3. **PRP-054** — історія в акаунті, outbox, рішення `finishedAt`;
+    4. **PRP-057** — перенесення з пристрою.
+
+    Реальний Client ID і домен не потрібні: `googleClientId: ''` = входу в UI немає (тести — на фейках GIS), тож push людям нічого не відкриває.
+  - **За власником (не блокує coder):**
+    - **PRP-048 A** — 2SV на `prepround.app@gmail.com` → OAuth-клієнт у статусі Testing → Client ID у dev-конфіги. Розблоковує ручну перевірку;
+    - **PRP-055, кроки 2–3** — роль `prepround_app` і змінна Render, можна вже зараз;
+    - **PRP-055, кроки 4–8** — після PRP-048 A і чотирьох карток coder; ручна перевірка з реальним Google тепер тут (крок 5);
+    - **PRP-048 B** — після купівлі `prepround.net`: Pages custom domain, CORS, Search Console Domain property, Branding, Web Analytics;
+    - **PRP-055, крок 9** — публікація застосунку, після PRP-048 B. До того вхід працює в Testing (до 100 тестових користувачів).
+  - Черга глибини (Go 5 → Vue 5 → PHP 6) від етапу 6 не залежить: спільних файлів немає. Картку Go дає PM за запитом.
 - **Власник може робити зараз:** Render Build Filters (`backend/.claude/**`, `backend/tests/**`).
 - **Відкладено, не брати:** PRP-008 (iOS).
 - **Закрито:** етапи 1, 2, 2a, 3, 4a, 5 — картки в `backlog-archive.md`.
@@ -141,7 +153,8 @@
   - `startError` у Setup і `retryError` на `/result` після перемикання мови лишаються попередньою мовою;
   - «Пройти ще раз» іншою мовою може дати коротший тест (кількості знижено до перекладених), і людина про це не дізнається: варто короткий рядок «Тест коротший: цією мовою менше питань».
 - **Після деплою (ADR 005, 2026-11-19):**
-  - **Домен prepround.app.** На 2026-11-13 вільний, не куплений; він платний, тож лише за рішенням власника. Потрібні custom domain на Pages і Render, а origin домену — в `appsettings.Production.json`.
+  - ~~**Домен prepround.app**~~ → власник вибрав `prepround.net` (купить пізніше, 2026-11-30); кроки — PRP-048, частина B. API лишається на `onrender.com`.
+  - **Сервер обрізає майбутній `finishedAt` замість `400`** (P3, з PRP-052/054, 2026-11-30): годинник пристрою, що поспішає > 5 хв, робить усю пачку `Results.InvalidFinishedAt`. PRP-054 кладе такий запис у локальну історію, PRP-057 лишає локальні дані, тож нічого не губиться. Брати, якщо в звітах чи від людей з'явиться такий випадок.
   - ~~**Keep-alive пінг**~~ — зроблено 2026-11-28 (рішення власника): UptimeRobot Free (акаунт власника через Google, HTTP-монітор `/api/health` раз на 5 хв; email-сповіщення про падіння), запасний `.github/workflows/keep-api-awake.yml` раз на 10 хв (GitHub за першу годину не запустив жодного разу за розкладом) і `PreproundWeb` `core/keep-alive.ts` (видима вкладка, раз на 10 хв). Neon не будимо; заміряти перший запит після простою.
   - **Keep-alive пінг** `/api/health` раз на ≤ 14 хв (рішення власника). 750 год покривають один сервіс 24/7. Health БД не чіпає, тож Neon однаково засинає.
     - Виміряно 2026-11-20: без пінгу людина чекає ~25 с (Render 14 с + перший запит до БД 11 с). Пінг health прибрав би лише 14 с.
@@ -766,55 +779,84 @@
 
 ## Етап 6 · Акаунти (ADR 007, accepted 2026-11-30)
 
-> Порядок: схвалення ADR 007 → PRP-056 (будь-коли) · PRP-049 → PRP-048 · PRP-050 → PRP-051 → PRP-052 → PRP-053 → PRP-054 → PRP-055. Вхід у проді вмикає лише PRP-055 (прапорець `googleClientId`), тож push попередніх карток людям нічого не відкриває.
+> Порядок (переглянуто 2026-11-30): ~~PRP-050 → PRP-051 → PRP-052~~, ~~PRP-056~~ · coder: PRP-049 → PRP-053 → PRP-054 → PRP-057 · власник: PRP-048 A (Client ID) → PRP-055 → PRP-048 B (домен) → PRP-055 крок 9. Вхід у проді вмикає лише PRP-055 (непорожній `googleClientId`), тож push карток coder людям нічого не відкриває.
 
-### PRP-048 · Власник: OAuth-клієнт Google і перевірка домену
-- **Статус:** todo (чекає схвалення ADR 007)
-- **Виконавець:** власник
+### PRP-048 · Власник: OAuth-клієнт Google (частина A — зараз) і домен у Google (частина B — після `prepround.net`)
+- **Статус:** todo (A чекає 2SV на `prepround.app@gmail.com`; B — купівлі `prepround.net`)
+- **Виконавець:** власник (кроки A5 і B2 у коді — головна сесія за його словом)
 - **Пріоритет:** P1
-- **Область:** frontend (лише файл перевірки Search Console)
+- **Область:** backend + frontend (лише конфігурація)
 - **Платформа:** web
-- **Залежить від:** рішення 007; PRP-049 у проді (адреса `/privacy` потрібна consent screen)
-- **Навіщо:** без Web client ID фронт не покаже кнопку Google, а API не перевірить `aud`. Без перевіреного домену й політики застосунок не вийде зі статусу Testing (до 100 тестових користувачів).
-- **Що зробити** (Google Cloud Console, безкоштовно, без картки):
-  1. Новий проєкт `prepround` → Google Auth Platform → Branding: назва Prepround, User support email (питання 1 ADR 007), Home page `https://prepround.pages.dev`, Privacy policy `https://prepround.pages.dev/privacy`. **Перевірка:** сторінка Branding зберігається без помилок.
-  2. Audience: External, статус **Testing**; додати себе (і другий акаунт для перевірки) у Test users. Data Access: лише `openid`, `email`, `profile` (у Cloud Console вони мають бути в «Non-sensitive»).
-  3. Clients → Create → Web application «Prepround web». Authorized JavaScript origins: `https://prepround.pages.dev`, `http://localhost:4300`, `http://localhost`. Redirect URIs не потрібні (popup / FedCM). **Перевірка:** скопійований Client ID має вигляд `<цифри>-<…>.apps.googleusercontent.com`; передати його головній сесії (не секрет, ляже в git).
-  4. Search Console → URL-prefix `https://prepround.pages.dev/` → HTML-файл або мета-тег. Файл передати головній сесії: вона кладе його в `PreproundWeb/public/` (або тег в `index.html`), push, потім «Verify». **Перевірка:** `curl -s -o /dev/null -w '%{http_code}' https://prepround.pages.dev/<файл>.html` → `200`, Search Console показує «Ownership verified». Потім Branding → Authorized domains: `prepround.pages.dev`.
-  5. **Публікація (In production) — лише в PRP-055**, після smoke в Testing.
-- **Виконано / лишилось:** нічого / усе.
+- **Залежить від:** рішення 007. A — ні від чого в коді; B — купівля `prepround.net` і PRP-049 у проді
+- **Навіщо:** без Client ID вхід не перевірити наживо (PRP-055), а без перевіреного домену й політики застосунок не вийде зі статусу Testing (до 100 тестових користувачів). Переписано 2026-11-30: код етапу (PRP-049, PRP-053, PRP-054, PRP-057) від цієї картки не залежить, тож її розділено на те, що можна зараз, і те, що чекає домену.
+- **Що зробити.** **Частина A** — зараз, потрібна лише 2SV (безкоштовно, без картки):
+  - A1. Увімкнути 2-Step Verification на `prepround.app@gmail.com`. **Перевірка:** console.cloud.google.com відкривається без вимоги 2SV.
+  - A2. Створити новий проєкт `prepround`, у ньому Google Auth Platform → Branding: назва Prepround; User support email і Developer contact — `prepround.app@gmail.com`. Поля App domain (Home page, Privacy policy, Authorized domains) поки **порожні**: у статусі Testing вони не обов'язкові, а `pages.dev` як authorized domain ризиковий (ADR 007, питання 2). **Перевірка:** Branding зберігається без помилок.
+  - A3. Audience: External, статус **Testing**. У Test users — свій акаунт і другий для smoke (PRP-055). Data Access — лише `openid`, `email`, `profile` (Non-sensitive).
+  - A4. Clients → Create → Web application «Prepround web». Authorized JavaScript origins: `https://prepround.pages.dev`, `http://localhost:4300`, `http://localhost` (для локальної розробки GIS вимагає обидва варіанти localhost, developers.google.com/identity/gsi/web/guides/get-google-api-clientid). Redirect URIs не потрібні. **Перевірка:** Client ID має вигляд `<цифри>-<…>.apps.googleusercontent.com`; передати його головній сесії (він не секрет).
+  - A5. Головна сесія вписує Client ID лише в dev-конфіги: `Prepround/backend/src/Prepround.Api/appsettings.Development.json` (`Auth:Google:ClientId`) і `PreproundWeb/src/environments/environment.ts` (`googleClientId`). Прод-файли вмикає PRP-055. **Перевірка:** `dotnet test` → `failed: 0`; `npx ng test --watch=false` → `failed: 0` (PRP-053 вимагає, щоб тести не залежали від dev-значення); перезапущений локальний API: `curl -sk -X POST https://localhost:7120/api/auth/google -H 'Content-Type: application/json' -d '{"credential":"x"}' -o /dev/null -w '%{http_code}'` → `400` (було `503`).
+- **Частина B** — після купівлі `prepround.net`:
+  - B1. Cloudflare Pages → `prepround` → Custom domains → `prepround.net`. **Перевірка:** `curl -s -o /dev/null -w '%{http_code}' https://prepround.net/privacy` → `200`.
+  - B2. Головна сесія додає `https://prepround.net` у `Cors:Origins` в `appsettings.Production.json` (`pages.dev` лишається) і пушить бекенд. **Перевірка:** `curl -s -D - -o /dev/null -X OPTIONS https://prepround-api.onrender.com/api/catalog -H 'Origin: https://prepround.net' -H 'Access-Control-Request-Method: GET' | grep -i '^access-control-allow-origin'` → `https://prepround.net`.
+  - B3. Google Cloud: Client → Authorized JavaScript origins += `https://prepround.net`. Search Console → **Domain property** `prepround.net` (TXT-запис у DNS) → Verified. Branding → Authorized domains `prepround.net`, Home page `https://prepround.net`, Privacy policy `https://prepround.net/privacy`. **Перевірка:** Search Console пише «Ownership verified», Branding зберігається.
+  - B4. Cloudflare Web Analytics: додати hostname `prepround.net` (хвіст PRP-056). **Перевірка:** через годину після свого візиту видно перегляди з `prepround.net`.
+  - API лишається на `prepround-api.onrender.com`, тож CSP `connect-src` (PRP-053) і `apiBaseUrl` не змінюються.
+- **Виконано / лишилось:** нічого / усе. A блокує 2SV, B — домен.
 - **Критерії приймання:**
-  - [ ] Client ID передано головній сесії; origins містять три адреси з п. 3
-  - [ ] Search Console: власність `https://prepround.pages.dev/` підтверджено (або зафіксовано, що Google її не приймає → лишаємось у Testing, примітка в ADR 007)
+  - [ ] A: Client ID лежить у dev-конфігах обох репо, origins містять три адреси з A4, локальний curl → `400`, тести обох репо `failed: 0`
+  - [ ] B: кроки B1–B4 з перевірками
 - **Контракт API:** без змін
-- **Поза скоупом:** публікація застосунку й brand verification (PRP-055); GitHub OAuth і passkeys (ADR 007, «кандидат №2»).
+- **Поза скоупом:** публікація застосунку (In production) — PRP-055, крок 9. Не робимо: перенесення історії зі старої адреси `pages.dev` (власник відмовився), переїзд API на власний піддомен, GitHub OAuth і passkeys.
 
 ### PRP-049 · Сторінка «Конфіденційність» `/privacy` (uk, en)
-- **Статус:** todo (чекає схвалення ADR 007 і відповіді власника про контакт)
+- **Статус:** todo — **готова для coder** (переписано 2026-11-30: домен і Client ID не потрібні)
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** frontend
 - **Платформа:** web
-- **Залежить від:** рішення 007 (розділ 7)
-- **Навіщо:** Google не випустить вхід без адреси політики, а людина перед входом має знати, що саме йде на сервер (лише `sub` і результати) і як усе стерти. Сторінка правдива вже зараз: до входу вона описує «усе на пристрої» й аналітику.
+- **Залежить від:** рішення 007 (розділ 7); spec 3.8 (після патча `reports/stage6-spec-claude.patch`)
+- **Навіщо:** людина перед входом має знати, що саме йде на сервер (лише `sub` і результати) і як усе стерти. Google не випустить вхід без адреси політики. Сторінка правдива вже зараз: до входу вона описує «усе на пристрої» й аналітику, яка вже працює (PRP-056).
 - **Що зробити:**
-  - маршрут `/privacy` (`app.routes.ts`), компонент `src/app/privacy/`; тексти лише в `core/i18n/messages/` (uk, en), пункти — дослівно за ADR 007, розділ 7 (контакт — з відповіді власника);
-  - розділ «Акаунт» на сторінці показується лише тоді, коли в environment `googleClientId !== null` (поле додає ця картка, у `environment.ts` і `environment.production.ts` — `null`); розділи «На пристрої» й «Аналітика» — завжди;
-  - посилання «Конфіденційність» на `/settings` і в малому футері під `<main>` (`app.html`), прихованому під час тесту, як посилання шапки (knowledge, правило 27).
+  - `src/app/core/config.ts`:
+    - токен `GOOGLE_CLIENT_ID` (рядок; factory → `environment.googleClientId`). Порожній рядок означає, що вхід вимкнено. Код читає значення лише через цей токен, як `API_BASE_URL`;
+    - константа `CONTACT_EMAIL = 'prepround.app@gmail.com'` — одне місце, яке зміниться, коли з'явиться пошта на домені;
+  - `src/environments/environment.ts` і `environment.production.ts`: поле `googleClientId: ''` з коментарем «порожньо = входу в UI немає; прод вмикає PRP-055»;
+  - маршрут `/privacy` (`app.routes.ts`) і компонент `src/app/privacy/`. Тексти лише в `core/i18n/messages/` (uk, en), за змістом ADR 007, розділ 7:
+    - **завжди:**
+      - «Хто відповідає» — контакт як посилання `mailto:` з `CONTACT_EMAIL`;
+      - «Без входу» — історія, «вже бачені» й налаштування лишаються лише на цьому пристрої;
+      - «Аналітика» — Cloudflare Web Analytics без кукі й без `localStorage`;
+      - «Хостинг і журнали» — Cloudflare (сайт), Render і Neon у Франкфурті (API й БД). IP використовується лише в пам'яті API для обмеження частоти запитів, а хостинги ведуть свої журнали запитів;
+      - «Вік» — сервіс не для дітей до 16 років;
+      - дата «Оновлено»;
+    - **лише з непорожнім `GOOGLE_CLIENT_ID` — розділ «Акаунт»:**
+      - що зберігаємо: `sub`, дати створення й останнього входу, результати тестів і «вже бачені». Email, ім'я й фото лишаються на пристрої;
+      - навіщо: синхронізація історії, яку людина ввімкнула входом;
+      - скільки: доки існує акаунт; сесія — 60 днів без використання;
+      - права: експорт і видалення на сторінці «Налаштування» без листів; відкликати доступ — `https://myaccount.google.com/permissions`;
+  - адреси сайту (`pages.dev`, `prepround.net`) у тексті немає — «цей сайт». Тож перехід на домен сторінку не змінить;
+  - посилання «Конфіденційність»:
+    - на `/settings`;
+    - у малому футері під `<main>` (`app.html`). Під час тесту (`sessions.inProgress()`) футер прихований, як посилання шапки (knowledge, правило 27).
 - **Дозволені пакети:** нових немає
 - **Критерії приймання:**
-  - [ ] з кореня `PreproundWeb`: `npx ng test --watch=false; echo $?` → `0`, `failed: 0`; `npm run build; echo $?` → `0`, 0 попереджень
-  - [ ] тест компонента: обидві мови рендерять заголовок і всі розділи; з `googleClientId: null` розділу «Акаунт» немає, з рядком — є
-  - [ ] тест shell: під час тесту (`inProgress()`) посилання на `/privacy` у футері немає, поза тестом — є
-  - [ ] на 390 px без горизонтальної прокрутки (скріншот у звіт)
-- **Для tester:** текст збігається з ADR 007 по суті (немає обіцянок, яких код не виконує: «видаляємо неактивних», «шифруємо» тощо); пряме відкриття `https://…/privacy` працює (SPA без `404.html`).
+  - [ ] з кореня `PreproundWeb`: `npx ng test --watch=false; echo $?` → `0`, `failed: 0`; `npm run build; echo $?` → `0`, 0 попереджень, бюджети не підняті
+  - [ ] тест компонента: обидві мови рендерять заголовок і всі «завжди»-розділи; з `GOOGLE_CLIENT_ID` = `''` розділу «Акаунт» немає, з `'test-client.apps.googleusercontent.com'` — є; посилання контакту має `href="mailto:prepround.app@gmail.com"`
+  - [ ] тест shell: поза тестом футер із посиланням на `/privacy` є, під час тесту (`inProgress()`) — немає; на `/settings` посилання є
+  - [ ] `grep -rn 'prepround.app@gmail.com' src --include='*.ts' --include='*.html' | grep -v '\.spec\.ts'` → лише `src/app/core/config.ts`
+  - [ ] `grep -rn 'googleClientId' src/app --include='*.ts' | grep -v '\.spec\.ts'` → лише `src/app/core/config.ts`
+  - [ ] `grep -rnE 'pages\.dev|prepround\.net' src/app` → порожньо
+  - [ ] перевірка кирилиці з `PreproundWeb/CLAUDE.md` → порожньо
+  - [ ] headless Chrome на 390 px, `/privacy` в обох мовах: `document.documentElement.scrollWidth <= innerWidth` (скріншот у звіт)
+- **Для tester:** текст збігається з ADR 007 по суті, без обіцянок, яких код не виконує («шифруємо», «видаляємо неактивних»). Англійський текст каже те саме, що український. Пряме відкриття `http://localhost:4300/privacy` працює. Футер на 390 px не перекриває вміст.
 - **Контракт API:** без змін
-- **Поза скоупом:** вхід, CSP, аналітика (PRP-053, PRP-056).
+- **Поза скоупом:** вхід, CSP і посилання біля кнопки входу (PRP-053); юридична перевірка тексту (на розсуд власника).
 
 ### PRP-050 · Схема акаунтів: сутності, міграція `Accounts`, гранти ролі `prepround_app`
 - **Статус:** done
 - **Результат (2026-11-30):** PASS з 1 кола; тести: total 520 / failed 0 (+8 `Infrastructure/AccountsSchemaTests.cs`, мутації скрипту грантів 3/3).
 - **Хвости:** міграцію `Accounts` у Neon ще НЕ застосовано (автозастосування з головної сесії заблоковано класифікатором дозволів) — бекенд не пушити, доки власник не застосує або не дозволить; `Setup`/`Topics`/`Answers` — `jsonb` як `string`, форму задає PRP-052; тест грантів вважає записуваними лише сутності з `Prepround.Domain.Accounts`. Звіти: `reports/PRP-050-{coder,tester}.md`.
+- **Розкладено (PM, 2026-11-30):** міграцію `Accounts` застосовано в Neon 2026-11-30 (PRP-055, крок 1); форма jsonb — spec 5.6; тест грантів — прийнято.
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend
@@ -839,6 +881,7 @@
 - **Статус:** done
 - **Результат (2026-11-30):** PASS з 1 кола; тести: total 561 / failed 0 (+41: `GoogleIdTokenVerifierTests`, `AccountEndpointsTests`, CORS preflight; мутації 3/3).
 - **Хвости:** (1) Bearer на ендпоінтах без `[Authorize]` (напр. `/api/health`) ходить у БД → 500 без БД — автентифікувати лише де потрібно; (2) одночасний перший вхід з тим самим `sub` → 500 (PK `UserIdentities`) — ловити unique violation і повторити пошук; (3) 500, якщо акаунт видалено між двома SELECT у `GetSummaryAsync`; (4) JWKS кешується `ConfigurationManager` 12 год, а не за `Cache-Control` (ADR 007 п. 2 уточнити); (5) spec 5.4–5.5 не оновлено (ADR 007 розділ 11); (6) новий код `Auth.SignInDisabled` для 503. (1)–(3) передано в PRP-052. Звіти: `reports/PRP-051-{coder,tester}.md`.
+- **Розкладено (PM, 2026-11-30):** (1)–(3) закрито в PRP-052; (4) ADR 007 п. 2 уточнено; (5), (6) — spec 5, 5.4–5.5 у патчі `reports/stage6-spec-claude.patch`; недоступний discovery Google → 500 — фронт показує загальний текст (PRP-053, таблиця маппінгу).
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend
@@ -870,6 +913,7 @@
 - **Статус:** done
 - **Результат (2026-11-30):** PASS з 1 кола (tester перервано лімітом, продовжено); тести: total 610 / failed 0 (+49), `grading.spec.ts` 20 passed; мутації 4/4. Хвости PRP-051 (1)–(3) закрито й закріплено тестами.
 - **Хвости:** до PRP-054 вирішити `finishedAt` (`+00:00` з бекенду vs `Z` у `HistoryEntry` фронту) — нормалізувати в `api.service.ts` або віддавати `Z`; у spec 5.6 внести `{results:[…]}`, `{saved, skipped}`, коди `Results.*`/`Seen.*` (разом із 5.4–5.5 з PRP-051); 413 перевіряється лише в Kestrel; тестовий хелпер `AccountTestApi` чистить пул Npgsql (інакше `max_connections`). Звіти: `reports/PRP-052-{coder,tester}.md`.
+- **Розкладено (PM, 2026-11-30):** `finishedAt` → рішення в PRP-054 (нормалізує `api.service.ts`, бекенд без змін); spec 5.6 з `saved` і обрізанням до 200 — патч; 413 лише в Kestrel, питання з іншої галузі, дублікати `selectedKeys` — прийнято; `AccountTestApi` / `ClearPool` для нових інтеграційних тестів — knowledge; майбутній `finishedAt` → 400 блокує пачку — PRP-054/057 обробляють `400`, серверне обрізання — «Ідеї».
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend
@@ -896,84 +940,234 @@
 - **Поза скоупом:** розбір питань в історії з сервера, пагінація (≤ 200 записів), лічильник статистики.
 
 ### PRP-053 · Фронт: вхід через Google, сесія, акаунт на `/settings`, CSP
-- **Статус:** todo (чекає схвалення ADR 007)
+- **Статус:** todo — **готова для coder після PRP-049** (переписано 2026-11-30: реальний Client ID не потрібен, GIS — через шов із фейком у тестах)
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** frontend
 - **Платформа:** web
-- **Залежить від:** PRP-051, PRP-048 (Client ID для dev)
-- **Навіщо:** людина може увійти, бачить, що увійшла, виходить, видаляє акаунт і забирає дані — ще до синхронізації історії.
+- **Залежить від:** PRP-049 (токен `GOOGLE_CLIENT_ID`); PRP-051 (done, у проді); spec 3.8, 5, 5.4, 5.5 (патч `reports/stage6-spec-claude.patch`)
+- **Навіщо:** людина може увійти, бачить, що увійшла, може вийти, видалити акаунт і забрати свої дані. Усе це ще до синхронізації історії. Поки `googleClientId` порожній, push нічого людям не відкриває.
 - **Що зробити:**
-  - `environment*.ts`: `googleClientId` (dev — Client ID з PRP-048, prod — `null` до PRP-055); з `null` жодного сліду входу в UI;
-  - `core/auth.service.ts`: сигнал стану; токен, `expiresAt`, ім'я/email з розкодованого `credential` — у `prepround.auth.v1` лише через `STORAGE`; `401` від `/api/me*` → стерти й показати повідомлення;
-  - GIS ліниво: `<script src="https://accounts.google.com/gsi/client">` вставляється лише при показі кнопки (через DI-шов для тестів, правило 7 knowledge), `use_fedcm_for_button: true`, `ux_mode: popup`;
-  - `api.service.ts` / `models.ts`: `signInWithGoogle`, `signOut`, `me`, `deleteAccount`, `exportAccount`; Bearer додає лише `ApiService`; маппінг усіх класів відповіді (правило 25 knowledge: `400 {code}`, `400` ProblemDetails, `401`, `429`, `503`, `5xx`, status 0);
-  - `/settings`: блок «Акаунт» — «Увійти з Google» / «Ви увійшли як …», «Вийти», «Завантажити мої дані» (файл JSON), «Видалити акаунт» (підтвердження елементом інтерфейсу, як «Очистити історію»), посилання на `/privacy`; після видалення — `google.accounts.id.revoke`;
-  - `public/_headers`: CSP за ADR 007 розділ 8, звірити список доменів GIS з документацією; Cloudflare-аналітика (PRP-056) теж має пройти CSP.
-- **Дозволені пакети:** нових немає (GIS — скрипт Google, не npm)
+  1. **Шов GIS** `src/app/core/google-sign-in.ts`:
+     - інтерфейс (мінімум: показати кнопку в елементі й віддати `credential` у callback; `revoke(hint)`) і токен `GOOGLE_SIGN_IN`;
+     - типова реалізація ліниво вставляє `<script src="https://accounts.google.com/gsi/client" async>` **один раз** (паралельні виклики чекають той самий Promise), потім викликає `google.accounts.id.initialize({ client_id, callback, ux_mode: 'popup', use_fedcm_for_button: true })` і `renderButton` з `locale` за мовою сайту;
+     - помилка завантаження скрипта (адблок, мережа) → reject, і UI показує текст помилки;
+     - типи `google.accounts.id` — власний мінімальний `declare` у цьому файлі, `@types/*` не додаємо. Тести підміняють токен фейком (правило 7 knowledge).
+  2. **`src/app/core/auth.service.ts`:**
+     - сигнал стану: «не увійшли» або «увійшли» (`name`, `email`, `sub`);
+     - токен, `expiresAt`, `name`, `email`, `sub` зберігаються в `prepround.auth.v1` лише через `STORAGE`. `name`, `email`, `sub` беруться з payload `credential`: base64url → байти → `TextDecoder('utf-8')`, бо `atob` ламає кирилицю. На сервер вони не йдуть;
+     - вхід: `POST /api/auth/google {credential}`;
+     - вихід: `DELETE /api/auth/session`. Локальний стан стирається навіть тоді, коли запит не вдався;
+     - видалення: `DELETE /api/me` → стерти локально → `revoke(sub)`. Помилка `revoke` вихід не блокує;
+     - експорт: `GET /api/me/export` → файл `prepround-export-<YYYY-MM-DD>.json`. Завантаження файлу йде через шов, бо в jsdom немає `URL.createObjectURL`;
+     - **`401`** від `/api/me*` чи `/api/auth/session` → стерти, стан «не увійшли», повідомлення «Сесія закінчилась, увійдіть знову»;
+     - локальний `expiresAt` вихід **не** викликає: сервер продовжує сесію з використанням, тож рішення приймає лише `401`;
+     - подія `storage` з ключем `prepround.auth.v1` з іншої вкладки → стан оновлюється.
+  3. **`api.service.ts` / `models.ts`:**
+     - методи `signInWithGoogle`, `signOut`, `me`, `deleteAccount`, `exportAccount`;
+     - **Bearer додає лише `ApiService`** і лише до `/api/me*` і `DELETE /api/auth/session`. `POST /api/tests` отримає Bearer у PRP-054. Токен береться з одного місця, без циклу DI між `ApiService` і `AuthService`;
+     - `ApiError` розрізняє `401`. Маппінг (тексти в messages uk/en, ключі — в `i18n/errors.ts`):
+
+       | Відповідь | Текст |
+       |---|---|
+       | `400 Auth.CredentialRequired` / `Auth.InvalidCredential` | «Google не підтвердив вхід, спробуйте ще раз» |
+       | `400` ProblemDetails | загальний |
+       | `401` | вихід |
+       | `429` | наявний |
+       | `503 Auth.SignInDisabled` | «Вхід тимчасово недоступний» |
+       | `5xx` | наявний |
+       | status 0 | наявний |
+  4. **`/settings`, блок «Акаунт»** — лише з непорожнім `GOOGLE_CLIENT_ID`:
+     - не увійшли: контейнер кнопки Google (шов викликається лише тоді, коли блок показано) і поруч посилання «Що ми зберігаємо» → `/privacy`;
+     - увійшли: «Ви увійшли як {name} ({email})», «Вийти», «Завантажити мої дані», «Видалити акаунт». Видалення підтверджується панеллю, як «Очистити історію», з фокусом на безпечній кнопці (PRP-043).
+  5. **`public/_headers`** для `/*`:
+     ```
+     Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://prepround-api.onrender.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+     ```
+     а також `X-Content-Type-Options: nosniff` і `Referrer-Policy: strict-origin-when-cross-origin`.
+     - Домени GIS звірено з документацією (ADR 007, розділ 8, 2026-11-30). COOP не задаємо: з FedCM він не потрібен.
+     - Адреса API в `connect-src` має збігатися з `apiBaseUrl` в `environment.production.ts`.
+  6. **`angular.json`**, конфігурація `production`: `"optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": true }`. Без цього beasties кладе в `index.html` inline-`<script>`, який перемикає `media="print"` основного CSS. CSP його блокує, і сайт лишається без основних стилів. Перевірено PM 2026-11-30 пробною збіркою: з цим налаштуванням inline-скриптів 0, попереджень немає.
+- **Дозволені пакети:** нових немає (GIS — скрипт Google, не npm; `@types/google.accounts` — ні)
 - **Критерії приймання:**
   - [ ] з кореня `PreproundWeb`: `npx ng test --watch=false; echo $?` → `0`, `failed: 0`; `npm run build; echo $?` → `0`, 0 попереджень, бюджети не підняті
-  - [ ] `HttpTestingController`: `Authorization: Bearer` є в `/api/me*` і відсутній у `/api/catalog`; кожен клас відповіді з переліку змаплено
-  - [ ] з `googleClientId: null` на `/settings` немає блоку «Акаунт», а скрипт GIS не вставляється (тест через шов)
-  - [ ] `401` → `prepround.auth.v1` стерто, стан «не увійшли», повідомлення показано
-  - [ ] `grep -rn "localStorage" src/app --include='*.ts' | grep -v storage` → порожньо
-  - [ ] headless Chrome на `npm run build` + статичний сервер з `_headers` (або `wrangler pages dev`, якщо без нового пакета не вийде — перевірка в проді в PRP-055): консоль без порушень CSP на `/`, `/setup`, `/settings`
-  - [ ] ручний вхід на `http://localhost:4300` тестовим акаунтом проти локального API → «Ви увійшли як …», вихід і видалення працюють (кроки й скріншоти у звіт)
-- **Для tester:** токен і `credential` не потрапляють у логи консолі; під час тесту блок акаунта недоступний (як інші посилання); вихід на одній вкладці — інша вкладка після `401` теж виходить.
-- **Контракт API:** клієнт для ендпоінтів PRP-051, без змін бекенду
-- **Поза скоупом:** синхронізація історії (PRP-054), кнопка входу в шапці (за бажанням власника після PRP-055), One Tap.
+  - [ ] після збірки: `python3 -c "import re;print(len(re.findall(r'<script>',open('dist/web/browser/index.html').read())))"` → `0`; `grep -c 'media="print"' dist/web/browser/index.html` → `0`
+  - [ ] `HttpTestingController`:
+    - `Authorization: Bearer <token>` є в `GET /api/me`, `GET /api/me/export`, `DELETE /api/me`, `DELETE /api/auth/session`;
+    - його немає в `GET /api/catalog`, `GET /api/health`, `POST /api/auth/google`, `POST /api/tests`;
+    - тіло `POST /api/auth/google` — рівно `{credential}`;
+    - кожен рядок таблиці маппінгу (п. 3) має свій тест
+  - [ ] з `GOOGLE_CLIENT_ID = ''`: на `/settings` немає блоку «Акаунт»; фейк `GOOGLE_SIGN_IN` не викликано жодного разу (лічильник) на `/`, `/setup`, `/history`, `/settings`
+  - [ ] з непорожнім `GOOGLE_CLIENT_ID` фейк віддає `credential`: JWT з payload `{"sub":"s1","name":"Олена Тест","email":"o@example.com"}` у base64url. Далі `POST /api/auth/google` → `200`, на сторінці «Ви увійшли як Олена Тест (o@example.com)», `prepround.auth.v1` містить токен
+  - [ ] `401` на `GET /api/me` → `prepround.auth.v1` стерто, стан «не увійшли», повідомлення показано
+  - [ ] видалення: підтвердження → `DELETE /api/me` `204` → ключ стерто → фейк `revoke` викликано з `s1`. Reject `revoke` → стан однаково «не увійшли», помилки немає
+  - [ ] експорт: шов завантаження отримав ім'я `prepround-export-<дата>.json` і тіло = JSON відповіді
+  - [ ] шов GIS відмовив → текст помилки на `/settings`, решта сторінки працює
+  - [ ] `grep -rn 'localStorage' src/app --include='*.ts' | grep -v -e 'core/storage.ts' -e '\.spec\.ts'` → порожньо; `grep -rn 'accounts.google.com' src/app --include='*.ts' | grep -v '\.spec\.ts'` → лише `core/google-sign-in.ts`
+  - [ ] `grep -o 'https://prepround-api.onrender.com' public/_headers` збігається з origin `apiBaseUrl` в `src/environments/environment.production.ts`
+  - [ ] tester тимчасово ставить у `environment.ts` `googleClientId: 'x.apps.googleusercontent.com'` → `npx ng test --watch=false` → `failed: 0` (тести не залежать від dev-значення, яке впише PRP-048 A5); потім повертає `''`
+  - [ ] headless Chrome:
+    - запуск: `npm run build` + статичний сервер у scratchpad (Python, без нових пакетів), що віддає `dist/web/browser` із заголовками з `public/_headers` і SPA-fallback на `index.html`;
+    - на `/`, `/setup`, `/settings`, `/privacy` консоль без порушень `Content-Security-Policy`;
+    - у `document.styleSheets` немає `media` `print`;
+    - **окремою збіркою з фіктивним `googleClientId`** на `/settings` скрипт `accounts.google.com/gsi/client` завантажився без порушень CSP (натискання кнопки не перевіряємо — це PRP-055);
+    - помилки CORS до прод-API з `localhost` — не порушення CSP, їх не рахуємо
+- **Для tester:** токен і `credential` не потрапляють у консоль. Вихід на одній вкладці переводить другу в стан «не увійшли». В імені з payload можуть бути кирилиця, емодзі й апостроф. Під час тесту блоку акаунта не видно (посилання на `/settings` у шапці приховане).
+- **Контракт API:** клієнт для spec 5.4–5.5. Бекенд не змінюється.
+- **Поза скоупом:** історія в акаунті й Bearer на `POST /api/tests` (PRP-054); перенесення з пристрою (PRP-057); кнопка входу в шапці; One Tap. **Ручний вхід реальним Google** перенесено в PRP-055 (крок 5).
 
-### PRP-054 · Фронт: історія й «вже бачені» в акаунті, перенесення з пристрою
-- **Статус:** todo (чекає схвалення ADR 007)
+### PRP-054 · Фронт: історія й «вже бачені» в акаунті, черга збереження
+- **Статус:** todo — **готова для coder після PRP-053** (переписано 2026-11-30: перенесення з пристрою винесено в PRP-057, вирішено `finishedAt`, ручну перевірку перенесено в PRP-055)
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** frontend
 - **Платформа:** web
-- **Залежить від:** PRP-052, PRP-053
-- **Навіщо:** тест на телефоні видно на ноутбуці, «вже бачені» спільні, а історія з пристрою не губиться після входу.
-- **Що зробити** (ADR 007, розділ 5):
-  - у акаунті `HistoryStore`/`SeenStore` читають з API (`/history`, `/history/:id`, guard `historyEntryExists` стає асинхронним); без входу — як зараз;
-  - `TestSessionService.finish` в акаунті: запис у `prepround.outbox.v1` → `POST /api/me/results`; невдача лишає в outbox, повтор при старті застосунку, вході й `visibilitychange → visible`; `start` в акаунті шле `excludeQuestionIds: []`;
-  - перший вхід з непорожніми локальними `history.v1`/`seen.v1` → запит «Перенести N тестів в акаунт?» («Перенести» / «Не зараз»); «Перенести» → `POST /api/me/seen`, потім пачки по 50; після успіху всіх — локальні ключі видалено; «Не зараз» → позначка в `prepround.auth.v1`, кнопка «Перенести з цього пристрою» на `/settings`;
-  - «Очистити історію» в акаунті → `DELETE /api/me/results`;
-  - вихід з непорожнім outbox → попередження «N результатів ще не збережено».
+- **Залежить від:** PRP-053; PRP-052 (done, у проді); spec 3.5, 5, 5.2, 5.6 (патч `reports/stage6-spec-claude.patch`)
+- **Навіщо:** тест, пройдений на телефоні, видно на ноутбуці. «Вже бачені» спільні для всіх пристроїв, тож слабкі теми рахуються за всіма тестами людини.
+- **Рішення про `finishedAt` (PM, 2026-11-30):**
+  - бекенд лишається як є і віддає `+00:00` (spec 5, «Дати»);
+  - **`api.service.ts` нормалізує кожне `finishedAt` з API через `new Date(x).toISOString()`**, тож у моделях фронту воно завжди закінчується на `Z`, як пише `toHistoryEntry`.
+
+  Чому не бекенд: маппінг DTO живе в одному місці (конвенція фронту), прод-API й формат експорту не змінюються, а фронт сортує історію за `id` і розбирає дату через `Date.parse`.
+- **Що зробити:**
+  1. **`api.service.ts` / `models.ts`:**
+     - `getAccountResults()` → `GET /api/me/results`; тип `HistorySummary` = `HistoryEntry` без `answers`;
+     - `getAccountResult(id)` → `GET /api/me/results/{id}`; `404` → `null`, а не помилка;
+     - `saveResult(entry)` → `POST /api/me/results` з `{results:[{id, finishedAt, setup, elapsedMs, answers}]}`. `correct`, `total`, `percent`, `topics` не надсилаємо;
+     - `clearAccountHistory()` → `DELETE /api/me/results`;
+     - Bearer додається до всіх цих запитів і до `POST /api/tests`, коли людина увійшла.
+  2. **`TestSessionService.start` в акаунті:** `excludeQuestionIds` = id питань з результатів, що чекають в outbox (зазвичай `[]`, ADR 007 п. 5 уточнено). Решту «вже бачених» сервер бере сам. Без входу — як зараз (`SeenStore`).
+  3. **`finish` в акаунті:**
+     - локальні `history.v1` і `seen.v1` не пише;
+     - запис іде в `prepround.outbox.v1` (через `STORAGE`), потім відправляється **по одному запису на запит, послідовно**;
+     - відповіді:
+
+       | Відповідь | Що робимо |
+       |---|---|
+       | `200` (і `saved`, і `skipped`) | прибрати з outbox |
+       | `400` | запис переходить у локальні `history.v1` / `seen.v1` (не губиться) і зникає з outbox, без повторів |
+       | `401` | вихід (PRP-053), записи outbox переходять у локальні ключі |
+       | status 0, `429`, `5xx` | лишити, повтор |
+     - повтор запускається при старті застосунку, після входу й на `visibilitychange` → `visible`. Тригери, що збіглися, дають один прохід (прапорець «вже відправляю»).
+     - **Outbox ніколи не відправляється від імені іншого акаунта:** перед будь-яким виходом його вміст переходить у локальні ключі.
+  4. **Історія в акаунті:**
+     - `/history`: `GET /api/me/results` + записи з outbox (ще не збережені теж видно), новіші вгорі;
+     - `/history/:id`: з outbox або з `GET /api/me/results/{id}`;
+     - guard `historyEntryExists` стає асинхронним: `404` → `/history`; status 0 або `5xx` → сторінка показує текст помилки й «Спробувати ще», без редиректу;
+     - поки API прокидається — підказка, як `SLOW_CATALOG_HINT_MS` на Setup;
+     - без входу все як зараз.
+  5. **«Очистити історію» в акаунті** → `DELETE /api/me/results` і порожній outbox. Локальні ключі пристрою не чіпає.
+  6. **«Вийти» з непорожнім outbox:** спершу попередження «N результатів ще не збережено в акаунті — вони лишаться на цьому пристрої». Після підтвердження записи переходять у локальні ключі, потім вихід.
 - **Дозволені пакети:** нових немає
 - **Критерії приймання:**
   - [ ] `npx ng test --watch=false; echo $?` → `0`, `failed: 0`; `npm run build; echo $?` → `0`, 0 попереджень
-  - [ ] тест: 120 локальних записів → 3 запити по 50/50/20, після третього `200` локальні ключі зникли; `500` на другому → локальні ключі на місці, повтор не дублює (сервер-фейк рахує `ClientId`)
-  - [ ] «Не зараз» → повторний вхід не питає, кнопка на `/settings` є
-  - [ ] `finish` при status 0 → запис в outbox; наступний `visible` → `POST`, outbox порожній
-  - [ ] без входу всі наявні тести історії зелені без змін (поведінка spec 3.5)
-  - [ ] ручна перевірка з двох профілів Chrome проти локального API: тест у профілі A видно в профілі B; кроки у звіт
-- **Для tester:** історія з пристрою іншою мовою (id без мови); 200+ записів; запис із деактивованим питанням; прямий перехід на `/history/<id>` в акаунті.
-- **Контракт API:** клієнт для ендпоінтів PRP-052, без змін бекенду
-- **Поза скоупом:** розбір питань в історії, злиття історій двох акаунтів, офлайн-режим поза outbox.
+  - [ ] `HttpTestingController`:
+    - `GET /api/me/results` з `"finishedAt":"2026-11-30T10:15:00+00:00"` → у моделі `"2026-11-30T10:15:00.000Z"`; те саме для `GET /api/me/results/{id}`;
+    - тіло `POST /api/me/results` не містить ключів `correct`, `total`, `percent`, `topics`
+  - [ ] `POST /api/tests` в акаунті має Bearer, а `excludeQuestionIds` = id питань з outbox; без входу запит без Bearer і з `SeenStore`
+  - [ ] `finish` в акаунті, `POST` → status 0: запис в outbox, `history.v1` не змінився. Далі `visibilitychange` (visible) → `POST` → `200` → outbox порожній. Два тригери поспіль → один запит
+  - [ ] `400` на записі → він у `history.v1`, outbox порожній, нових запитів немає
+  - [ ] `401` під час відправки → стан «не увійшли», записи outbox у `history.v1`/`seen.v1`, outbox порожній
+  - [ ] «Вийти» з 2 записами в outbox → попередження з числом 2, після підтвердження обидва в локальній історії
+  - [ ] `/history` в акаунті: 2 записи з API + 1 з outbox, новіші вгорі. `/history/<id>`: `404` → `/history`; status 0 → текст помилки й кнопка повтору
+  - [ ] «Очистити історію» в акаунті → `DELETE /api/me/results`, outbox порожній, `history.v1` не змінився
+  - [ ] без входу всі наявні тести історії, `TestSessionService` і `SeenStore` зелені без змін (spec 3.5)
+  - [ ] `grep -rn 'localStorage' src/app --include='*.ts' | grep -v -e 'core/storage.ts' -e '\.spec\.ts'` → порожньо
+- **Для tester:**
+  - історія від мови не залежить;
+  - 200 записів у списку;
+  - запис із деактивованим питанням;
+  - пряме відкриття `/history/<id>` в акаунті після перезавантаження;
+  - API, що відповідає через 25 с (фейк із затримкою): видно підказку, подвійних запитів немає;
+  - outbox, пошкоджений вручну (не масив, битий запис), не ламає старт застосунку.
+- **Контракт API:** клієнт для spec 5.2 (Bearer) і 5.6. Бекенд не змінюється.
+- **Поза скоупом:**
+  - перенесення історії з пристрою — PRP-057;
+  - **ручна перевірка двома профілями Chrome** — перенесено в PRP-055, крок 5;
+  - не робимо: розбір питань в історії, злиття історій двох акаунтів, офлайн-режим поза outbox, обрізання майбутнього `finishedAt` на сервері замість `400` («Ідеї»).
 
-### PRP-055 · Власник: акаунти в проді (Neon, Render, публікація входу)
-- **Статус:** todo (чекає PRP-048…PRP-054)
-- **Виконавець:** власник (кроки 5–6 — головна сесія за його словом)
+### PRP-057 · Фронт: перенесення історії з пристрою в акаунт
+- **Статус:** todo — **готова для coder після PRP-054** (виділено з PRP-054 2026-11-30, щоб картка вміщалась в один підхід)
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-054; spec 3.5 «Перенесення з пристрою», 5.6 (`POST /api/me/seen`, `POST /api/me/results`)
+- **Навіщо:** історія, яку людина накопичила до входу, не губиться, і її слабкі теми рахуються далі. Без згоди нічого не переноситься, бо комп'ютер може бути спільним (ADR 007, розділ 5).
+- **Що зробити:**
+  - **Запит.** Після входу (подія входу в `AuthService`, а не кожен старт) застосунок питає, якщо виконано обидві умови:
+    - локальні `history.v1` чи `seen.v1` непорожні;
+    - для цього `sub` у `prepround.auth.v1` немає позначки «питали».
+
+    Панель: «На цьому пристрої N тестів. Перенести їх в акаунт?» — «Перенести» / «Не зараз». Якщо тестів 0, а «вже бачені» є, текст без числа тестів.
+  - **«Перенести»:**
+    1. `POST /api/me/seen` з усіма id з `seen.v1` (плоский список без дублікатів). Відповідь `Seen.TooMany` перенесення результатів не зупиняє: результати самі додають свої питання до «бачених» у межах ліміту.
+    2. `POST /api/me/results` пачками по 50, послідовно, від найстаріших. Видно прогрес «Перенесено X з N».
+    3. Лише після `200` на всіх пачках видаляються `history.v1` і `seen.v1`.
+
+    Помилки:
+    - status 0, `429` або `5xx` → зупинка, локальні ключі цілі, повідомлення. Повтор — кнопкою; він ідемпотентний;
+    - `400` пачки → повідомлення «Деякі тести не вдалося перенести», локальні дані лишаються.
+  - **«Не зараз»** → позначка «питали» для цього `sub` у `prepround.auth.v1`. Поки локальні дані є, на `/settings` у блоці акаунта лишається кнопка «Перенести з цього пристрою (N)».
+  - Інший акаунт на тому самому пристрої питається заново (позначка прив'язана до `sub`).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false; echo $?` → `0`, `failed: 0`; `npm run build; echo $?` → `0`, 0 попереджень
+  - [ ] 120 локальних записів → 1 запит `seen`, потім 3 запити по 50/50/20 записів. Після третього `200` ключів `history.v1` і `seen.v1` немає
+  - [ ] `500` на другій пачці → обидва ключі на місці. Повтор кнопкою на фейку сервера, що рахує `id`, дає 120 унікальних записів без дублікатів
+  - [ ] `400 Seen.TooMany` на `seen` → пачки результатів однаково відправлено
+  - [ ] «Не зараз» → після виходу й повторного входу тим самим `sub` питання немає, кнопка на `/settings` є. Вхід іншим `sub` → питання є. Після успішного перенесення кнопки немає
+  - [ ] порожні локальні дані → панелі немає, запитів немає
+  - [ ] без входу поведінка не змінилась (наявні тести зелені)
+- **Для tester:**
+  - локальні записи, зроблені українською й англійською;
+  - пошкоджений запис у `history.v1` (його відкидає `isEntry`) не ламає перенесення;
+  - 200 записів = 4 пачки;
+  - повільний API (25 с) — прогрес і відсутність подвійних запитів;
+  - вихід посеред перенесення.
+- **Контракт API:** клієнт для spec 5.6. Бекенд не змінюється.
+- **Поза скоупом:**
+  - злиття історій двох акаунтів;
+  - перенесення з адреси `pages.dev` на домен (власник відмовився);
+  - **ручна перевірка реальним акаунтом** — PRP-055, крок 5.
+
+### PRP-055 · Власник: акаунти в проді (Neon, Render, Client ID, публікація входу)
+- **Статус:** todo (крок 1 виконано 2026-11-30). Кроки 2–3 можна робити вже зараз. Кроки 4–8 чекають PRP-048 A і коду (PRP-049, PRP-053, PRP-054, PRP-057). Крок 9 чекає PRP-048 B (домен).
+- **Виконавець:** власник (кроки 4 і 6 — головна сесія за його словом; крок 5 — власник або головна сесія в Chrome, коли власник увійде в тестовий акаунт Google)
 - **Пріоритет:** P1
 - **Область:** backend + frontend
 - **Платформа:** web
-- **Залежить від:** PRP-048 … PRP-054 (усі PASS)
-- **Навіщо:** вхід доходить до людей лише після прав запису в Neon і перемикача у фронті; порядок нижче не відкриває кнопку, яка не працює.
+- **Залежить від:** PRP-048 (частина A — для кроків 4–8, частина B — для кроку 9); PRP-049, PRP-053, PRP-054, PRP-057 (усі PASS)
+- **Навіщо:** вхід доходить до людей лише після прав запису в Neon і перемикача у фронті. Порядок нижче не відкриває кнопку, яка не працює. Ручну перевірку з реальним Google сюди перенесено з PRP-053, PRP-054 і PRP-057, бо до Client ID її не зробити.
 - **Що зробити** (кожен крок — з перевіркою одразу, правило 4 knowledge):
-  1. Neon SQL Editor від `preprounddb_owner`: міграція `Accounts` (з терміналу, як у PRP-024). **Перевірка:** `SELECT count(*) FROM "Users"` → `0`.
-  2. `CREATE ROLE prepround_app WITH LOGIN PASSWORD '<openssl rand -hex 24>';` + вміст `backend/deploy/neon-app-role.sql`. **Перевірка:** `SELECT has_table_privilege('prepround_app','"TestResults"','INSERT'), has_table_privilege('prepround_app','"Questions"','INSERT');` → `t`, `f`.
-  3. Render → Environment: `ConnectionStrings__Prepround` = рядок `prepround_app` (формат ADR 005, з `Connection Idle Lifetime=60` і `GSS Encryption Mode=Disable`). **Перевірка:** деплой «Live», `curl -s https://prepround-api.onrender.com/api/catalog | jq '.fields|length'` → `1`. Старий рядок `prepround_reader` — зберегти для відкату.
-  4. Push бекенду з Client ID в `appsettings.Production.json`. **Перевірка:** `curl -s -o /dev/null -w '%{http_code}' -X POST https://prepround-api.onrender.com/api/auth/google -H 'Content-Type: application/json' -H 'Origin: https://prepround.pages.dev' -d '{"credential":"x"}'` → `400`.
-  5. `googleClientId` в `environment.production.ts`, push фронту. **Перевірка:** на `https://prepround.pages.dev/settings` є «Увійти з Google», консоль без CSP-помилок.
-  6. Smoke у статусі Testing: вхід з телефона й ПК тим самим акаунтом, тест на телефоні видно на ПК; перенесення історії з пристрою; вихід; видалення другого тестового акаунта → повторний вхід створює новий порожній.
-  7. Google Auth Platform → Audience → **Publish app**. **Перевірка:** вхід акаунтом, якого немає в Test users.
-- **Виконано / лишилось:** нічого / усе.
+  1. ~~Neon: міграція `Accounts`~~ — **виконано 2026-11-30**; прод-API на `POST /api/auth/google` відповідає `503 Auth.SignInDisabled` (curl PM 2026-11-30).
+  2. Neon SQL Editor від `preprounddb_owner`: `CREATE ROLE prepround_app WITH LOGIN PASSWORD '<openssl rand -hex 24>';` + вміст `backend/deploy/neon-app-role.sql`. **Перевірка:** `SELECT has_table_privilege('prepround_app','"TestResults"','INSERT'), has_table_privilege('prepround_app','"Questions"','INSERT');` → `t`, `f`.
+  3. Render → Environment: `ConnectionStrings__Prepround` = рядок `prepround_app` (формат ADR 005, з `Connection Idle Lifetime=60` і `GSS Encryption Mode=Disable`). **Перевірка:** деплой «Live», `curl -s https://prepround-api.onrender.com/api/catalog | jq '.fields|length'` → `1`. Старий рядок `prepround_reader` зберегти для відкату.
+  4. Push бекенду з Client ID (PRP-048 A) в `appsettings.Production.json`. **Перевірка:** `curl -s -o /dev/null -w '%{http_code}' -X POST https://prepround-api.onrender.com/api/auth/google -H 'Content-Type: application/json' -H 'Origin: https://prepround.pages.dev' -d '{"credential":"x"}'` → `400`.
+  5. **Локальна ручна перевірка з реальним Google** (перенесено з PRP-053/054/057). Середовище: локальний API й dev server з dev Client ID (PRP-048 A5).
+     - На `http://localhost:4300/settings` увійти тестовим акаунтом → «Ви увійшли як …».
+     - Пройти тест → він є в `/history`.
+     - Другий профіль Chrome, той самий акаунт → тест із першого профілю видно.
+     - Перенесення: 2–3 тести без входу → вхід → «Перенести» → вони в історії акаунта, локальних ключів немає.
+     - «Завантажити мої дані» → файл із результатами.
+     - «Вийти».
+     - Видалити другий тестовий акаунт → повторний вхід створює порожній.
+
+     Кроки й скріншоти — у звіт головної сесії.
+  6. `googleClientId` в `environment.production.ts`, push фронту. **Перевірка:** на `https://prepround.pages.dev/settings` є «Увійти з Google», у консолі немає CSP-помилок, бікон Cloudflare не заблоковано, `curl -sI https://prepround.pages.dev/ | grep -i content-security-policy` → рядок є.
+  7. Smoke у статусі Testing у проді: вхід із телефона й ПК тим самим акаунтом, тест на телефоні видно на ПК.
+  8. Метрики «до/після» для портфоліо в ADR 007: час теплого `POST /api/auth/google`, розмір `GET /api/me/results` на 20 записах.
+  9. Після PRP-048 B: Google Auth Platform → Audience → **Publish app**. **Перевірка:** входить акаунт, якого немає в Test users. До домену лишаємось у Testing (до 100 тестових користувачів, для старту досить).
+- **Виконано / лишилось:** крок 1 / кроки 2–9.
 - **Критерії приймання:**
-  - [ ] кроки 1–7 з перевірками; метрики «до/після» для портфоліо (час `POST /api/auth/google` теплого API, розмір `GET /api/me/results` на 20 записах) — у ADR 007
+  - [ ] кроки 2–8 з перевірками; крок 9 — після домену
 - **Контракт API:** без змін (розгортання)
-- **Поза скоупом:** видалення `prepround_reader` — після тижня без відкату.
+- **Поза скоупом:** видалення `prepround_reader` — через тиждень без відкату.
 
 ### PRP-056 · Власник: Cloudflare Web Analytics для Pages
 - **Статус:** done (2026-11-30, головна сесія через Chrome з дозволу власника)
 - **Результат (2026-11-30):** автоматичного вмикання на Pages у новому дашборді немає — сайт `prepround.pages.dev` додано в Account → Web analytics (JS snippet), бікон у `PreproundWeb/src/index.html` (0dffd2b). **Хвіст:** CSP у PRP-053 має дозволити `static.cloudflareinsights.com` (script) і `cloudflareinsights.com` (connect); при переході на `prepround.net` додати hostname у Web Analytics.
+- **Розкладено (PM, 2026-11-30):** CSP → PRP-053, п. 5; hostname → PRP-048, B4.
 - **Виконавець:** власник
 - **Пріоритет:** P2
 - **Область:** frontend (налаштування платформи, без коду)
