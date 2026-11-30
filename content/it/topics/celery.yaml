@@ -326,3 +326,343 @@ questions:
       in the "wrong" worker while others sit idle. A multiplier of 1 together with late acknowledgment reduces the reserve to the number of slots.
     sources:
       - https://docs.celeryq.dev/en/stable/userguide/optimizing.html#prefetch-limits
+  - id: celery-013
+    level: junior
+    type: single
+    text: Застосунок Celery налаштовано лише з `broker_url`, без `result_backend`. Що станеться при виклику `add.delay(1, 2).get()` (Celery 5.7)?
+    text_en: A Celery app is configured with only `broker_url` and no `result_backend`. What happens on the call `add.delay(1, 2).get()` (Celery 5.7)?
+    options:
+      - text: Задача відправиться в брокер, але `get()` підніме `NotImplementedError`, бо result backend не налаштовано
+        text_en: The task is sent to the broker, but `get()` raises `NotImplementedError` because no result backend is configured
+        correct: true
+      - text: "`delay` підніме помилку, бо без `result_backend` Celery не приймає жодної задачі для відправки"
+        text_en: "`delay` raises an error, because without `result_backend` Celery accepts no task for sending"
+      - text: "`get()` поверне `None`, бо воркер не має куди записати значення, а виконання задачі пройде звичайно"
+        text_en: "`get()` returns `None`, because the worker has nowhere to write the value, while the task itself runs as usual"
+      - text: "`get()` дочекається воркера й поверне `3`, бо значення тимчасово передається через сам брокер"
+        text_en: "`get()` waits for the worker and returns `3`, because the value is passed through the broker itself"
+    explanation: >
+      За замовчуванням result backend не ввімкнено, тож відправка задачі працює, а читання результату не має куди звертатися, і `get()` піднімає `NotImplementedError`.
+      Щоб отримувати значення, задайте `result_backend` (Redis, база даних, `rpc://` тощо).
+    explanation_en: >
+      No result backend is enabled by default, so sending a task works, but there is nowhere to read the result from, and `get()` raises `NotImplementedError`.
+      To receive values, set `result_backend` (Redis, a database, `rpc://`, and so on).
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-result_backend
+  - id: celery-014
+    level: junior
+    type: single
+    text: Що надрукує цей код, якщо воркер працює, а result backend налаштовано (Celery 5.7)?
+    text_en: What does this code print when a worker is running and a result backend is configured (Celery 5.7)?
+    code:
+      lang: python
+      source: |
+        from celery import chain
+
+        @app.task
+        def add(x, y):
+            return x + y
+
+        result = chain(add.s(2, 2), add.s(4))()
+        print(result.get())
+    options:
+      - text: "`8`: результат першої задачі, `4`, підставляється першим аргументом у `add(4, 4)`"
+        text_en: "`8`: the first task's result, `4`, is prepended as the first argument, giving `add(4, 4)`"
+        correct: true
+      - text: "`6`: друга задача отримує лише `4` як `y` і додає до нього `2` з першого підпису"
+        text_en: "`6`: the second task gets only `4` as `y` and adds the `2` from the first signature"
+      - text: "`4`: ланцюжок повертає результат першої задачі, а `add.s(4)` лише ставиться в чергу"
+        text_en: "`4`: the chain returns the first task's result, while `add.s(4)` is only queued"
+      - text: "`[4, 8]`: `get()` на ланцюжку збирає результати всіх його кроків у список"
+        text_en: "`[4, 8]`: `get()` on a chain collects the results of all its steps into a list"
+    explanation: >
+      У `chain` результат попередньої задачі стає першим аргументом наступної, тож друга ланка викликає `add(4, 4)`.
+      `get()` на результаті ланцюжка повертає значення останньої задачі, а не список усіх кроків.
+    explanation_en: >
+      In a `chain`, the previous task's result becomes the first argument of the next one, so the second link calls `add(4, 4)`.
+      `get()` on a chain result returns the value of the last task, not a list of all steps.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/canvas.html#chains
+  - id: celery-015
+    level: junior
+    type: multiple
+    text: Які твердження про `group`, `chord` і незмінні підписи в Celery 5.7 правильні?
+    text_en: Which statements about `group`, `chord` and immutable signatures in Celery 5.7 are true?
+    options:
+      - text: "`group` розсилає задачі для паралельного виконання, а `get()` на ньому повертає список результатів у порядку підписів"
+        text_en: "`group` sends tasks for parallel execution, and `get()` on it returns a list of results in signature order"
+        correct: true
+      - text: Колбек `chord` виконується після завершення всіх задач заголовка й отримує список їхніх результатів
+        text_en: The `chord` callback runs after all header tasks finish and receives the list of their results
+        correct: true
+      - text: Незмінний підпис `si()` у ланцюжку ігнорує результат попередньої задачі й бере лише власні аргументи
+        text_en: An immutable signature `si()` in a chain ignores the previous task's result and uses only its own arguments
+        correct: true
+      - text: "`group` гарантує, що кожна задача стартує лише після завершення попередньої, як у `chain`"
+        text_en: "`group` guarantees that each task starts only after the previous one finishes, like `chain`"
+      - text: Колбек `chord` стартує, щойно завершилась перша задача заголовка, а решту результатів отримує пізніше
+        text_en: The `chord` callback starts as soon as the first header task finishes and receives the remaining results later
+    explanation: >
+      `group` лише запускає підписи паралельно, а порядок виконання не гарантований; порядок має лише список результатів. `chord` чекає на весь заголовок, а `si()` позначає підпис як незмінний, тому аргументи від батьківської задачі не додаються.
+    explanation_en: >
+      `group` just launches the signatures in parallel with no execution order; only the list of results is ordered. A `chord` waits for the whole header, and `si()` marks the signature as immutable, so no arguments are added from the parent task.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/canvas.html#groups
+      - https://docs.celeryq.dev/en/stable/userguide/canvas.html#chords
+  - id: celery-016
+    level: junior
+    type: single
+    text: Коли `celery beat` надсилатиме задачу за цим розкладом (Celery 5.7, налаштування `timezone` не змінювали)?
+    text_en: When will `celery beat` send a task on this schedule (Celery 5.7, the `timezone` setting is unchanged)?
+    code:
+      lang: python
+      source: |
+        from celery.schedules import crontab
+
+        app.conf.beat_schedule = {
+            'weekly-report': {
+                'task': 'tasks.report',
+                'schedule': crontab(hour=7, minute=30, day_of_week=1),
+            },
+        }
+    options:
+      - text: Щопонеділка о 07:30 за UTC
+        text_en: Every Monday at 07:30 UTC
+        correct: true
+      - text: Щодня о 07:30 за UTC, бо `day_of_week` лише обмежує допустимі дні, а не вимагає їх
+        text_en: Every day at 07:30 UTC, because `day_of_week` only limits the allowed days, not requires them
+      - text: Щонеділі о 07:30 за UTC, бо нумерація днів тижня в `crontab` починається з одиниці
+        text_en: Every Sunday at 07:30 UTC, because day-of-week numbering in `crontab` starts from one
+      - text: Щопонеділка о 07:00 і о 07:30 за UTC, бо `minute=30` задає крок між запусками
+        text_en: Every Monday at 07:00 and 07:30 UTC, because `minute=30` sets a step between runs
+    explanation: >
+      Поля `crontab` працюють як у cron: усі задані поля мають збігтися, тож запуск лише в понеділок о 07:30. Нумерація днів: 0 — неділя, 1 — понеділок. Типовий часовий пояс розкладу — UTC.
+    explanation_en: >
+      The `crontab` fields work as in cron: all given fields must match, so the run happens only on Monday at 07:30. Day numbering: 0 is Sunday, 1 is Monday. The default schedule time zone is UTC.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html#crontab-schedules
+      - https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html#time-zones
+  - id: celery-017
+    level: middle
+    type: single
+    text: Задача щоразу падає з `ConnectionError`. Якими будуть затримки перших трьох автоматичних повторів (Celery 5.7)?
+    text_en: The task fails with `ConnectionError` every time. What will the delays of the first three automatic retries be (Celery 5.7)?
+    code:
+      lang: python
+      source: |
+        @app.task(
+            bind=True,
+            autoretry_for=(ConnectionError,),
+            retry_backoff=3,
+            retry_jitter=False,
+            max_retries=5,
+        )
+        def sync(self, url):
+            return fetch(url)
+    options:
+      - text: 3, 6 і 12 секунд, бо `retry_backoff=3` задає множник, а затримка подвоюється з кожною спробою
+        text_en: 3, 6 and 12 seconds, because `retry_backoff=3` sets the factor and the delay doubles with each attempt
+        correct: true
+      - text: 3, 3 і 3 секунди, бо число в `retry_backoff` задає фіксовану паузу між повторами
+        text_en: 3, 3 and 3 seconds, because the number in `retry_backoff` sets a fixed pause between retries
+      - text: 3, 9 і 27 секунд, бо множник `3` підноситься до степеня номера повтору
+        text_en: 3, 9 and 27 seconds, because the factor `3` is raised to the power of the retry number
+      - text: 1, 2 і 4 секунди, бо множник працює лише разом із `retry_backoff_max`
+        text_en: 1, 2 and 4 seconds, because the factor only works together with `retry_backoff_max`
+    explanation: >
+      `retry_backoff=N` вмикає експоненційну затримку з множником `N`: `N`, `2N`, `4N` і так далі. Без `retry_jitter=False` фактична затримка була б випадковою від нуля до цього значення, а стелею слугує `retry_backoff_max` (типово 600 секунд).
+    explanation_en: >
+      `retry_backoff=N` enables exponential delays with factor `N`: `N`, `2N`, `4N` and so on. Without `retry_jitter=False` the actual delay would be random between zero and that value, and `retry_backoff_max` (600 seconds by default) is the cap.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.retry_backoff
+      - https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.retry_jitter
+  - id: celery-018
+    level: middle
+    type: single
+    text: Що станеться з цією задачею, якщо `render()` триватиме довго (Celery 5.7, пул `prefork`)?
+    text_en: What happens to this task if `render()` runs for a long time (Celery 5.7, `prefork` pool)?
+    code:
+      lang: python
+      source: |
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        @app.task(soft_time_limit=60, time_limit=90)
+        def build_report():
+            try:
+                render()
+            except SoftTimeLimitExceeded:
+                save_partial()
+    options:
+      - text: На 60-й секунді в задачі виникне `SoftTimeLimitExceeded`, і вона може прибрати за собою; на 90-й процес буде вбито й замінено
+        text_en: At 60 seconds `SoftTimeLimitExceeded` is raised in the task so it can clean up; at 90 seconds the process is killed and replaced
+        correct: true
+      - text: На 60-й секунді процес пулу одразу вбивається, а `SoftTimeLimitExceeded` лише потрапляє в лог воркера
+        text_en: At 60 seconds the pool process is killed at once, and `SoftTimeLimitExceeded` only lands in the worker log
+      - text: Після перехоплення `SoftTimeLimitExceeded` жорсткий ліміт скасовується, і `save_partial()` може тривати скільки потрібно
+        text_en: After `SoftTimeLimitExceeded` is caught, the hard limit is cancelled, and `save_partial()` may run as long as needed
+      - text: На 90-й секунді задачу повернуто в чергу, і інший воркер почне її спочатку з нуля
+        text_en: At 90 seconds the task is returned to the queue, and another worker restarts it from scratch
+    explanation: >
+      М'який ліміт піднімає виняток усередині задачі, щоб вона встигла прибрати за собою, а жорсткий вбиває процес пулу, що її виконує, і замінює його новим. Перехоплення м'якого винятку жорсткий ліміт не скасовує.
+    explanation_en: >
+      The soft limit raises an exception inside the task so it can clean up, while the hard limit kills the pool process running it and replaces it with a new one. Catching the soft exception does not cancel the hard limit.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/workers.html#time-limits
+  - id: celery-019
+    level: middle
+    type: single
+    text: Задача оголошена як `@app.task(ignore_result=True)`, result backend налаштовано. Воркер успішно виконав її й повернув `42`. Що покаже `AsyncResult` з `delay()` (Celery 5.7, інші налаштування типові)?
+    text_en: A task is declared as `@app.task(ignore_result=True)` and a result backend is configured. The worker ran it successfully and returned `42`. What does the `AsyncResult` from `delay()` show (Celery 5.7, other settings default)?
+    options:
+      - text: Стан лишається `PENDING`, `ready()` дає `False`, а значення `42` отримати неможливо
+        text_en: The state stays `PENDING`, `ready()` gives `False`, and the value `42` cannot be obtained
+        correct: true
+      - text: Стан стає `SUCCESS`, але `get()` повертає `None`, бо значення задача не зберігає
+        text_en: The state becomes `SUCCESS`, but `get()` returns `None`, because the task does not store the value
+      - text: Стан стає `SUCCESS`, і `get()` повертає `42`, бо `ignore_result` стосується лише запису помилок
+        text_en: The state becomes `SUCCESS` and `get()` returns `42`, because `ignore_result` only concerns error recording
+      - text: Воркер пропускає таку задачу без виконання, бо знає, що результат нікому не потрібен
+        text_en: The worker skips such a task without running it, because it knows no one needs the result
+    explanation: >
+      `ignore_result=True` вимикає запис стану й значення в backend, тому з `AsyncResult` не можна дізнатися, чи задача завершилась, і не можна отримати значення. Сама задача виконується звичайно.
+    explanation_en: >
+      `ignore_result=True` disables writing the state and value to the backend, so an `AsyncResult` cannot tell whether the task has finished or give its value. The task itself runs as usual.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/tasks.html#Task.ignore_result
+  - id: celery-020
+    level: middle
+    type: single
+    text: Воркер запущено з `-Q mail`. Куди потрапить цей виклик і чи виконає його воркер (Celery 5.7)?
+    text_en: A worker is started with `-Q mail`. Where does this call go and will the worker run it (Celery 5.7)?
+    code:
+      lang: python
+      source: |
+        app.conf.task_routes = {'proj.tasks.*': {'queue': 'mail'}}
+
+        # proj.tasks.add is a task name that matches the glob above
+        add.apply_async((1, 2), queue='priority')
+    options:
+      - text: У чергу `priority`, бо `queue=` перекриває `task_routes`; воркер із `-Q mail` її не читає
+        text_en: Into the `priority` queue, because `queue=` overrides `task_routes`; the `-Q mail` worker does not read it
+        correct: true
+      - text: У чергу `mail`, бо `task_routes` задає остаточний маршрут, а `queue=` лише додає позначку до повідомлення
+        text_en: Into the `mail` queue, because `task_routes` sets the final route and `queue=` only adds a label to the message
+      - text: В обидві черги, `mail` і `priority`, і воркер виконає ту копію, що в `mail`
+        text_en: Into both queues, `mail` and `priority`, and the worker runs the copy from `mail`
+      - text: Виклик завершиться помилкою, бо черги `priority` немає серед тих, що воркер оголосив у `-Q`
+        text_en: The call fails with an error, because the `priority` queue is not among those the worker declared in `-Q`
+    explanation: >
+      Призначення задачі визначається в такому порядку: аргументи `apply_async`, атрибути самої задачі, роутери з `task_routes`. Повідомлення піде в `priority` і чекатиме воркера, який цю чергу слухає.
+    explanation_en: >
+      A task's destination is decided in this order: `apply_async` arguments, attributes of the task itself, routers from `task_routes`. The message goes to `priority` and waits for a worker that listens to this queue.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/routing.html#specifying-task-destination
+  - id: celery-021
+    level: senior
+    type: multiple
+    text: Задача раз у раз потрапляє під OOM killer, який вбиває дочірній процес пулу, а головний процес воркера живий. Що правильно (Celery 5.7)?
+    text_en: A task is repeatedly hit by the OOM killer, which kills a pool child process while the worker's main process stays alive. Which statements are true (Celery 5.7)?
+    options:
+      - text: Навіть із `task_acks_late` воркер підтверджує повідомлення, якщо процес, що його виконував, раптово завершився
+        text_en: Even with `task_acks_late`, the worker acknowledges the message if the process executing it abruptly exits
+        correct: true
+      - text: "`task_reject_on_worker_lost` повертає повідомлення в чергу, але задача, що щоразу падає, зациклить доставку"
+        text_en: "`task_reject_on_worker_lost` requeues the message, but a task that crashes every time will loop the delivery"
+        correct: true
+      - text: "`task_retry_on_worker_lost` (з 5.7) надсилає задачу знову, як `retry`, і такі повтори рахуються в `max_retries`"
+        text_en: "`task_retry_on_worker_lost` (since 5.7) sends the task again like `retry`, and such retries count toward `max_retries`"
+        correct: true
+      - text: "`task_retry_on_worker_lost` діє лише разом з `task_acks_late`, бо інакше повідомлення вже підтверджене"
+        text_en: "`task_retry_on_worker_lost` works only together with `task_acks_late`, because otherwise the message is already acknowledged"
+      - text: "`task_retry_on_worker_lost` рятує задачу й тоді, коли OOM killer вбиває весь контейнер із головним процесом воркера"
+        text_en: "`task_retry_on_worker_lost` saves the task even when the OOM killer kills the whole container with the worker's main process"
+    explanation: >
+      Повторну відправку робить живий головний процес воркера, тож налаштування не допоможе, коли вбито весь воркер, і від `acks_late` воно не залежить. Без нього лишається `task_reject_on_worker_lost`, який зациклює повідомлення без ліміту спроб.
+    explanation_en: >
+      The resend is done by the live main worker process, so the setting cannot help when the whole worker is killed, and it does not depend on `acks_late`. Without it, only `task_reject_on_worker_lost` remains, which loops the message with no cap on attempts.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-task_reject_on_worker_lost
+      - https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-task_retry_on_worker_lost
+  - id: celery-022
+    level: senior
+    type: multiple
+    text: У `chord` один із задач заголовка падає з винятком. Що правильно про поведінку й обмеження `chord` (Celery 5.7)?
+    text_en: One of the header tasks in a `chord` fails with an exception. Which statements about `chord` behavior and limits are true (Celery 5.7)?
+    options:
+      - text: Колбек не виконується, а його результат переходить у стан `FAILURE` з помилкою `ChordError`
+        text_en: The callback does not run, and its result moves to the `FAILURE` state with a `ChordError`
+        correct: true
+      - text: Id від `chord(...)()` належить колбеку, тож на ньому можна чекати підсумок `chord`
+        text_en: The id from `chord(...)()` belongs to the callback, so you can wait on it for the `chord` result
+        correct: true
+      - text: Задачі `chord` не повинні мати `ignore_result=True`, а RPC-backend `chord` не підтримує
+        text_en: Tasks inside a `chord` must not have `ignore_result=True`, and the RPC backend does not support `chord`
+        correct: true
+      - text: Колбек виконується з частковими результатами, де місце впалої задачі займає `None`
+        text_en: The callback runs with partial results, where the failed task's slot holds `None`
+      - text: Колбек виконається з результатами всіх задач, що встигли завершитись, а помилку лише залогує
+        text_en: The callback runs with the results of all tasks that managed to finish, and only logs the error
+    explanation: >
+      Колбек `chord` потребує результатів усього заголовка, тож за помилки в ньому не стартує, а стає `FAILURE` з `ChordError`. Для підрахунку завершених задач потрібен result backend, а задачі з ігнорованим результатом і RPC-backend для цього не годяться.
+    explanation_en: >
+      The `chord` callback needs the results of the whole header, so on an error in it, it does not start but becomes `FAILURE` with a `ChordError`. Counting finished tasks needs a result backend, and tasks with ignored results and the RPC backend do not fit.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/canvas.html#chords
+  - id: celery-023
+    level: senior
+    type: single
+    text: Щоденний звіт має виходити о 09:00 за київським часом, а `timezone='Europe/Kyiv'`. Який розклад це забезпечить і в ніч переведення годинників (Celery 5.7)?
+    text_en: A daily report must go out at 09:00 Kyiv time, with `timezone='Europe/Kyiv'`. Which schedule ensures this, including across the clock change night (Celery 5.7)?
+    code:
+      lang: python
+      source: |
+        from datetime import timedelta
+        from celery.schedules import crontab
+
+        # option A
+        'schedule': timedelta(days=1)
+        # option B
+        'schedule': crontab(hour=9, minute=0)
+    options:
+      - text: "Варіант B: `crontab` прив'язаний до місцевого часу, тож звіт лишається о 09:00 і після зміни зсуву"
+        text_en: "Option B: `crontab` is tied to local time, so the report stays at 09:00 even after the offset changes"
+        correct: true
+      - text: "Варіант A: `timedelta(days=1)` за замовчуванням рахує календарні доби, тож зсув годинників на нього не впливає"
+        text_en: "Option A: `timedelta(days=1)` counts calendar days by default, so a clock shift does not affect it"
+      - text: "Обидва варіанти однакові, бо `timezone` перераховує будь-який розклад у місцевий час перед кожним запуском"
+        text_en: "Both options are the same, because `timezone` converts any schedule into local time before each run"
+      - text: Жоден не працює, бо `beat` підтримує лише UTC, а час звіту треба зсувати вручну двічі на рік
+        text_en: Neither works, because `beat` supports only UTC, and the report time has to be shifted by hand twice a year
+    explanation: >
+      Із типовим `relative=False` інтервал `timedelta(days=1)` — це рівно 24 години, тож після переведення годинників запуск зсунеться на годину відносно місцевого часу. `crontab` обчислюється в місцевому часі налаштованого `timezone`.
+    explanation_en: >
+      With the default `relative=False`, a `timedelta(days=1)` interval is exactly 24 hours, so after a clock change the run shifts by an hour relative to local time. `crontab` is evaluated in the local time of the configured `timezone`.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html#time-zones
+      - https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html#available-fields
+  - id: celery-024
+    level: senior
+    type: multiple
+    text: Воркер із задачами, що ходять по HTTP, перевели з `prefork` на `-P gevent -c 500`. Задачі викликають C-розширення з витоком пам'яті й мають `soft_time_limit`. Що правильно (Celery 5.7)?
+    text_en: A worker running HTTP-bound tasks was switched from `prefork` to `-P gevent -c 500`. The tasks call a C extension with a memory leak and have a `soft_time_limit`. Which statements are true (Celery 5.7)?
+    options:
+      - text: Пул `gevent` не реалізує м'яких лімітів часу, тож `soft_time_limit` перестає працювати
+        text_en: The `gevent` pool does not implement soft time limits, so `soft_time_limit` stops working
+        correct: true
+      - text: Захист від витоків через `worker_max_tasks_per_child` теж мовчки вимикається, бо це можливість `prefork`
+        text_en: Leak protection via `worker_max_tasks_per_child` is silently disabled too, because it is a `prefork` feature
+        correct: true
+      - text: Жорсткий `time_limit` не гарантований для задачі, що блокується, бо в `gevent` її не можна перервати
+        text_en: The hard `time_limit` is not guaranteed for a blocking task, because in `gevent` it cannot be interrupted
+        correct: true
+      - text: "`gevent` створює для кожної з 500 задач окремий процес ОС, тож пам'ять росте пропорційно"
+        text_en: "`gevent` creates a separate OS process for each of the 500 tasks, so memory grows proportionally"
+      - text: "`worker_max_tasks_per_child` у `gevent` перезапускає окремі greenlet-и, тому витік обмежується так само"
+        text_en: "`worker_max_tasks_per_child` in `gevent` restarts individual greenlets, so the leak is limited the same way"
+    explanation: >
+      Альтернативні пули мають менше можливостей, ніж `prefork`: `gevent` не має м'яких лімітів, а `max_tasks_per_child` для нього вимкнено, і жорсткий ліміт не діє для задачі, яка блокується. Конкурентність у `gevent` — це greenlet-и в одному процесі, а не процеси ОС.
+    explanation_en: >
+      Alternative pools have fewer features than `prefork`: `gevent` has no soft limits, `max_tasks_per_child` is disabled for it, and the hard limit does not work for a task that blocks. Concurrency in `gevent` means greenlets in one process, not OS processes.
+    sources:
+      - https://docs.celeryq.dev/en/stable/userguide/concurrency/index.html
+      - https://docs.celeryq.dev/en/stable/userguide/workers.html#time-limits

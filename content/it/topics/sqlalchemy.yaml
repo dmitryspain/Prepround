@@ -352,3 +352,368 @@ questions:
     sources:
       - https://docs.sqlalchemy.org/en/21/orm/queryguide/relationships.html#joined-eager-loading
       - https://docs.sqlalchemy.org/en/21/orm/queryguide/relationships.html#select-in-loading
+
+  - id: sqlalchemy-013
+    level: junior
+    type: single
+    text: Що надрукує цей код (SQLAlchemy 2.x, одна `Session`, рядок із `id=1` існує)?
+    text_en: What does this code print (SQLAlchemy 2.x, one `Session`, the row with `id=1` exists)?
+    code:
+      lang: python
+      source: |
+        a = session.get(User, 1)
+        b = session.get(User, 1)
+        c = session.scalars(select(User).where(User.id == 1)).one()
+        print(a is b, a is c)
+    options:
+      - text: "`True True`: в одній сесії один рядок завжди представлено одним об'єктом"
+        text_en: '`True True`: within one session a row is always represented by one object'
+        correct: true
+      - text: "`True False`: `get()` бере об'єкт із кешу, а `select()` щоразу будує новий екземпляр"
+        text_en: '`True False`: `get()` takes the object from the cache, while `select()` builds a new instance every time'
+      - text: "`False False`: кожен виклик читає рядок і створює окремий екземпляр моделі"
+        text_en: '`False False`: every call reads the row and creates a separate model instance'
+      - text: "`False True`: `get()` двічі створює копії, а `select()` повертає оригінал"
+        text_en: '`False True`: `get()` creates copies twice, while `select()` returns the original'
+    explanation: >
+      Сесія тримає identity map: для пари «клас + первинний ключ» існує один екземпляр. Другий `get()` взагалі не звертається до БД, а `select()`
+      відправляє запит, але за ключем рядка знаходить уже наявний об'єкт і повертає саме його.
+    explanation_en: >
+      The session keeps an identity map: for a class plus primary key pair there is a single instance. The second `get()` does not touch the
+      database at all, while `select()` does send a query, but finds the existing object by the row key and returns that same object.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/session_basics.html#what-does-the-session-do
+      - https://docs.sqlalchemy.org/en/21/orm/session_basics.html#get-by-primary-key
+
+  - id: sqlalchemy-014
+    level: junior
+    type: single
+    text: Який вміст матиме таблиця `user` після виконання цього коду (SQLAlchemy 2.x, таблиця спочатку порожня)?
+    text_en: What will the `user` table contain after this code runs (SQLAlchemy 2.x, the table is initially empty)?
+    code:
+      lang: python
+      source: |
+        with Session(engine) as session:
+            session.add(User(name="Ann"))
+    options:
+      - text: "Порожню таблицю: вихід із блоку лише закриває сесію, а незафіксована транзакція відкочується"
+        text_en: 'An empty table: leaving the block only closes the session, and the uncommitted transaction is rolled back'
+        correct: true
+      - text: "Один рядок: менеджер контексту `Session` сам викликає `commit()`, якщо блок завершився без винятку"
+        text_en: 'One row: the `Session` context manager calls `commit()` itself when the block ends without an exception'
+      - text: "Один рядок: `add()` одразу надсилає INSERT, а закриття сесії його не скасовує"
+        text_en: 'One row: `add()` sends the INSERT immediately, and closing the session does not undo it'
+      - text: Виняток під час виходу з блоку, бо в сесії лишилися незафіксовані зміни
+        text_en: An exception when leaving the block, because the session still has uncommitted changes
+    explanation: >
+      `with Session(engine)` гарантує тільки `close()`, який звільняє з'єднання й скасовує незавершену транзакцію. Фіксує зміни лише явний
+      `session.commit()` або блок `with Session(engine) as session, session.begin():`.
+    explanation_en: >
+      `with Session(engine)` only guarantees `close()`, which releases the connection and discards the unfinished transaction. Changes are
+      persisted only by an explicit `session.commit()` or a `with Session(engine) as session, session.begin():` block.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/session_basics.html#opening-and-closing-a-session
+      - https://docs.sqlalchemy.org/en/21/orm/session_basics.html#framing-out-a-begin-commit-rollback-block
+
+  - id: sqlalchemy-015
+    level: junior
+    type: multiple
+    text: >
+      Є модель SQLAlchemy 2.x із декларативними анотаціями. Які твердження про створену таблицю правильні?
+    text_en: >
+      Here is a SQLAlchemy 2.x model with declarative annotations. Which statements about the created table are true?
+    code:
+      lang: python
+      source: |
+        class User(Base):
+            __tablename__ = "user"
+            id: Mapped[int] = mapped_column(primary_key=True)
+            name: Mapped[str]
+            nick: Mapped[str | None]
+            bio: Mapped[str] = mapped_column(default="")
+    options:
+      - text: "Колонка `nick` допускає `NULL`, бо в анотації є `None`"
+        text_en: 'The `nick` column allows `NULL` because the annotation includes `None`'
+        correct: true
+      - text: "Колонка `name` має `NOT NULL`, хоча `mapped_column()` для неї не викликано"
+        text_en: 'The `name` column is `NOT NULL` even though `mapped_column()` was not called for it'
+        correct: true
+      - text: "Колонка `bio` лишається `NOT NULL`: `default` задає значення на боці Python і не змінює nullability"
+        text_en: 'The `bio` column stays `NOT NULL`: `default` supplies a value on the Python side and does not change nullability'
+        correct: true
+      - text: "Для `nick` треба додатково передати `nullable=True`, інакше колонка матиме `NOT NULL`"
+        text_en: 'For `nick` you must also pass `nullable=True`, otherwise the column gets `NOT NULL`'
+      - text: "Атрибут `name` не відображається на колонку, бо для нього немає `mapped_column()`"
+        text_en: 'The `name` attribute is not mapped to a column because it has no `mapped_column()`'
+    explanation: >
+      Анотація `Mapped[...]` визначає тип і nullability: `Mapped[str]` дає `NOT NULL`, а `Mapped[str | None]` дозволяє `NULL`. `mapped_column()`
+      потрібен лише для додаткових параметрів. Параметр `default` застосовується під час INSERT у Python; DDL-значення задає `server_default`.
+    explanation_en: >
+      The `Mapped[...]` annotation determines type and nullability: `Mapped[str]` gives `NOT NULL`, while `Mapped[str | None]` allows `NULL`.
+      `mapped_column()` is needed only for extra parameters. `default` is applied by Python at INSERT time; a DDL default is set by `server_default`.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/declarative_tables.html#mapped-column-derives-the-datatype-and-nullability-from-the-mapped-annotation
+
+  - id: sqlalchemy-016
+    level: junior
+    type: single
+    text: >
+      Що станеться з `session.scalars(select(User).where(User.name == "zzz")).one()`, якщо такого користувача немає, і чим це відрізняється від `.first()`?
+    text_en: >
+      What happens with `session.scalars(select(User).where(User.name == "zzz")).one()` if no such user exists, and how does it differ from `.first()`?
+    options:
+      - text: "`.one()` кидає `NoResultFound` (а за кількох рядків `MultipleResultsFound`); `.first()` дає `None`"
+        text_en: '`.one()` raises `NoResultFound` (`MultipleResultsFound` for several rows); `.first()` gives `None`'
+        correct: true
+      - text: "`.one()` повертає `None`, а `.first()` кидає `NoResultFound`, бо вимагає хоча б один рядок"
+        text_en: '`.one()` returns `None`, while `.first()` raises `NoResultFound` because it requires at least one row'
+      - text: "Обидва повертають `None`; різниця лише в тому, що `.first()` додає до SQL `LIMIT 1`"
+        text_en: 'Both return `None`; the only difference is that `.first()` adds `LIMIT 1` to the SQL'
+      - text: "`.one()` повертає порожній список, а `.first()` — `None`"
+        text_en: '`.one()` returns an empty list, while `.first()` returns `None`'
+    explanation: >
+      `.one()` вимагає рівно один рядок, тому помилка на нуль або на кілька рядків — це навмисна перевірка. `.first()` бере перший рядок, якщо він є,
+      і мовчки відкидає решту, а за відсутності результату повертає `None`.
+    explanation_en: >
+      `.one()` requires exactly one row, so an error on zero or several rows is a deliberate check. `.first()` takes the first row if there is one
+      and silently discards the rest, and returns `None` when there is no result.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/core/connections.html#sqlalchemy.engine.Result.one
+      - https://docs.sqlalchemy.org/en/21/core/connections.html#sqlalchemy.engine.Result.first
+
+  - id: sqlalchemy-017
+    level: middle
+    type: single
+    text: >
+      `User.addresses` — звичайний `relationship()` без параметра `cascade` і `passive_deletes`, колонка `Address.user_id` допускає `NULL`. У БД є користувач
+      з одним адресом. Що зробить `session.delete(user); session.commit()`?
+    text_en: >
+      `User.addresses` is a plain `relationship()` without `cascade` or `passive_deletes`, and `Address.user_id` is nullable (allows `NULL`). The database has a user
+      with one address. What will `session.delete(user); session.commit()` do?
+    options:
+      - text: "Виконає UPDATE адреси з `user_id = NULL` і DELETE користувача, а рядок адреси залишиться"
+        text_en: 'It will run an UPDATE setting the address `user_id = NULL` and a DELETE of the user, and the address row will remain'
+        correct: true
+      - text: "Видалить користувача й адресу: зв'язок «один до багатьох» за замовчуванням каскадує видалення"
+        text_en: 'It will delete the user and the address: a one-to-many relationship cascades deletes by default'
+      - text: "Видалить лише користувача, а адреса збереже старий `user_id` і стане «висячою» за відсутності обмеження в БД"
+        text_en: 'It will delete only the user, and the address will keep the old `user_id` and become dangling if the database has no constraint'
+      - text: "Кине виняток, доки колекцію `addresses` не очищено вручну"
+        text_en: 'It will raise an exception until the `addresses` collection is cleared manually'
+    explanation: >
+      Без `delete` у `cascade` ORM не видаляє дочірні рядки, а відв'язує їх: завантажує колекцію й виставляє зовнішній ключ у `NULL`. Для
+      видалення разом із батьком потрібен `cascade="all, delete-orphan"` (або `passive_deletes=True` з `ON DELETE CASCADE` у схемі).
+    explanation_en: >
+      Without `delete` in `cascade`, the ORM does not delete child rows but detaches them: it loads the collection and sets the foreign key to
+      `NULL`. To delete along with the parent you need `cascade="all, delete-orphan"` (or `passive_deletes=True` with `ON DELETE CASCADE` in the schema).
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/cascades.html#delete
+      - https://docs.sqlalchemy.org/en/21/orm/cascades.html#notes-on-delete-deleting-objects-referenced-from-collections-and-scalar-relationships
+
+  - id: sqlalchemy-018
+    level: middle
+    type: single
+    text: >
+      У сесії немає об'єкта `User` з `id=2`, а в БД такий рядок є. Що зробить `m = session.merge(User(id=2, name="merged"))`
+      (SQLAlchemy 2.x, `Session` за замовчуванням)?
+    text_en: >
+      The session has no `User` object with `id=2`, but such a row exists in the database. What will `m = session.merge(User(id=2, name="merged"))` do
+      (SQLAlchemy 2.x, default `Session`)?
+    options:
+      - text: "Завантажить рядок `id=2`, скопіює на нього стан переданого об'єкта й поверне його; сам переданий об'єкт у сесію не потрапить"
+        text_en: 'It will load the row `id=2`, copy the passed object state onto it and return it; the passed object itself will not join the session'
+        correct: true
+      - text: "Додасть переданий об'єкт у сесію, тож `m` і створений `User(...)` — один і той самий екземпляр, а SELECT не потрібен"
+        text_en: 'It will add the passed object to the session, so `m` and the created `User(...)` are one and the same instance, and no SELECT is needed'
+      - text: "Виконає INSERT і кине `IntegrityError`, бо первинний ключ `2` уже зайнятий, а наявний рядок `merge()` не оновлює"
+        text_en: 'It will run an INSERT and raise `IntegrityError` because primary key `2` is already taken, and `merge()` does not update an existing row'
+      - text: "Виконає UPDATE за первинним ключем без попереднього SELECT, бо `id` відомий, а решту полів перезапише"
+        text_en: 'It will run an UPDATE by primary key without a preceding SELECT because the `id` is known, overwriting the other fields'
+    explanation: >
+      `merge()` шукає в сесії екземпляр із таким ключем, а якщо його немає, завантажує з БД, після чого копіює атрибути. Вихідний об'єкт
+      лишається поза сесією, тому далі працюють із поверненим значенням. Якщо рядка в БД немає, `merge()` створить новий pending-об'єкт.
+    explanation_en: >
+      `merge()` looks for an instance with that key in the session, and if there is none, loads it from the database and then copies the attributes.
+      The source object stays outside the session, so you keep working with the returned value. If the row is not in the database, `merge()`
+      creates a new pending object.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/session_state_management.html#merging
+
+  - id: sqlalchemy-019
+    level: middle
+    type: multiple
+    text: Які твердження про команди й режими Alembic 1.20 правильні?
+    text_en: Which statements about Alembic 1.20 commands and modes are true?
+    options:
+      - text: "`alembic upgrade head --sql` друкує SQL міграцій у вигляді скрипта замість виконання їх у БД"
+        text_en: '`alembic upgrade head --sql` prints the migration SQL as a script instead of executing it against the database'
+        correct: true
+      - text: "`alembic stamp head` записує ревізію в `alembic_version`, не виконуючи `upgrade()` жодної міграції"
+        text_en: '`alembic stamp head` records the revision in `alembic_version` without running any migration `upgrade()`'
+        correct: true
+      - text: "Для `--autogenerate` у `env.py` має бути заданий `target_metadata`, з яким порівнюється схема БД"
+        text_en: 'For `--autogenerate`, `env.py` must set `target_metadata`, which the database schema is compared against'
+        correct: true
+      - text: "`alembic upgrade head` сам порівнює моделі з БД і створює нову ревізію, якщо вони розійшлися"
+        text_en: '`alembic upgrade head` compares the models with the database itself and creates a new revision if they diverge'
+      - text: "`alembic stamp head` послідовно виконує `upgrade()` усіх ревізій і лише тоді оновлює `alembic_version`"
+        text_en: '`alembic stamp head` runs the `upgrade()` of all revisions in order and only then updates `alembic_version`'
+    explanation: >
+      Офлайн-режим генерує SQL-скрипт для DBA, а `stamp` лише позначає поточну ревізію, наприклад після `create_all()` чи ручних змін. Нову
+      ревізію створює `alembic revision`, а `upgrade` лише застосовує наявні файли. Без `target_metadata` автогенерація не має з чим порівнювати схему.
+    explanation_en: >
+      Offline mode generates an SQL script for a DBA, and `stamp` only marks the current revision, for example after `create_all()` or manual
+      changes. A new revision is created by `alembic revision`, while `upgrade` only applies existing files. Without `target_metadata`, autogenerate
+      has nothing to compare the schema with.
+    sources:
+      - https://alembic.sqlalchemy.org/en/latest/offline.html
+      - https://alembic.sqlalchemy.org/en/latest/autogenerate.html
+
+  - id: sqlalchemy-020
+    level: middle
+    type: single
+    text: >
+      Міграція Alembic на SQLite містить `op.alter_column("t", "name", nullable=False, existing_type=sa.String(10))` і падає із синтаксичною
+      помилкою. Чому й що робити?
+    text_en: >
+      An Alembic migration on SQLite contains `op.alter_column("t", "name", nullable=False, existing_type=sa.String(10))` and fails with a syntax
+      error. Why, and what should you do?
+    options:
+      - text: "SQLite майже не підтримує `ALTER`; `op.batch_alter_table` перебудує таблицю: нова, копія даних, видалення старої"
+        text_en: 'SQLite has almost no `ALTER`; `op.batch_alter_table` rebuilds the table: new one, data copy, old one dropped'
+        correct: true
+      - text: "Причина в `existing_type`: після додавання `existing_nullable=True` SQLite виконає `ALTER COLUMN` як звичайно"
+        text_en: 'The cause is `existing_type`: after adding `existing_nullable=True`, SQLite will run `ALTER COLUMN` as usual'
+      - text: "Alembic не вміє змінювати nullability; потрібно вручну викликати `op.execute()` із `ALTER TABLE ... SET NOT NULL`"
+        text_en: 'Alembic cannot change nullability; you must call `op.execute()` manually with `ALTER TABLE ... SET NOT NULL`'
+      - text: "Міграцію слід запускати в режимі `--sql`, бо онлайн-з'єднання SQLite не допускає зміни схеми"
+        text_en: 'The migration should be run in `--sql` mode, because an online SQLite connection does not allow schema changes'
+    explanation: >
+      Alembic на SQLite надсилає `ALTER TABLE t ALTER COLUMN …`, якого SQLite не розуміє. Batch-режим обходить це перебудовою таблиці «створити,
+      скопіювати, видалити, перейменувати». На PostgreSQL той самий виклик працює напряму.
+    explanation_en: >
+      On SQLite, Alembic sends `ALTER TABLE t ALTER COLUMN …`, which SQLite does not understand. Batch mode works around this by rebuilding the
+      table: create, copy, drop, rename. On PostgreSQL the same call works directly.
+    sources:
+      - https://alembic.sqlalchemy.org/en/latest/batch.html
+
+  - id: sqlalchemy-021
+    level: senior
+    type: single
+    text: >
+      Застосунок на SQLAlchemy 2.1 і PostgreSQL працює за балансувальником, який закриває мовчазні TCP-з'єднання за 5 хвилин. Після нічної тиші
+      перші запити падають із помилкою розірваного з'єднання. Що робить `create_engine(..., pool_pre_ping=True)` і яка ціна?
+    text_en: >
+      An application on SQLAlchemy 2.1 and PostgreSQL runs behind a load balancer that closes silent TCP connections after 5 minutes. After a quiet
+      night the first requests fail with a broken-connection error. What does `create_engine(..., pool_pre_ping=True)` do, and what does it cost?
+    options:
+      - text: "Тестує з'єднання при кожній видачі й замінює мертві; ціна — додаткове легке звернення до БД на кожну видачу"
+        text_en: 'It tests the connection at every checkout and replaces dead ones; the cost is an extra lightweight round trip per checkout'
+        correct: true
+      - text: "Фоновий потік періодично пінгує всі з'єднання пулу, тож звернень на видачу немає, але з'являється зайве навантаження на CPU"
+        text_en: 'A background thread periodically pings all pool connections, so there is no checkout overhead but extra CPU load appears'
+      - text: "Повторює запит, якщо з'єднання обірвалося посеред транзакції, тому розрив ніколи не доходить до коду застосунку"
+        text_en: 'It retries the query if the connection dropped mid-transaction, so a disconnect never reaches application code'
+      - text: "Задає максимальний вік з'єднання: після 5 хвилин у пулі воно закривається й створюється наново, без звернень до БД"
+        text_en: 'It sets the maximum connection age: after 5 minutes in the pool it is closed and recreated, with no database calls'
+    explanation: >
+      Pre-ping працює лише в момент видачі: якщо з'єднання з пулу мертве, його відкидають і беруть нове. Розрив посеред транзакції він не лікує,
+      така транзакція втрачена. Обмеження віку з'єднань робить `pool_recycle`, і його варто ставити нижче за таймаут балансувальника.
+    explanation_en: >
+      Pre-ping works only at checkout: if the pooled connection is dead, it is discarded and a new one is taken. It does not cure a drop in the
+      middle of a transaction, which is lost. Limiting connection age is the job of `pool_recycle`, which should be set below the load balancer timeout.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/core/pooling.html#pool-disconnects-pessimistic
+
+  - id: sqlalchemy-022
+    level: senior
+    type: single
+    text: >
+      PostgreSQL, `READ COMMITTED`, SQLAlchemy 2.x. У сесії вже завантажено `account` з `balance == 100`. Інша транзакція змінила баланс на 40 й зафіксувала.
+      Яким буде `account.balance` після цього коду?
+    text_en: >
+      PostgreSQL, `READ COMMITTED`, SQLAlchemy 2.x. The session has already loaded `account` with `balance == 100`. Another transaction changed the balance to 40
+      and committed. What will `account.balance` be after this code?
+    code:
+      lang: python
+      source: |
+        locked = session.scalars(
+            select(Account).where(Account.id == 1).with_for_update()
+        ).one()
+        print(locked is account, account.balance)
+    options:
+      - text: "`True 100`: рядок заблоковано й прочитано заново, але атрибути вже завантаженого об'єкта не перезаписано"
+        text_en: '`True 100`: the row is locked and re-read, but the attributes of the already loaded object are not overwritten'
+        correct: true
+      - text: "`True 40`: `with_for_update()` змушує ORM оновити всі атрибути наявного екземпляра"
+        text_en: '`True 40`: `with_for_update()` forces the ORM to refresh all attributes of the existing instance'
+      - text: "`False 40`: заблокований рядок завантажується в новий екземпляр, бо старий вважається застарілим"
+        text_en: '`False 40`: the locked row is loaded into a new instance because the old one is considered stale'
+      - text: "Виняток `StaleDataError`, бо версія рядка в БД змінилась після першого читання"
+        text_en: 'A `StaleDataError`, because the row version in the database changed after the first read'
+    explanation: >
+      Identity map повертає наявний екземпляр і не перезаписує вже завантажені атрибути, тож у Python лишається застаріле `100`, хоча блокування
+      взято на актуальному рядку. Щоб побачити 40, додають `.execution_options(populate_existing=True)` до цього запиту або викликають `session.refresh(account, with_for_update=True)`.
+    explanation_en: >
+      The identity map returns the existing instance and does not overwrite already loaded attributes, so Python keeps the stale `100`, even though the
+      lock is taken on the current row. To see 40, add `.execution_options(populate_existing=True)` to this query or call `session.refresh(account, with_for_update=True)`.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/queryguide/api.html#populate-existing
+
+  - id: sqlalchemy-023
+    level: senior
+    type: multiple
+    text: Які твердження про події `Session` у SQLAlchemy 2.x правильні?
+    text_en: Which statements about `Session` events in SQLAlchemy 2.x are true?
+    options:
+      - text: "Об'єкти, додані до сесії в обробнику `before_flush`, потрапляють у той самий flush"
+        text_en: 'Objects added to the session in a `before_flush` handler are included in that same flush'
+        correct: true
+      - text: "Під час `after_commit` сесія вже не в активній транзакції, тому виконати в ній SQL не можна"
+        text_en: 'During `after_commit` the session is no longer in an active transaction, so SQL cannot be emitted on it'
+        correct: true
+      - text: "У `after_flush` колекції `session.new` і `session.dirty` ще показують стан до flush"
+        text_en: 'In `after_flush` the `session.new` and `session.dirty` collections still show the pre-flush state'
+        correct: true
+      - text: "`after_commit` — правильне місце, щоб дописати аудит-рядок у ту саму транзакцію, яку щойно зафіксовано"
+        text_en: '`after_commit` is the right place to write an audit row into the same transaction that was just committed'
+      - text: "`before_flush` викликається окремо для кожного об'єкта, який змінився, а не раз на flush сесії"
+        text_en: '`before_flush` is called separately for each changed object rather than once per session flush'
+    explanation: >
+      `before_flush` викликається один раз на flush і дозволяє безпечно додавати чи змінювати об'єкти, тому аудит пишуть саме там. Після commit
+      транзакції немає, і спроба SQL дає помилку стану сесії. `after_flush` ще бачить pre-flush стан, а скинуто його пізніше в `after_flush_postexec`.
+    explanation_en: >
+      `before_flush` fires once per flush and is the safe place to add or change objects, which is why audit rows are written there. After the
+      commit there is no transaction, and trying to emit SQL raises a session-state error. `after_flush` still sees the pre-flush state, which is reset later in `after_flush_postexec`.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/orm/events.html#sqlalchemy.orm.SessionEvents.after_commit
+      - https://docs.sqlalchemy.org/en/21/orm/events.html#sqlalchemy.orm.SessionEvents.after_flush
+
+  - id: sqlalchemy-024
+    level: senior
+    type: single
+    text: >
+      Gunicorn із `--preload` (SQLAlchemy 2.1, PostgreSQL): `engine` створено й використано в батьківському процесі до `fork()` воркерів. Під навантаженням
+      у воркерах з'являються випадкові помилки протоколу й «чужі» відповіді. Що з цим робити?
+    text_en: >
+      Gunicorn with `--preload` (SQLAlchemy 2.1, PostgreSQL): the `engine` is created and used in the parent process before the workers' `fork()`. Under load the
+      workers show random protocol errors and "foreign" responses. What should you do?
+    options:
+      - text: "`engine.dispose(close=False)` у воркері після `fork()` або створення engine вже після `fork()`: пул не ділитиме сокети з батьком"
+        text_en: '`engine.dispose(close=False)` in the worker after `fork()`, or creating the engine after `fork()`: the pool will not share sockets with the parent'
+        correct: true
+      - text: "Увімкнути `pool_pre_ping=True`: мертві з'єднання відкидаються, тож чужих відповідей не буде"
+        text_en: 'Enable `pool_pre_ping=True`: dead connections are discarded, so there will be no foreign responses'
+      - text: "Нічого: пул потокобезпечний, а `fork()` копіює його разом із з'єднаннями як незалежні сокети"
+        text_en: 'Nothing: the pool is thread-safe, and `fork()` copies it together with the connections as independent sockets'
+      - text: "У воркері викликати `engine.dispose()` зі стандартним закриттям з'єднань: це повністю безпечно для батьківського процесу"
+        text_en: 'In the worker call `engine.dispose()` with the default connection closing: this is completely safe for the parent process too'
+    explanation: >
+      Після `fork()` воркери успадковують ті самі файлові дескриптори TCP, тож кілька процесів пишуть в один сокет. Pre-ping цього не бачить,
+      бо з'єднання живі. `dispose(close=False)` лише забуває успадковані з'єднання без їх закриття, а звичайний `dispose()` закрив би сокети, які ще потрібні батькові.
+    explanation_en: >
+      After `fork()` the workers inherit the same TCP file descriptors, so several processes write into one socket. Pre-ping does not notice this
+      because the connections are alive. `dispose(close=False)` just forgets the inherited connections without closing them, while a plain `dispose()`
+      would close sockets the parent still needs.
+    sources:
+      - https://docs.sqlalchemy.org/en/21/core/pooling.html#pooling-multiprocessing

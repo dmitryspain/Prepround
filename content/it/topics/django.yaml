@@ -368,3 +368,359 @@ questions:
       count, and numbered pages and `count` belong to `PageNumberPagination`.
     sources:
       - https://www.django-rest-framework.org/api-guide/pagination/#cursorpagination
+  - id: django-013
+    level: junior
+    type: single
+    text: Від якої атаки захищає тег `{% csrf_token %}` у формі з методом POST?
+    text_en: What attack does the `{% csrf_token %}` tag in a POST form protect against?
+    options:
+      - text: Від запиту з чужого сайту, який браузер шле від імені залогіненого користувача з його куками
+        text_en: A request from another site that the browser sends as a logged-in user, with their cookies
+        correct: true
+      - text: Від SQL-ін'єкції, коли зловмисник вписує в поле форми фрагмент SQL-запиту для читання чужих рядків
+        text_en: SQL injection, when an attacker types a fragment of an SQL query into a form field to read other rows
+      - text: Від XSS, коли розмітка з поля форми виводиться на сторінку без екранування, і виконується скрипт
+        text_en: XSS, when markup from a form field is rendered on the page without escaping and a script runs
+      - text: Від підслуховування трафіку, бо тег шифрує значення полів форми
+        text_en: Eavesdropping on traffic, because the tag encrypts the form field values
+    explanation: >
+      Форма несе прихований токен, який чужий сайт вгадати не може, а `CsrfViewMiddleware` порівнює його з секретом у куці. Без токена запит відхиляється з 403.
+      Екранування шаблонів і параметризовані запити ORM захищають від XSS та ін'єкцій, це окремі механізми.
+    explanation_en: >
+      The form carries a hidden token that another site cannot guess, and `CsrfViewMiddleware` compares it with the secret
+      in the cookie. A request without the token is rejected with 403. Template escaping and the ORM's parameterized queries
+      protect against XSS and injection; those are separate mechanisms.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/ref/csrf/
+  - id: django-014
+    level: junior
+    type: single
+    text: Які книги вибере цей запит (Django 6.1)?
+    text_en: Which books does this query select (Django 6.1)?
+    code:
+      lang: python
+      source: |
+        from django.db.models import Q
+
+        Book.objects.filter(
+            Q(year__lt=1990) | Q(year__gt=2010),
+            title__startswith="A",
+        )
+    options:
+      - text: Книги з роком до 1990 або після 2010, у яких назва починається з `A`
+        text_en: Books from before 1990 or after 2010 whose title starts with `A`
+        correct: true
+      - text: Книги з роком до 1990, а також книги з роком після 2010 і назвою на `A`
+        text_en: Books from before 1990, plus books after 2010 whose title starts with `A`
+      - text: Книги з роком до 1990 і назвою на `A`, бо умова `Q` ігнорується після `|`
+        text_en: Books from before 1990 with a title starting with `A`, because the `Q` condition is ignored after `|`
+      - text: Жодних, бо `Q`-об'єкт не можна поєднувати з іменованим аргументом у `filter()`
+        text_en: None, because a `Q` object cannot be combined with a keyword argument in `filter()`
+    explanation: >
+      Аргументи `filter()` поєднуються через `AND`: дужка з `Q` (`OR` двох умов на рік) і умова на назву. Позиційні `Q` мають стояти перед іменованими аргументами, і тут вони стоять.
+    explanation_en: >
+      The arguments of `filter()` are combined with `AND`: the `Q` group (an `OR` of two conditions on the year) and the condition on
+      the title. Positional `Q` objects must come before keyword arguments, and here they do.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/topics/db/queries/#complex-lookups-with-q-objects
+  - id: django-015
+    level: junior
+    type: multiple
+    text: Які маршрути створить `DefaultRouter` для цього `ModelViewSet`, якщо в ньому немає власних `@action`?
+    text_en: Which routes does `DefaultRouter` create for this `ModelViewSet` if it has no custom `@action`?
+    code:
+      lang: python
+      source: |
+        router = routers.DefaultRouter()
+        router.register("books", BookViewSet)
+        urlpatterns = router.urls
+    options:
+      - text: '`books/` для списку (GET) і створення (POST)'
+        text_en: '`books/` for listing (GET) and creating (POST)'
+        correct: true
+      - text: '`books/{pk}/` для читання, повного й часткового оновлення та видалення запису'
+        text_en: '`books/{pk}/` for reading, full and partial update, and deleting a record'
+        correct: true
+      - text: Кореневий URL з API root, який повертає посилання на списки зареєстрованих ресурсів
+        text_en: A root URL with an API root view that returns links to the lists of registered resources
+        correct: true
+      - text: '`books/{pk}/archive/` для «м''якого» видалення запису з прапорцем замість `DELETE`'
+        text_en: '`books/{pk}/archive/` for a "soft" delete with a flag instead of `DELETE`'
+      - text: '`books/count/` з кількістю записів у таблиці'
+        text_en: '`books/count/` with the number of rows in the table'
+    explanation: >
+      Роутер виводить маршрути зі стандартних дій viewset: список і створення, а також операції над одним записом. `DefaultRouter` на відміну від `SimpleRouter` додає ще кореневий API root і суфікси форматів.
+      Додаткові маршрути на кшталт `archive/` з'являються лише з методів, позначених `@action`.
+    explanation_en: >
+      The router derives routes from the standard viewset actions: list and create, plus operations on a single record. Unlike
+      `SimpleRouter`, `DefaultRouter` also adds an API root and format suffixes. Extra routes such as `archive/` appear only
+      from methods marked with `@action`.
+    sources:
+      - https://www.django-rest-framework.org/api-guide/routers/#defaultrouter
+  - id: django-016
+    level: junior
+    type: single
+    text: Що поверне цей виклик (Django 6.1)?
+    text_en: What does this call return (Django 6.1)?
+    code:
+      lang: python
+      source: |
+        from django.db.models import Avg
+
+        result = Book.objects.aggregate(Avg("price"))
+    options:
+      - text: Словник з ключем `price__avg`, значення якого обчислено за всім набором книг
+        text_en: A dictionary with a `price__avg` key whose value is computed over the whole set of books
+        correct: true
+      - text: Новий `QuerySet` книг, де кожен об'єкт отримав атрибут `price__avg`
+        text_en: A new `QuerySet` of books where each object gets a `price__avg` attribute
+      - text: Саме число середньої ціни без ключа, бо агрегат один
+        text_en: Just the average price number without a key, because there is a single aggregate
+      - text: Список кортежів `(title, price__avg)` по одному на кожну книгу
+        text_en: A list of `(title, price__avg)` tuples, one for each book
+    explanation: >
+      `aggregate()` є термінальним методом: він одразу виконує запит і повертає словник. Ключ за замовчуванням складається з поля й назви агрегату.
+      Значення на кожен об'єкт додає `annotate()`, і це інший метод, який повертає `QuerySet`.
+    explanation_en: >
+      `aggregate()` is a terminal method: it runs the query immediately and returns a dictionary. The default key is built from
+      the field and the aggregate name. A value per object is added by `annotate()`, a different method that returns a `QuerySet`.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/topics/db/aggregation/#generating-aggregates-over-a-queryset
+  - id: django-017
+    level: middle
+    type: single
+    text: Скільки запитів до БД виконає цей код і що виведе (Django 6.1; у автора 4 книги, з них 2 з роком після 2010)?
+    text_en: How many database queries does this code run and what does it print (Django 6.1; the author has 4 books, 2 of them from after 2010)?
+    code:
+      lang: python
+      source: |
+        from django.db.models import Prefetch
+
+        author = Author.objects.prefetch_related(
+            Prefetch(
+                "books",
+                queryset=Book.objects.filter(year__gt=2010),
+                to_attr="recent",
+            )
+        ).get()
+        print(len(author.recent), len(author.books.all()))
+    options:
+      - text: 3 запити; виведе `2 4`, бо `to_attr` не підміняє кеш звичайного менеджера `books`
+        text_en: 3 queries; prints `2 4`, because `to_attr` does not replace the cache of the regular `books` manager
+        correct: true
+      - text: 2 запити; виведе `2 2`, бо `books.all()` бере відфільтрований префетч
+        text_en: 2 queries; prints `2 2`, because `books.all()` uses the filtered prefetch
+      - text: 2 запити; виведе `2 4`, бо повний набір книг уже підтягнуто з префетчем
+        text_en: 2 queries; prints `2 4`, because the full set of books was already fetched with the prefetch
+      - text: 5 запитів; виведе `2 4`, бо кожна книга запитує автора окремо
+        text_en: 5 queries; prints `2 4`, because each book queries its author separately
+    explanation: >
+      Автор і відфільтровані книги — це два запити. Через `to_attr` результат лежить у списку `recent`, а кеш звичайного зв'язку `books` лишається порожнім, тож `books.all()` робить третій запит і повертає всі 4 книги.
+      Без `to_attr` відфільтрований префетч підмінив би кеш, і `books.all()` теж показав би лише дві книги.
+    explanation_en: >
+      The author and the filtered books are two queries. With `to_attr` the result lives in the `recent` list, while the cache
+      of the regular `books` relation stays empty, so `books.all()` makes a third query and returns all 4 books. Without
+      `to_attr`, the filtered prefetch would replace the cache and `books.all()` would show only two books too.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/ref/models/querysets/#prefetch-objects
+  - id: django-018
+    level: middle
+    type: single
+    text: Міграція `0002` містить лише `migrations.RunPython(fill_slugs)` без `reverse_code`. Що станеться під час `python manage.py migrate shop 0001`, коли `0002` застосована?
+    text_en: Migration `0002` contains only `migrations.RunPython(fill_slugs)` with no `reverse_code`. What happens on `python manage.py migrate shop 0001` when `0002` is applied?
+    options:
+      - text: Django відмовить із `IrreversibleError`, бо операцію без зворотного коду не можна скасувати
+        text_en: Django refuses with `IrreversibleError`, because an operation without reverse code cannot be undone
+        correct: true
+      - text: Операцію буде пропущено, а решту `0002` відкотить, тож стан `shop` стане як на `0001`
+        text_en: The operation is skipped and the rest of `0002` is rolled back, so `shop` ends up as at `0001`
+      - text: Django запустить `fill_slugs` у зворотному порядку рядків, щоб відновити старі значення
+        text_en: Django runs `fill_slugs` over the rows in reverse order to restore the old values
+      - text: Відкат виконається з попередженням, а запис про `0002` у `django_migrations` залишиться
+        text_en: The rollback runs with a warning, and the record of `0002` stays in `django_migrations`
+    explanation: >
+      Якщо `reverse_code` не задано, `RunPython` вважається незворотною, і Django не скасовує міграцію, а зупиняється з помилкою. Щоб дозволити відкат без дії, передають `migrations.RunPython.noop` як `reverse_code`.
+    explanation_en: >
+      If `reverse_code` is not given, `RunPython` is considered irreversible, and Django does not unapply the migration but
+      stops with an error. To allow a rollback that does nothing, pass `migrations.RunPython.noop` as `reverse_code`.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/ref/migration-operations/#runpython
+  - id: django-019
+    level: middle
+    type: multiple
+    text: Серіалізатор DRF 3.18 має поле `year` (`IntegerField`, обов'язкове). Які твердження про його валідацію правильні?
+    text_en: A DRF 3.18 serializer has a required `year` field (`IntegerField`). Which statements about its validation are true?
+    code:
+      lang: python
+      source: |
+        class BookSerializer(serializers.Serializer):
+            title = serializers.CharField()
+            year = serializers.IntegerField()
+
+            def validate_title(self, value):
+                if value == "bad":
+                    raise serializers.ValidationError("no")
+                return value
+
+            def validate(self, attrs):
+                if attrs.get("year", 0) < 0:
+                    raise serializers.ValidationError("neg")
+                return attrs
+    options:
+      - text: 'З `partial=True` дані `{"title": "ok"}` без `year` проходять валідацію'
+        text_en: 'With `partial=True`, the data `{"title": "ok"}` without `year` passes validation'
+        correct: true
+      - text: 'Для `{"title": "bad", "year": 1}` помилка лежить під ключем `title`, а `validate()` не викликається'
+        text_en: 'For `{"title": "bad", "year": 1}` the error is under the `title` key and `validate()` is not called'
+        correct: true
+      - text: 'Для `{"title": "ok", "year": -1}` помилка з `validate()` лежить під ключем `non_field_errors`'
+        text_en: 'For `{"title": "ok", "year": -1}` the error from `validate()` is under the `non_field_errors` key'
+        correct: true
+      - text: 'Без `partial=True` дані `{"title": "ok"}` теж проходять, а `year` стає `0`'
+        text_en: 'Without `partial=True`, the data `{"title": "ok"}` passes too, and `year` becomes `0`'
+      - text: Метод `is_valid()` без аргументів кидає `ValidationError`, коли дані хибні
+        text_en: The `is_valid()` method with no arguments raises `ValidationError` when the data is invalid
+    explanation: >
+      `partial=True` пропускає перевірку обов'язковості відсутніх полів, а без нього `year` дає помилку `required`. Валідатори окремих полів викликаються першими, і `validate()` на об'єкті виконується, лише якщо всі поля пройшли; його помилки йдуть у `non_field_errors`.
+      `is_valid()` повертає `False` і заповнює `errors`, а кидає виняток тільки з `raise_exception=True`.
+    explanation_en: >
+      `partial=True` skips the required check for absent fields, and without it `year` gives a `required` error. Field-level
+      validators run first, and the object-level `validate()` runs only when all fields passed; its errors go to
+      `non_field_errors`. `is_valid()` returns `False` and fills `errors`, and raises only with `raise_exception=True`.
+    sources:
+      - https://www.django-rest-framework.org/api-guide/serializers/#validation
+      - https://www.django-rest-framework.org/api-guide/serializers/#partial-updates
+  - id: django-020
+    level: middle
+    type: single
+    text: Обробник `@receiver(post_save, sender=Order)` лежить у `shop/signals.py`, але під час збереження замовлення не викликається. Жоден модуль цей файл не імпортує. Яке виправлення рекомендує Django?
+    text_en: A handler `@receiver(post_save, sender=Order)` lives in `shop/signals.py` but is not called when an order is saved. No module imports this file. What fix does Django recommend?
+    options:
+      - text: Імпортувати `signals` у `ready()` класу `AppConfig` застосунку, щоб декоратор виконався під час запуску
+        text_en: Import `signals` in `ready()` of the app's `AppConfig` class so the decorator runs at startup
+        correct: true
+      - text: Додати `shop.signals` до `INSTALLED_APPS`, щоб Django сам знайшов у модулі всі `@receiver` і підключив їх
+        text_en: Add `shop.signals` to `INSTALLED_APPS` so Django finds every `@receiver` in the module on its own
+      - text: Замінити `@receiver` на виклик `post_save.send()` усередині `Order.save()` кожного разу
+        text_en: Replace `@receiver` with a call to `post_save.send()` inside `Order.save()` each time
+      - text: Увімкнути `post_save` у `Meta` моделі `Order` опцією `signals = True`
+        text_en: Enable `post_save` in the `Meta` of the `Order` model with the option `signals = True`
+    explanation: >
+      Декоратор `@receiver` підключає обробник лише тоді, коли модуль виконано, а Django сам такі файли не шукає. Тому приймачі підключають у `ready()`, імпортуючи підмодуль `signals`. `INSTALLED_APPS` приймає застосунки, а не окремі модулі.
+    explanation_en: >
+      The `@receiver` decorator connects the handler only when the module is executed, and Django does not look for such files
+      on its own. So receivers are connected in `ready()` by importing the `signals` submodule. `INSTALLED_APPS` takes apps,
+      not individual modules.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/topics/signals/#connecting-receiver-functions
+  - id: django-021
+    level: senior
+    type: single
+    text: Django 6.1, async-view має транзакційний блок, як нижче. Що станеться і як це виправити?
+    text_en: Django 6.1, an async view has a transactional block like the one below. What happens and how is it fixed?
+    code:
+      lang: python
+      source: |
+        async def checkout(request):
+            with transaction.atomic():
+                order = await Order.objects.acreate(total=10)
+                await Payment.objects.acreate(order=order)
+            return JsonResponse({"id": order.pk})
+    options:
+      - text: '`atomic()` кине `SynchronousOnlyOperation`: транзакції в async не підтримані, потрібна синхронна функція через `sync_to_async`'
+        text_en: '`atomic()` raises `SynchronousOnlyOperation`: transactions are not supported in async, use a sync function via `sync_to_async`'
+        correct: true
+      - text: Обидва `acreate` виконаються в одній транзакції, бо `with` діє на всю корутину, а `await` її не розриває
+        text_en: Both `acreate` calls run in one transaction, because `with` covers the whole coroutine and `await` does not break it
+      - text: Код працює, якщо замінити `with` на `async with transaction.atomic()`, бо є асинхронний менеджер контексту для транзакцій
+        text_en: The code works if `with` is replaced by `async with transaction.atomic()`, because an async context manager exists
+      - text: Транзакція спрацює, якщо ввімкнути `ATOMIC_REQUESTS = True`, адже view стає атомарним для кожного `await`
+        text_en: The transaction works if `ATOMIC_REQUESTS = True` is enabled, because the view becomes atomic across each `await`
+    explanation: >
+      Синхронне з'єднання з БД не можна використовувати з async-контексту, тому вхід в `atomic()` кидає `SynchronousOnlyOperation`. Документація радить для транзакційної логіки одну синхронну функцію й `sync_to_async()`.
+      Асинхронного `atomic` немає, а `ATOMIC_REQUESTS` не додає транзакційності корутинам.
+    explanation_en: >
+      The synchronous database connection cannot be used from an async context, so entering `atomic()` raises
+      `SynchronousOnlyOperation`. The documentation advises putting transactional logic in one synchronous function and
+      calling it with `sync_to_async()`. There is no async `atomic`, and `ATOMIC_REQUESTS` does not make coroutines transactional.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/topics/async/#async-safety
+      - https://docs.djangoproject.com/en/6.1/topics/async/#queries-the-orm
+  - id: django-022
+    level: senior
+    type: single
+    text: SPA входить у Django-сесію й викликає DRF API. Запити GET працюють, а POST до `/api/orders/` дає 403 `CSRF Failed`, хоча користувач залогінений. Що це означає?
+    text_en: A SPA logs in with a Django session and calls a DRF API. GET requests work, but POST to `/api/orders/` returns 403 `CSRF Failed` although the user is logged in. What does this mean?
+    options:
+      - text: '`SessionAuthentication` вимагає CSRF-токен для автентифікованих небезпечних методів: SPA шле його в `X-CSRFToken`'
+        text_en: '`SessionAuthentication` requires a CSRF token for authenticated unsafe methods: the SPA sends it in `X-CSRFToken`'
+        correct: true
+      - text: Перевірку виконує лише `CsrfViewMiddleware`, тож достатньо прибрати його з `MIDDLEWARE` і запити пройдуть
+        text_en: The check is done by `CsrfViewMiddleware`, so removing it from `MIDDLEWARE` is enough
+      - text: Токен потрібен лише анонімним запитам, а залогіненому користувачеві 403 дає хибний клас дозволів у view
+        text_en: The token is needed only for anonymous requests, and for a logged-in user the 403 comes from a wrong permission
+      - text: Сесійна кука прострочена, і CSRF тут ні до чого, бо DRF не перевіряє CSRF
+        text_en: The session cookie has expired and CSRF is irrelevant here, because DRF does not check CSRF
+    explanation: >
+      Для автентифікації за сесією DRF сам викликає CSRF-перевірку, і лише для автентифікованих запитів. Прибрання `CsrfViewMiddleware` її не вимикає, а клієнти з токенною автентифікацією CSRF не потребують.
+      Тому SPA читає куку `csrftoken` і надсилає її значення в `X-CSRFToken`.
+    explanation_en: >
+      For session authentication DRF runs the CSRF check itself, and only for authenticated requests. Removing
+      `CsrfViewMiddleware` does not turn it off, and clients using token authentication do not need CSRF. So the SPA reads
+      the `csrftoken` cookie and sends its value in `X-CSRFToken`.
+    sources:
+      - https://www.django-rest-framework.org/api-guide/authentication/#sessionauthentication
+      - https://docs.djangoproject.com/en/6.1/howto/csrf/#using-csrf-protection-with-ajax
+  - id: django-023
+    level: senior
+    type: multiple
+    text: API на DRF 3.18 розгорнуто за reverse proxy в кількох процесах gunicorn із `LocMemCache` за замовчуванням, а `AnonRateThrottle` задано як `100/hour`. Які твердження правильні?
+    text_en: A DRF 3.18 API is deployed behind a reverse proxy in several gunicorn processes with the default `LocMemCache`, and `AnonRateThrottle` is set to `100/hour`. Which statements are true?
+    options:
+      - text: Лічильники лежать у кеші Django, тож кожен процес рахує окремо, і сумарний ліміт перевищує 100
+        text_en: Counters live in the Django cache, so each process counts separately and the total limit exceeds 100
+        correct: true
+      - text: Без `NUM_PROXIES` клієнта визначають за заголовком `X-Forwarded-For`, який він може підробити
+        text_en: Without `NUM_PROXIES` the client is identified by the `X-Forwarded-For` header, which it can forge
+        correct: true
+      - text: Вбудовані класи не гарантують точного ліміту при високій паралельності й можуть пропустити кілька зайвих запитів
+        text_en: The built-in classes do not guarantee an exact limit under high concurrency and may let a few extra requests through
+        correct: true
+      - text: Після перевищення ліміту клієнт отримує 403, бо перевірка виконується як `permission_classes`
+        text_en: After the limit is exceeded the client gets 403, because the check runs like `permission_classes`
+      - text: Пакетні запити з одного IP ділять ліміт між усіма процесами, бо DRF зберігає лічильники в базі
+        text_en: Requests from one IP share the limit across all processes, because DRF stores the counters in the database
+    explanation: >
+      Throttle використовує кеш-фреймворк Django, а `LocMemCache` у кожному процесі свій, тому для спільного ліміту потрібен загальний кеш (Redis, Memcached). `X-Forwarded-For` береться з клієнта, поки не задано `NUM_PROXIES`, а операції в кеші не атомарні.
+      Перевищення дає 429, а не 403, і лічильники в БД не пишуться.
+    explanation_en: >
+      Throttling uses Django's cache framework, and `LocMemCache` is separate in each process, so a shared limit needs a shared
+      cache (Redis, Memcached). `X-Forwarded-For` comes from the client until `NUM_PROXIES` is set, and the cache operations
+      are not atomic. Exceeding the limit gives 429, not 403, and counters are not written to the database.
+    sources:
+      - https://www.django-rest-framework.org/api-guide/throttling/#setting-up-the-cache
+      - https://www.django-rest-framework.org/api-guide/throttling/#a-note-on-concurrency
+  - id: django-024
+    level: senior
+    type: single
+    text: Поле `Subscriber.email` не має `unique=True`. Два паралельні запити виконують `Subscriber.objects.get_or_create(email=e)` для нової адреси. Що може статися і що з цим робити?
+    text_en: The `Subscriber.email` field has no `unique=True`. Two concurrent requests run `Subscriber.objects.get_or_create(email=e)` for a new address. What can happen and what should be done?
+    options:
+      - text: Обидва створять по рядку, наступний `get_or_create` кине `MultipleObjectsReturned`; потрібне унікальне обмеження в БД
+        text_en: Both create a row, the next `get_or_create` raises `MultipleObjectsReturned`; a database unique constraint is needed
+        correct: true
+      - text: Другий запит заблокується на всій таблиці до коміту першого, бо `get_or_create` бере явне блокування
+        text_en: The second request blocks on the whole table until the first commits, because `get_or_create` takes an explicit lock
+      - text: Другий запит завжди отримає `created=False`, бо метод атомарний за будь-якої схеми таблиці та індексів
+        text_en: The second request always gets `created=False`, because the method is atomic for any table schema and indexes
+      - text: Django сам виконає `select_for_update()` усередині `get_or_create`, тож дубліката не буде
+        text_en: Django runs `select_for_update()` inside `get_or_create` itself, so there will be no duplicate row
+    explanation: >
+      `get_or_create` атомарний лише тоді, коли БД забезпечує унікальність полів пошуку: тоді програвший запит ловить `IntegrityError` і повторно читає рядок. Без обмеження між `get` і `create` є вікно гонки, і виходять дублікати.
+      Блокувань таблиці чи автоматичного `select_for_update` метод не робить.
+    explanation_en: >
+      `get_or_create` is atomic only when the database enforces uniqueness of the lookup fields: then the losing request
+      catches `IntegrityError` and reads the row again. Without the constraint there is a race window between `get` and
+      `create`, and duplicates appear. The method takes no table locks and no automatic `select_for_update`.
+    sources:
+      - https://docs.djangoproject.com/en/6.1/ref/models/querysets/#get-or-create

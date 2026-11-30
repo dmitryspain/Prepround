@@ -373,3 +373,426 @@ questions:
       The exit code runs after the response is sent unless `scope="function"` is set, and dependencies are closed in reverse order. A handler exception is re-raised at the `yield`, so without `try`/`finally` cleanup is not guaranteed, and a response that was already sent cannot be changed.
     sources:
       - https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/
+
+  - id: fastapi-013
+    level: junior
+    type: single
+    text: Що отримає клієнт на `GET /items/2` (Python 3.14, FastAPI 0.165)?
+    text_en: What does the client get for `GET /items/2` (Python 3.14, FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        @app.get("/items/{item_id}")
+        def read(item_id: int):
+            if item_id != 1:
+                raise HTTPException(status_code=404, detail="Item not found")
+            return {"id": item_id}
+    options:
+      - text: 'Відповідь 404 із тілом `{"detail": "Item not found"}`'
+        text_en: 'A 404 response with the body `{"detail": "Item not found"}`'
+        correct: true
+      - text: 'Відповідь 200 із тілом `{"detail": "Item not found"}`, бо виняток перехоплює сам обробник'
+        text_en: 'A 200 response with the body `{"detail": "Item not found"}`, because the handler itself catches the exception'
+      - text: Відповідь 500, бо `HTTPException` не оброблено жодним `try`/`except`
+        text_en: A 500 response, because `HTTPException` is not handled by any `try`/`except`
+      - text: 'Відповідь 404 з порожнім тілом, бо `detail` потрапляє лише в журнал сервера'
+        text_en: 'A 404 response with an empty body, because `detail` only goes to the server log'
+    explanation: >
+      `HTTPException` зазвичай кидають усередині обробника. FastAPI має для нього вбудований обробник і перетворює виняток на відповідь із
+      вказаним статусом, а `detail` стає JSON-тілом `{"detail": ...}`. Тому це не 500, і `try`/`except` писати не треба.
+    explanation_en: >
+      `HTTPException` is raised inside the handler. FastAPI has a built-in handler for it that turns the exception into a response with the given status, and `detail` becomes the JSON body `{"detail": ...}`. So it is not a 500, and no `try`/`except` is needed.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/handling-errors/#use-httpexception
+
+  - id: fastapi-014
+    level: junior
+    type: multiple
+    text: Які поля моделі Pydantic v2 обов'язкові, тобто без них `POST /a` поверне 422 (Pydantic 2.14)?
+    text_en: Which fields of this Pydantic v2 model are required, so that `POST /a` returns 422 without them (Pydantic 2.14)?
+    code:
+      lang: python
+      source: |
+        class A(BaseModel):
+            name: str
+            price: float = 0
+            tag: str | None
+            note: str | None = None
+    options:
+      - text: "`name`, бо в нього немає значення за замовчуванням і `None` не дозволено"
+        text_en: "`name`, because it has no default value and `None` is not allowed"
+        correct: true
+      - text: "`tag`, бо `str | None` без `= None` дозволяє `null`, але не пропуск"
+        text_en: "`tag`, because `str | None` without `= None` allows `null` but not omission"
+        correct: true
+      - text: "`price`, бо тип `float` не приймає пропущеного значення"
+        text_en: "`price`, because `float` does not accept a missing value"
+      - text: "`note`, бо Pydantic вимагає явно передавати поля, що за замовчуванням дорівнюють `None`"
+        text_en: "`note`, because Pydantic requires explicit values for `None` defaults"
+    explanation: >
+      У Pydantic v2 обов'язковість визначає відсутність значення за замовчуванням, а не те, чи тип допускає `None`. Тому `tag` без `= None`
+      потрібно передати (хоча б `null`), а `price` і `note` мають значення за замовчуванням і можуть бути пропущені.
+    explanation_en: >
+      In Pydantic v2, a field is required when it has no default value, regardless of whether its type allows `None`. So `tag` without `= None` must be provided (even as `null`), while `price` and `note` have defaults and can be omitted.
+    sources:
+      - https://docs.pydantic.dev/latest/migration/#required-optional-and-nullable-fields
+
+  - id: fastapi-015
+    level: junior
+    type: single
+    text: Що поверне FastAPI на `GET /q?limit=500` (FastAPI 0.165)?
+    text_en: What does FastAPI return for `GET /q?limit=500` (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        @app.get("/q")
+        def q(limit: Annotated[int, Query(gt=0, le=100)] = 10):
+            return {"limit": limit}
+    options:
+      - text: Відповідь 422, бо `500` порушує обмеження `le=100`, а обробник не викликається
+        text_en: A 422 response, because `500` violates `le=100`, and the handler is not called
+        correct: true
+      - text: 'Відповідь 200 із `{"limit": 100}`, бо FastAPI обрізає значення до дозволеної межі'
+        text_en: 'A 200 response with `{"limit": 100}`, because FastAPI clamps the value to the allowed limit'
+      - text: 'Відповідь 200 із `{"limit": 10}`, бо некоректне значення замінюється значенням за замовчуванням'
+        text_en: 'A 200 response with `{"limit": 10}`, because an invalid value is replaced by the default'
+      - text: Відповідь 400, бо обмеження `Query` дають помилку клієнта, а не помилку валідації
+        text_en: A 400 response, because `Query` constraints produce a client error rather than a validation error
+    explanation: >
+      Обмеження в `Query(...)` потрапляють у схему й перевіряються разом із типом. Значення поза межами не виправляється і не замінюється:
+      FastAPI повертає 422 зі списком помилок у `detail`.
+    explanation_en: >
+      Constraints in `Query(...)` go into the schema and are checked together with the type. A value outside the bounds is neither corrected nor replaced: FastAPI returns 422 with a list of errors in `detail`.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/query-params-str-validations/#add-more-validations
+
+  - id: fastapi-016
+    level: junior
+    type: single
+    text: За яким шляхом буде доступний маршрут `lst` у цьому застосунку (FastAPI 0.165)?
+    text_en: At which path will the `lst` route be available in this application (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        router = APIRouter(prefix="/users")
+
+        @router.get("/list")
+        def lst():
+            return []
+
+        app = FastAPI()
+        app.include_router(router)
+    options:
+      - text: "`/users/list`, бо префікс роутера додається до шляху кожного його маршруту"
+        text_en: "`/users/list`, because the router prefix is added to the path of each of its routes"
+        correct: true
+      - text: "`/list`, бо префікс діє лише на документацію, а не на реальні шляхи"
+        text_en: "`/list`, because the prefix only affects the documentation, not the real paths"
+      - text: "`/users`, бо `include_router` замінює шлях маршруту префіксом"
+        text_en: "`/users`, because `include_router` replaces the route path with the prefix"
+      - text: "Ніякого, бо без `prefix=` в `include_router` роутер не підключається"
+        text_en: "None, because without `prefix=` in `include_router` the router is not attached"
+    explanation: >
+      `APIRouter(prefix=...)` додає префікс до шляху кожного маршруту роутера, тож `/list` стає `/users/list`. `include_router` підключає роутер
+      до застосунку, і додатковий `prefix=` йому потрібен лише тоді, коли треба ще один рівень шляху.
+    explanation_en: >
+      `APIRouter(prefix=...)` prepends the prefix to the path of every route of the router, so `/list` becomes `/users/list`. `include_router` attaches the router to the app, and an extra `prefix=` is only needed to add another path level.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/bigger-applications/#apirouter
+
+  - id: fastapi-017
+    level: middle
+    type: single
+    text: Що міститиме відповідь цього ендпоінта (FastAPI 0.165, Pydantic 2.14)?
+    text_en: What will the response of this endpoint contain (FastAPI 0.165, Pydantic 2.14)?
+    code:
+      lang: python
+      source: |
+        class Item(BaseModel):
+            name: str
+            description: str | None = None
+            price: float = 1.0
+
+        @app.get("/ex", response_model=Item, response_model_exclude_unset=True)
+        def ex():
+            return Item(name="x", price=1.0)
+    options:
+      - text: 'Лише `{"name": "x", "price": 1.0}`: `price` задано явно, хоч значення збігається зі стандартним'
+        text_en: 'Only `{"name": "x", "price": 1.0}`: `price` was set explicitly, even though its value matches the default'
+        correct: true
+      - text: 'Лише `{"name": "x"}`: поля зі стандартним значенням завжди виключаються'
+        text_en: 'Only `{"name": "x"}`: fields holding their default value are always excluded'
+      - text: 'Усі три поля: `{"name": "x", "description": null, "price": 1.0}`'
+        text_en: 'All three fields: `{"name": "x", "description": null, "price": 1.0}`'
+      - text: 'Лише `{"name": "x", "description": null}`: виключаються поля, що не змінилися відносно моделі'
+        text_en: 'Only `{"name": "x", "description": null}`: fields unchanged relative to the model are excluded'
+    explanation: >
+      `response_model_exclude_unset` прибирає лише поля, які не були явно задані під час створення моделі. Критерій — факт передавання значення, а не рівність
+      значенню за замовчуванням, тому явно переданий `price=1.0` лишається, а `description` зникає.
+    explanation_en: >
+      `response_model_exclude_unset` drops only fields that were not explicitly set when the model was created. The criterion is whether a value was passed, not whether it equals the default, so the explicitly passed `price=1.0` stays and `description` disappears.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/response-model/#use-the-response-model-exclude-unset-parameter
+
+  - id: fastapi-018
+    level: middle
+    type: single
+    text: 'Що поверне `POST /u` з тілом `{"age": 5}` (FastAPI 0.165, Pydantic 2.14)?'
+    text_en: 'What does `POST /u` with the body `{"age": 5}` return (FastAPI 0.165, Pydantic 2.14)?'
+    code:
+      lang: python
+      source: |
+        class U(BaseModel):
+            age: int
+
+            @field_validator("age")
+            @classmethod
+            def check_age(cls, v: int) -> int:
+                if v < 18:
+                    raise ValueError("too young")
+                return v
+
+        @app.post("/u")
+        def create(user: U):
+            return user
+    options:
+      - text: "Відповідь 422, де `loc` дорівнює `[\"body\", \"age\"]`, а `msg` містить `Value error, too young`"
+        text_en: "A 422 response where `loc` is `[\"body\", \"age\"]` and `msg` contains `Value error, too young`"
+        correct: true
+      - text: Відповідь 500, бо `ValueError` у валідаторі не є помилкою клієнта й не перехоплюється
+        text_en: A 500 response, because a `ValueError` in a validator is not a client error and is not caught
+      - text: Відповідь 400 із `detail`, що дорівнює `"too young"`, бо текст помилки передається без змін
+        text_en: A 400 response with `detail` equal to `"too young"`, because the error text is passed through unchanged
+      - text: Відповідь 200, бо валідатор поля запускається лише у відповіді, а не для вхідного тіла
+        text_en: A 200 response, because a field validator runs only on the response, not on the incoming body
+    explanation: >
+      Pydantic збирає `ValueError` або `AssertionError` із валідатора в помилку валідації, а FastAPI перетворює її на 422. У `loc` вказано, де
+      саме помилка (`body` → `age`), а текст отримує префікс `Value error, `. Обробник при цьому не викликається.
+    explanation_en: >
+      Pydantic turns a `ValueError` or `AssertionError` from a validator into a validation error, and FastAPI turns that into a 422. `loc` shows where the error is (`body` then `age`), and the text gets the `Value error, ` prefix. The handler is not called.
+    sources:
+      - https://docs.pydantic.dev/latest/concepts/validators/#field-validators
+      - https://fastapi.tiangolo.com/tutorial/handling-errors/#override-the-default-exception-handlers
+
+  - id: fastapi-019
+    level: middle
+    type: multiple
+    text: Які твердження про залежність, задану для всього роутера, правильні (FastAPI 0.165)?
+    text_en: Which statements about a dependency declared for the whole router are true (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        def verify_key(x_key: Annotated[str, Header()]):
+            if x_key != "secret":
+                raise HTTPException(status_code=401)
+            return x_key
+
+        router = APIRouter(prefix="/r", dependencies=[Depends(verify_key)])
+
+        @router.get("/a")
+        def read_a():
+            return {"ok": 1}
+    options:
+      - text: Залежність виконується для кожного маршруту роутера, навіть якщо обробник її не оголошує
+        text_en: The dependency runs for every route of the router, even if the handler does not declare it
+        correct: true
+      - text: Повернуте значення відкидається, тож обробник не отримує його як аргумент
+        text_en: The returned value is discarded, so the handler does not receive it as an argument
+        correct: true
+      - text: Виняток `HTTPException` із залежності зупиняє запит, і `read_a` не викликається
+        text_en: An `HTTPException` from the dependency stops the request, and `read_a` is not called
+        correct: true
+      - text: Результат кешується на весь час життя застосунку, тож заголовок перевіряють лише раз
+        text_en: The result is cached for the app's lifetime, so the header is checked only once
+      - text: Значення доступне в обробнику, якщо додати параметр з іменем `verify_key`
+        text_en: The value is available in the handler if a parameter named `verify_key` is added
+    explanation: >
+      Залежності в `dependencies=[...]` працюють як звичайні: виконуються на кожен запит, а їхні помилки перериває обробку. Але повернене значення нікуди не
+      передається, а кеш існує лише в межах одного запиту. Щоб отримати значення, залежність треба оголосити через `Depends` у параметрі обробника.
+    explanation_en: >
+      Dependencies in `dependencies=[...]` behave like normal ones: they run on every request, and their errors abort processing. But the returned value is not passed anywhere, and the cache exists only within a single request. To get the value, declare the dependency with `Depends` in a handler parameter.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-in-path-operation-decorators/
+      - https://fastapi.tiangolo.com/tutorial/bigger-applications/#another-module-with-apirouter
+
+  - id: fastapi-020
+    level: middle
+    type: single
+    text: Що поверне `GET /users/me` (FastAPI 0.165)?
+    text_en: What does `GET /users/me` return (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        @app.get("/users/{user_id}")
+        def get_user(user_id: int):
+            return {"id": user_id}
+
+        @app.get("/users/me")
+        def get_me():
+            return {"me": True}
+    options:
+      - text: Відповідь 422, бо першим збігається `/users/{user_id}` і `"me"` не перетворюється на `int`
+        text_en: A 422 response, because `/users/{user_id}` matches first and `"me"` cannot be converted to `int`
+        correct: true
+      - text: 'Відповідь 200 із `{"me": true}`, бо точний шлях має пріоритет над шляхом із параметром'
+        text_en: 'A 200 response with `{"me": true}`, because an exact path takes precedence over a path with a parameter'
+      - text: 'Відповідь 404, бо два маршрути зі схожими шляхами виключають один одного'
+        text_en: 'A 404 response, because two routes with similar paths cancel each other out'
+      - text: Помилка під час запуску застосунку, бо шляхи конфліктують і FastAPI не дозволяє такого оголошення
+        text_en: An error at application startup, because the paths conflict and FastAPI does not allow such a declaration
+    explanation: >
+      Маршрути перевіряються в порядку оголошення, і перший, що підійшов, виграє. `/users/{user_id}` приймає будь-який сегмент, тож «me» потрапляє до нього,
+      і валідація `int` дає 422. Фіксований шлях `/users/me` треба оголосити раніше.
+    explanation_en: >
+      Routes are checked in declaration order, and the first match wins. `/users/{user_id}` accepts any segment, so "me" goes to it, and the `int` validation gives a 422. The fixed path `/users/me` must be declared earlier.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/path-params/#order-matters
+
+  - id: fastapi-021
+    level: senior
+    type: single
+    text: >
+      Після релізу ендпоінт іноді повертає 500, хоча в журналі немає жодної помилки бізнес-логіки. Обробник повертає словники з БД, а в одному рядку
+      немає поля `name` (FastAPI 0.165). Яка причина?
+    text_en: >
+      After a release, an endpoint sometimes returns 500 although the log has no business-logic error. The handler returns dicts from the DB, and one row lacks the `name` field (FastAPI 0.165). What is the cause?
+    code:
+      lang: python
+      source: |
+        class Item(BaseModel):
+            name: str
+            price: float
+
+        @app.get("/items/{item_id}", response_model=Item)
+        def read(item_id: int):
+            return db.fetch_row(item_id)  # {"price": 3.5} for the bad row
+    options:
+      - text: "Відповідь валідується за `response_model`, тож неповні дані дають помилку сервера, а не хибну відповідь"
+        text_en: "The response is validated against `response_model`, so incomplete data gives a server error, not a wrong response"
+        correct: true
+      - text: FastAPI не перевіряє повернене значення, тож 500 дає сама БД під час вибірки рядка
+        text_en: FastAPI does not validate the returned value, so the 500 comes from the DB itself while fetching the row
+      - text: "Пропущене поле замінюється на `null`, а 500 виникає, коли клієнт не вміє розбирати `null`"
+        text_en: "The missing field is replaced with `null`, and the 500 occurs only when the client cannot parse `null`"
+      - text: Відсутнє поле дає 422, а 500 з'являється, коли FastAPI не вдається записати відповідь у журнал
+        text_en: A missing field gives a 422, and a 500 appears when FastAPI fails to write the response to the log
+    explanation: >
+      `response_model` не лише фільтрує поля, а й валідує відповідь. Якщо дані не відповідають моделі, FastAPI вважає, що зламаний код застосунку, і повертає
+      помилку сервера (500), а не неправильні дані. 422 стосується лише вхідного запиту клієнта.
+    explanation_en: >
+      `response_model` does not only filter fields, it also validates the response. If the data does not match the model, FastAPI treats it as broken application code and returns a server error (500) instead of incorrect data. 422 applies only to the client's incoming request.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/response-model/
+
+  - id: fastapi-022
+    level: senior
+    type: multiple
+    text: Які твердження про `app.dependency_overrides` у тестах правильні (FastAPI 0.165)?
+    text_en: Which statements about `app.dependency_overrides` in tests are true (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        def get_db():
+            return "real-db"
+
+        def get_repo(db: Annotated[str, Depends(get_db)]):
+            return f"repo({db})"
+
+        def fake_db(tag: str = "none"):
+            return f"fake-{tag}"
+
+        app.dependency_overrides[get_db] = fake_db
+    options:
+      - text: Ключ — сам об'єкт функції, який передано в `Depends`, а не її ім'я рядком
+        text_en: The key is the function object passed to `Depends`, not its name as a string
+        correct: true
+      - text: Підміна діє й тоді, коли `get_db` підключено як підзалежність іншої залежності, наприклад `get_repo`
+        text_en: The override also works when `get_db` is used as a sub-dependency of another dependency, such as `get_repo`
+        correct: true
+      - text: Функція-заміна сама розбирається системою залежностей, тож `tag` стане query-параметром запиту
+        text_en: The replacement function is itself resolved by the dependency system, so `tag` becomes a query parameter of the request
+        correct: true
+      - text: Підміну автоматично знімають після кожного запиту, тож очищати словник не потрібно
+        text_en: The override is removed automatically after every request, so there is no need to clear the dictionary
+      - text: Підміна діє лише на залежності, оголошені в параметрах обробника, але не в `dependencies=[...]` роутера
+        text_en: The override only affects dependencies declared in handler parameters, not those in a router's `dependencies=[...]`
+    explanation: >
+      Словник зіставляє оригінальну функцію із заміною й діє для будь-якого місця, де вона використана, зокрема для підзалежностей і `dependencies=[...]`.
+      Заміна проходить звичайне розв'язування залежностей, але словник живе, поки застосунок живий, тому в тестах його очищають (`dependency_overrides.clear()`).
+    explanation_en: >
+      The dictionary maps the original function to the replacement and applies wherever it is used, including sub-dependencies and `dependencies=[...]`. The replacement goes through normal dependency resolution, but the dictionary lives as long as the app does, so tests clear it (`dependency_overrides.clear()`).
+    sources:
+      - https://fastapi.tiangolo.com/advanced/testing-dependencies/
+
+  - id: fastapi-023
+    level: senior
+    type: single
+    text: >
+      Ендпоінт «захищено» залежністю `OAuth2PasswordBearer`. Запит із `Authorization: Bearer garbage` отримав 200. Чому так і що це означає (FastAPI 0.165)?
+    text_en: >
+      An endpoint is "protected" by an `OAuth2PasswordBearer` dependency. A request with `Authorization: Bearer garbage` got 200. Why, and what does it mean (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        oauth2 = OAuth2PasswordBearer(tokenUrl="token")
+
+        @app.get("/prot")
+        def prot(token: Annotated[str, Depends(oauth2)]):
+            return {"token": token}
+    options:
+      - text: Схема лише витягує рядок токена із заголовка (без заголовка буде 401), а перевіряти токен має ваш код
+        text_en: The scheme only extracts the token string from the header (a missing header gives 401), and your own code must verify the token
+        correct: true
+      - text: Схема перевіряє підпис токена, а 200 означає, що `garbage` збігся з токеном у налаштуваннях застосунку
+        text_en: The scheme verifies the token signature, and the 200 means `garbage` matched a token in the application settings
+      - text: Схема звіряє токен з адресою `tokenUrl`, тож без запущеного ендпоінта `/token` усі запити проходять
+        text_en: The scheme checks the token against `tokenUrl`, so without a running `/token` endpoint all requests pass
+      - text: Токен перевіряється вже після відповіді, тож 200 для неправильного токена відображає лише стан кешу
+        text_en: The token is checked only after the response, so a 200 for a wrong token merely reflects the cache state
+    explanation: >
+      `OAuth2PasswordBearer` лише читає заголовок `Authorization` і повертає значення, а за його відсутності відповідає 401. Чи токен дійсний, схема не
+      знає, тож декодування, перевірку підпису й терміну дії треба робити в залежності, яку ви пишете самі.
+    explanation_en: >
+      `OAuth2PasswordBearer` only reads the `Authorization` header and returns its value, and responds 401 when it is missing. The scheme does not know whether the token is valid, so decoding and checking the signature and expiry must be done in a dependency you write yourself.
+    sources:
+      - https://fastapi.tiangolo.com/tutorial/security/first-steps/
+
+  - id: fastapi-024
+    level: senior
+    type: single
+    text: >
+      Тест викликає ендпоінт, що читає `state["db"]`, і падає з `KeyError`, хоча в застосунку є `lifespan`, який заповнює `state`. Що пропущено в тесті (FastAPI 0.165)?
+    text_en: >
+      A test calls an endpoint that reads `state["db"]` and fails with `KeyError`, although the app has a `lifespan` that fills `state`. What is missing in the test (FastAPI 0.165)?
+    code:
+      lang: python
+      source: |
+        state = {}
+
+        @asynccontextmanager
+        async def lifespan(app):
+            state["db"] = "open"
+            yield
+            state.clear()
+
+        app = FastAPI(lifespan=lifespan)
+
+        client = TestClient(app)
+        client.get("/s")
+    options:
+      - text: "`TestClient` запускає `lifespan` лише в блоці `with TestClient(app) as client:`"
+        text_en: "`TestClient` runs the `lifespan` only inside a `with TestClient(app) as client:` block"
+        correct: true
+      - text: "Виклику `await app.router.startup()` перед запитом, бо `lifespan` без нього не виконується"
+        text_en: "A call to `await app.router.startup()` before the request, because the `lifespan` does not run without it"
+      - text: "Параметра `TestClient(app, lifespan=True)`, який вмикає запуск `lifespan` у тестах"
+        text_en: "A `TestClient(app, lifespan=True)` parameter that enables running the `lifespan` in tests"
+      - text: "Запуску Uvicorn у фоновому потоці, бо `TestClient` не вміє виконувати `lifespan` узагалі"
+        text_en: "Starting Uvicorn in a background thread, because `TestClient` cannot run the `lifespan` at all"
+    explanation: >
+      `TestClient` виконує `lifespan` (запуск і завершення) під час входу в контекстний менеджер і виходу з нього. Без `with` запит іде в застосунок, а
+      ресурси, ініціалізовані в `lifespan`, не створено. Окремий сервер чи спеціальний параметр для цього не потрібні.
+    explanation_en: >
+      `TestClient` runs the `lifespan` (startup and shutdown) when entering and leaving the context manager. Without `with`, the request goes to the app while the resources initialized in the `lifespan` have not been created. No separate server or special parameter is needed.
+    sources:
+      - https://fastapi.tiangolo.com/advanced/testing-events/

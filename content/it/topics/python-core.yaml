@@ -398,3 +398,377 @@ questions:
       slots can still be changed.
     sources:
       - https://docs.python.org/3/reference/datamodel.html#slots
+  - id: python-core-013
+    level: junior
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        a = [[1], [2]]
+        b = a.copy()
+        b[0].append(9)
+        b.append([3])
+        print(a)
+    options:
+      - text: '`[[1, 9], [2]]`'
+        text_en: '`[[1, 9], [2]]`'
+        correct: true
+      - text: '`[[1], [2]]`'
+        text_en: '`[[1], [2]]`'
+      - text: '`[[1, 9], [2], [3]]`'
+        text_en: '`[[1, 9], [2], [3]]`'
+      - text: '`[[1], [2], [3]]`'
+        text_en: '`[[1], [2], [3]]`'
+    explanation: >
+      `list.copy()` робить поверхневу копію: новий зовнішній список, але ті самі внутрішні списки. Тому `append(9)` до `b[0]` видно й у `a`, а додавання нового елемента в `b` на `a` не впливає.
+    explanation_en: >
+      `list.copy()` makes a shallow copy: a new outer list that holds the same inner lists. So `append(9)` on
+      `b[0]` is visible through `a`, while appending a new element to `b` does not affect `a`.
+    sources:
+      - https://docs.python.org/3/library/copy.html
+      - https://docs.python.org/3/tutorial/datastructures.html#more-on-lists
+  - id: python-core-014
+    level: junior
+    type: multiple
+    text: Які з цих значень у булевому контексті (наприклад, в `if`) вважаються хибними?
+    text_en: Which of these values are considered false in a boolean context (for example, in an `if`)?
+    options:
+      - text: Число `0.0` (нуль типу float)
+        text_en: The number `0.0` (a zero of type float)
+        correct: true
+      - text: Порожня множина `set()`
+        text_en: The empty set created with `set()`
+        correct: true
+      - text: Рядок `"0"` із символом нуля
+        text_en: The string `"0"` holding a zero character
+      - text: Список `[0]` з одним нулем
+        text_en: The list `[0]` with one zero
+      - text: Рядок із пробілом `" "`
+        text_en: The string with a space `" "`
+    explanation: >
+      Хибними є нуль будь-якого числового типу та порожні колекції чи рядки. Непорожній контейнер або рядок істинний незалежно від вмісту: `"0"`, `[0]` і `" "` мають довжину більшу за нуль.
+    explanation_en: >
+      Zero of any numeric type and empty collections or strings are false. A non-empty container or string is
+      true regardless of its content: `"0"`, `[0]` and `" "` all have a length greater than zero.
+    sources:
+      - https://docs.python.org/3/library/stdtypes.html#truth-value-testing
+  - id: python-core-015
+    level: junior
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        try:
+            print("try")
+        except Exception:
+            print("exc")
+        else:
+            print("else")
+        finally:
+            print("fin")
+    options:
+      - text: '`try`, `else`, `fin` (кожне в окремому рядку)'
+        text_en: '`try`, `else`, `fin` (each on its own line)'
+        correct: true
+      - text: '`try`, `fin` (кожне в окремому рядку)'
+        text_en: '`try`, `fin` (each on its own line)'
+      - text: '`try`, `fin`, `else` (кожне в окремому рядку)'
+        text_en: '`try`, `fin`, `else` (each on its own line)'
+      - text: '`try`, `exc`, `fin` (кожне в окремому рядку)'
+        text_en: '`try`, `exc`, `fin` (each on its own line)'
+    explanation: >
+      Гілка `else` виконується, коли в `try` не було винятку, а `finally` завжди йде останнім. Тому порядок `try`, `else`, `fin`; `except` пропускається, бо виняток не виник.
+    explanation_en: >
+      The `else` branch runs when the `try` block raised nothing, and `finally` always runs last. So the order is
+      `try`, `else`, `fin`; `except` is skipped because no exception occurred.
+    sources:
+      - https://docs.python.org/3/tutorial/errors.html#handling-exceptions
+  - id: python-core-016
+    level: junior
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        x = [3, 1, 2].sort()
+        print(x)
+    options:
+      - text: '`None`'
+        text_en: '`None`'
+        correct: true
+      - text: '`[1, 2, 3]`'
+        text_en: '`[1, 2, 3]`'
+      - text: '`[3, 1, 2]`'
+        text_en: '`[3, 1, 2]`'
+      - text: '`TypeError`, бо тимчасовий список не можна сортувати'
+        text_en: '`TypeError`, because a temporary list cannot be sorted'
+    explanation: >
+      `list.sort()` сортує список на місці й повертає `None`, щоб підкреслити побічний ефект. Якщо потрібен новий відсортований список, використовують `sorted(...)`.
+    explanation_en: >
+      `list.sort()` sorts the list in place and returns `None` to signal the side effect. When a new sorted list
+      is needed, use `sorted(...)`.
+    sources:
+      - https://docs.python.org/3/library/stdtypes.html#list.sort
+  - id: python-core-017
+    level: middle
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        fs = [lambda: i for i in range(3)]
+        print([f() for f in fs])
+    options:
+      - text: '`[2, 2, 2]`'
+        text_en: '`[2, 2, 2]`'
+        correct: true
+      - text: '`[0, 1, 2]`'
+        text_en: '`[0, 1, 2]`'
+      - text: '`[3, 3, 3]`'
+        text_en: '`[3, 3, 3]`'
+      - text: '`NameError`, бо `i` існує лише в генераторі списку'
+        text_en: '`NameError`, because `i` exists only inside the comprehension'
+    explanation: >
+      Лямбда не копіює значення `i`, а бере змінну із зовнішньої області й читає її під час виклику. До цього циклу `i` уже дорівнює останньому значенню з `range(3)`, тобто `2`. Щоб зафіксувати значення, його передають як аргумент за замовчуванням: `lambda i=i: i`.
+    explanation_en: >
+      The lambda does not copy `i`; it reads the variable from the enclosing scope at call time. By then `i`
+      holds the last value from `range(3)`, which is `2`. To capture the value, pass it as a default argument:
+      `lambda i=i: i`.
+    sources:
+      - https://docs.python.org/3/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result
+  - id: python-core-018
+    level: middle
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        def inner():
+            yield 1
+            return "done"
+
+        def outer():
+            r = yield from inner()
+            yield r
+
+        print(list(outer()))
+    options:
+      - text: '`[1, ''done'']`'
+        text_en: '`[1, ''done'']`'
+        correct: true
+      - text: '`[1]`'
+        text_en: '`[1]`'
+      - text: '`[1, None]`'
+        text_en: '`[1, None]`'
+      - text: '`StopIteration`, бо `inner` повертає значення'
+        text_en: '`StopIteration`, because `inner` returns a value'
+    explanation: >
+      Вираз `yield from` віддає всі значення вкладеного генератора, а його результатом стає значення `return` цього генератора. Тут `r` дорівнює `"done"`, і `outer` віддає його окремим елементом.
+    explanation_en: >
+      The `yield from` expression passes through all values of the inner generator, and its result is the inner
+      generator's `return` value. Here `r` is `"done"`, and `outer` yields it as a separate item.
+    sources:
+      - https://docs.python.org/3/reference/expressions.html#yield-expressions
+  - id: python-core-019
+    level: middle
+    type: multiple
+    text: Які твердження про пошук атрибута `obj.name` і дескриптори правильні?
+    text_en: Which statements about looking up the attribute `obj.name` and descriptors are correct?
+    options:
+      - text: '`property` є дата-дескриптором, тож має пріоритет над однойменним записом у `obj.__dict__`'
+        text_en: '`property` is a data descriptor, so it takes precedence over a same-named entry in `obj.__dict__`'
+        correct: true
+      - text: Звичайний метод у класі можна затінити атрибутом екземпляра з тим самим іменем
+        text_en: A regular method defined in the class can be shadowed by an instance attribute with the same name
+        correct: true
+      - text: Дескриптор лише з `__get__` має пріоритет над записом у `obj.__dict__`
+        text_en: A descriptor with only `__get__` takes precedence over an entry in `obj.__dict__`
+      - text: Присвоєння `obj.p = 1` для `property` без сеттера створює однойменний атрибут екземпляра
+        text_en: Assigning `obj.p = 1` to a `property` without a setter creates a same-named instance attribute
+    explanation: >
+      Порядок такий: дата-дескриптор класу, потім `obj.__dict__`, потім недата-дескриптор. Функція й дескриптор лише з `__get__` належать до недата-дескрипторів, тож запис в екземплярі їх затіняє. `property` завжди визначає `__set__`, тому без сеттера присвоєння дає `AttributeError`.
+    explanation_en: >
+      The order is: a data descriptor on the class, then `obj.__dict__`, then a non-data descriptor. Functions
+      and descriptors with only `__get__` are non-data descriptors, so an instance entry shadows them. A
+      `property` always defines `__set__`, so assigning without a setter raises `AttributeError`.
+    sources:
+      - https://docs.python.org/3/reference/datamodel.html#invoking-descriptors
+      - https://docs.python.org/3/howto/descriptor.html#descriptor-protocol
+  - id: python-core-020
+    level: middle
+    type: single
+    text: Що виведе цей код (Python 3.14)?
+    text_en: What does this code print (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        try:
+            raise ExceptionGroup("g", [ValueError(1), TypeError(2)])
+        except* ValueError as eg:
+            print(type(eg).__name__, len(eg.exceptions))
+        except* TypeError:
+            print("T")
+    options:
+      - text: '`ExceptionGroup 1`, потім `T`'
+        text_en: '`ExceptionGroup 1`, then `T`'
+        correct: true
+      - text: '`ValueError 1`, потім `T`'
+        text_en: '`ValueError 1`, then `T`'
+      - text: Лише `ExceptionGroup 1`, бо перший збіг завершує обробку
+        text_en: Only `ExceptionGroup 1`, because the first match ends the handling
+      - text: '`ExceptionGroup 2`, потім `T`'
+        text_en: '`ExceptionGroup 2`, then `T`'
+    explanation: >
+      На відміну від звичайного `except`, у `except*` спрацьовують усі гілки, для яких у групі є збіг. Змінна `eg` є новою групою лише з відповідних винятків, а не самим `ValueError`: тому тип `ExceptionGroup` і один елемент.
+    explanation_en: >
+      Unlike a plain `except`, every `except*` clause that matches something in the group runs. The variable `eg`
+      is a new group holding only the matching exceptions, not a bare `ValueError`: hence the type
+      `ExceptionGroup` and one element.
+    sources:
+      - https://docs.python.org/3/reference/compound_stmts.html#except-star
+  - id: python-core-021
+    level: senior
+    type: single
+    text: У якому порядку цей код виведе рядки?
+    text_en: In what order does this code print its lines?
+    code:
+      lang: python
+      source: |
+        class Field:
+            def __set_name__(self, owner, name):
+                print("set_name", owner.__name__, name)
+                self.name = name
+
+            def __get__(self, obj, tp=None):
+                return self.name
+
+        print("before")
+
+        class M:
+            a = Field()
+            b = Field()
+
+        print("after", M().a, M.b)
+    options:
+      - text: '`before`, `set_name M a`, `set_name M b`, `after a b`'
+        text_en: '`before`, `set_name M a`, `set_name M b`, `after a b`'
+        correct: true
+      - text: '`before`, `after a b`, `set_name M a`, `set_name M b`'
+        text_en: '`before`, `after a b`, `set_name M a`, `set_name M b`'
+      - text: '`set_name M a`, `set_name M b`, `before`, `after a b`'
+        text_en: '`set_name M a`, `set_name M b`, `before`, `after a b`'
+      - text: '`before`, `set_name M a`, `after a b`, потім `set_name M b`'
+        text_en: '`before`, `set_name M a`, `after a b`, then `set_name M b`'
+    explanation: >
+      Python викликає `__set_name__` для кожного атрибута класу одразу після створення об'єкта класу, тобто в кінці виконання оператора `class M`, у порядку оголошення. Це відбувається не під час першого доступу й не під час визначення `Field`.
+    explanation_en: >
+      Python calls `__set_name__` on each class attribute right after the class object is created, that is, at
+      the end of the `class M` statement, in definition order. It does not happen on first access or when
+      `Field` is defined.
+    sources:
+      - https://docs.python.org/3/reference/datamodel.html#object.__set_name__
+  - id: python-core-022
+    level: senior
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        def gen():
+            try:
+                yield 1
+            except GeneratorExit:
+                yield 2
+
+        g = gen()
+        next(g)
+        try:
+            g.close()
+        except RuntimeError as e:
+            print(type(e).__name__, e)
+    options:
+      - text: '`RuntimeError generator ignored GeneratorExit`'
+        text_en: '`RuntimeError generator ignored GeneratorExit`'
+        correct: true
+      - text: 'Нічого: `close()` мовчки відкидає значення з `yield` і завершує генератор'
+        text_en: 'Nothing: `close()` silently discards the value from `yield` and finishes the generator'
+      - text: '`StopIteration`'
+        text_en: '`StopIteration`'
+      - text: '`RuntimeError generator raised StopIteration`'
+        text_en: '`RuntimeError generator raised StopIteration`'
+    explanation: >
+      `close()` кидає в генератор `GeneratorExit` у точці `yield`. Генератор має завершитися або дозволити винятку піднятися, а якщо він віддає нове значення, Python піднімає `RuntimeError`. Тому в обробнику `GeneratorExit` не роблять `yield`, а лише прибирають ресурси.
+    explanation_en: >
+      `close()` throws `GeneratorExit` into the generator at the `yield` point. The generator must finish or let
+      the exception propagate, and if it yields a new value Python raises `RuntimeError`. That is why a
+      `GeneratorExit` handler should only clean up resources and never `yield`.
+    sources:
+      - https://docs.python.org/3/library/stdtypes.html#generator.close
+      - https://docs.python.org/3/reference/expressions.html#yield-expressions
+  - id: python-core-023
+    level: senior
+    type: multiple
+    text: Які твердження про ланцюжки винятків (`__cause__`, `__context__`) правильні?
+    text_en: Which statements about exception chaining (`__cause__`, `__context__`) are correct?
+    options:
+      - text: '`raise B from A` записує `A` у `__cause__` і ставить `__suppress_context__` у `True`'
+        text_en: '`raise B from A` stores `A` in `__cause__` and sets `__suppress_context__` to `True`'
+        correct: true
+      - text: Виняток з `except` без `from` зберігає попередній у `__context__`, а `__cause__` лишається `None`
+        text_en: An exception from `except` without `from` keeps the previous one in `__context__`, with `__cause__` left as `None`
+        correct: true
+      - text: '`raise B from None` очищає `__context__`, тож попередній виняток недоступний навіть у коді'
+        text_en: '`raise B from None` clears `__context__`, so the previous exception is not reachable even in code'
+      - text: Без `from` traceback пише, що попередній виняток був прямою причиною нового
+        text_en: Without `from`, the traceback says the previous exception was the direct cause of the new one
+    explanation: >
+      `from None` лише ставить `__suppress_context__`, а `__context__` лишається заповненим, тож попередній виняток можна дістати програмно, хоч traceback його не показує. Без `from` traceback пише «During handling of the above exception, another exception occurred», а фраза про пряму причину належить явному `from`.
+    explanation_en: >
+      `from None` only sets `__suppress_context__`; `__context__` stays populated, so the previous exception can
+      still be reached in code even though the traceback hides it. Without `from`, the traceback says "During
+      handling of the above exception, another exception occurred"; the direct-cause wording belongs to an
+      explicit `from`.
+    sources:
+      - https://docs.python.org/3/reference/simple_stmts.html#the-raise-statement
+      - https://docs.python.org/3/library/exceptions.html#exception-context
+  - id: python-core-024
+    level: senior
+    type: single
+    text: Що станеться з цим кодом у Python 3.14 (без `from __future__ import annotations`)?
+    text_en: What happens with this code in Python 3.14 (without `from __future__ import annotations`)?
+    code:
+      lang: python
+      source: |
+        class A:
+            def f(self) -> B: ...
+
+        class B: ...
+
+        print(A.f.__annotations__)
+    options:
+      - text: Анотація обчислюється ліниво під час першого звернення, тож виведеться словник із класом `B`
+        text_en: The annotation is evaluated lazily on first access, so a dict containing the class `B` is printed
+        correct: true
+      - text: '`NameError` під час виконання класу `A`, бо `B` ще не визначено'
+        text_en: '`NameError` while the body of class `A` runs, because `B` is not defined yet'
+      - text: Виведеться словник із рядком `'B'`, бо Python 3.14 зберігає анотації як рядки
+        text_en: A dict with the string `'B'` is printed, because Python 3.14 stores annotations as strings
+      - text: Виведеться порожній словник, бо анотації повернення не зберігаються
+        text_en: An empty dict is printed, because return annotations are not stored
+    explanation: >
+      З PEP 649 (Python 3.14) анотації функцій, класів і модулів обчислюються відкладено, лише коли їх запитують через `__annotations__` чи `annotationlib`. На момент виклику клас `B` уже існує, тож `NameError` немає. Раніше, у 3.13 і нижче, цей код упав би на рядку з `def`.
+    explanation_en: >
+      Since PEP 649 (Python 3.14), annotations of functions, classes and modules are evaluated lazily, only when
+      requested through `__annotations__` or `annotationlib`. By the time of the lookup class `B` exists, so
+      there is no `NameError`. In 3.13 and earlier this code would fail on the `def` line.
+    sources:
+      - https://docs.python.org/3/whatsnew/3.14.html#whatsnew314-deferred-annotations
+      - https://docs.python.org/3/reference/compound_stmts.html#annotations

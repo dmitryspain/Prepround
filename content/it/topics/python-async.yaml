@@ -363,3 +363,403 @@ questions:
       A thread pool, `TaskGroup`, or disabling the GIL does not change the fact that a synchronous call in a coroutine stops the whole loop.
     sources:
       - https://docs.python.org/3/library/asyncio-dev.html#debug-mode
+  - id: python-async-013
+    level: junior
+    type: single
+    text: Що виведе цей код (Python 3.14)?
+    text_en: What does this code print (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        import asyncio
+
+        async def slow():
+            await asyncio.sleep(1)
+            return "done"
+
+        async def main():
+            try:
+                async with asyncio.timeout(0.1):
+                    print(await slow())
+            except TimeoutError:
+                print("timeout")
+
+        asyncio.run(main())
+    options:
+      - text: "`timeout`: за 0,1 с блок перервано, а `TimeoutError` ловить `except` поза `async with`"
+        text_en: '`timeout`: after 0.1 s the block is interrupted, and `except` outside `async with` catches the `TimeoutError`'
+        correct: true
+      - text: "`done`: `slow()` однаково дочекається кінця своєї секунди й поверне рядок"
+        text_en: '`done`: `slow()` still waits out its full second and returns the string'
+      - text: "`timeout`, але лише після повної секунди, бо `asyncio.sleep` перервати не можна"
+        text_en: '`timeout`, but only after the full second, because `asyncio.sleep` cannot be interrupted'
+      - text: "Програма падає з `asyncio.CancelledError`, якого `except TimeoutError` не перехоплює"
+        text_en: 'The program crashes with `asyncio.CancelledError`, which `except TimeoutError` does not catch'
+    explanation: >
+      Коли дедлайн спливає, `asyncio.timeout` скасовує поточну задачу, а на виході з `async with` перетворює це скасування на `TimeoutError`. Тому `except` має стояти поза блоком, а `CancelledError` назовні не виходить.
+    explanation_en: >
+      When the deadline passes, `asyncio.timeout` cancels the current task, and on leaving `async with` it turns that cancellation into a `TimeoutError`. So the `except` must sit outside the block, and `CancelledError` does not escape.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.timeout
+  - id: python-async-014
+    level: junior
+    type: single
+    text: Що виведе цей код?
+    text_en: What does this code print?
+    code:
+      lang: python
+      source: |
+        import asyncio
+
+        async def job(name, delay):
+            await asyncio.sleep(delay)
+            return name
+
+        async def main():
+            result = await asyncio.gather(job("a", 0.3), job("b", 0.1), job("c", 0.2))
+            print(result)
+
+        asyncio.run(main())
+    options:
+      - text: "`['a', 'b', 'c']`: порядок збігається з порядком аргументів, а не завершення"
+        text_en: "`['a', 'b', 'c']`: the order matches the order of the arguments, not of completion"
+        correct: true
+      - text: "`['b', 'c', 'a']`: результати йдуть у тому порядку, в якому задачі завершились"
+        text_en: "`['b', 'c', 'a']`: the results come in the order in which the tasks finished"
+      - text: "`('a', 'b', 'c')`: `gather` повертає незмінний кортеж результатів"
+        text_en: "`('a', 'b', 'c')`: `gather` returns an immutable tuple of results"
+      - text: "`['c', 'b', 'a']`: `gather` віддає результати в зворотному порядку запуску"
+        text_en: "`['c', 'b', 'a']`: `gather` returns the results in reverse order of launch"
+    explanation: >
+      `gather` повертає список результатів у тому порядку, в якому передано аргументи, хоч би яка задача завершилась першою. Тож можна безпечно зіставляти результат з вхідним елементом за індексом.
+    explanation_en: >
+      `gather` returns a list of results in the order the arguments were passed, no matter which task finishes first. So you can safely match each result to its input by index.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.gather
+  - id: python-async-015
+    level: junior
+    type: multiple
+    text: Які з цих об'єктів можна передати в `await` (вони awaitable)?
+    text_en: Which of these objects can be passed to `await` (are awaitable)?
+    options:
+      - text: Об'єкт корутини, який повернув виклик `async def`-функції
+        text_en: A coroutine object returned by calling an `async def` function
+        correct: true
+      - text: Об'єкт `asyncio.Task`, створений викликом `asyncio.create_task`
+        text_en: An `asyncio.Task` object created by calling `asyncio.create_task`
+        correct: true
+      - text: Об'єкт `asyncio.Future`, який поки не має результату
+        text_en: An `asyncio.Future` object that does not have a result yet
+        correct: true
+      - text: Число `42`, яке повернула звичайна `def`-функція
+        text_en: The number `42` returned by an ordinary `def` function
+      - text: Сам екземпляр `asyncio.Lock` до виклику його методу `acquire()`
+        text_en: The `asyncio.Lock` instance itself, before its `acquire()` method is called
+    explanation: >
+      Awaitable бувають трьох основних видів: корутини, `Task` і `Future`. Звичайне значення чи об'єкт замка не awaitable, а awaitable-об'єктом є корутина `lock.acquire()`.
+    explanation_en: >
+      There are three main kinds of awaitable: coroutines, `Task`, and `Future`. An ordinary value or a lock object is not awaitable; the coroutine `lock.acquire()` is.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#awaitables
+  - id: python-async-016
+    level: junior
+    type: single
+    text: Що робить `asyncio.Semaphore(3)`, коли блок захищено через `async with sem:`?
+    text_en: What does `asyncio.Semaphore(3)` do when a block is guarded with `async with sem:`?
+    options:
+      - text: Пускає в блок одночасно не більше трьох корутин, а решта чекають через `await`
+        text_en: Lets at most three coroutines into the block at once, while the rest wait via `await`
+        correct: true
+      - text: Запускає три потоки, у кожному з яких виконується захищений блок
+        text_en: Starts three threads, each of which runs the guarded block
+      - text: Дозволяє виконати блок рівно три рази, після чого кидає виняток
+        text_en: Allows the block to run exactly three times in total, then raises an exception
+      - text: Зупиняє потік циклу подій, поки всі три місця семафора не звільняться
+        text_en: Stops the event loop thread until all three slots of the semaphore are free
+    explanation: >
+      Семафор тримає внутрішній лічильник: кожен вхід у `async with` зменшує його, вихід збільшує, а за нуля наступна корутина призупиняється без блокування циклу. Так обмежують кількість одночасних запитів до зовнішнього сервісу.
+    explanation_en: >
+      A semaphore keeps an internal counter: each entry into `async with` decrements it, each exit increments it, and at zero the next coroutine is suspended without blocking the loop. This is how you cap the number of concurrent requests to an external service.
+    sources:
+      - https://docs.python.org/3/library/asyncio-sync.html#asyncio.Semaphore
+  - id: python-async-017
+    level: middle
+    type: single
+    text: Що виведе цей код (Python 3.14)?
+    text_en: What does this code print (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        import asyncio
+        from contextvars import ContextVar
+
+        user = ContextVar("user", default="anon")
+
+        def read_user():
+            return user.get()
+
+        async def main():
+            user.set("alice")
+            print(await asyncio.to_thread(read_user))
+
+        asyncio.run(main())
+    options:
+      - text: "`alice`: `to_thread` передає в потік поточний контекст змінних"
+        text_en: '`alice`: `to_thread` hands the current context variables to the thread'
+        correct: true
+      - text: "`anon`: новий потік стартує з порожнім контекстом і бере значення за замовчуванням"
+        text_en: '`anon`: a new thread starts with an empty context and takes the default value'
+      - text: "`LookupError`: у потоці змінна не задана, а `default` діє лише в циклі подій"
+        text_en: '`LookupError`: the variable is not set in the thread, and `default` works only in the event loop'
+      - text: "`None`: значення з одного потоку в іншому ніколи не видно"
+        text_en: '`None`: a value from one thread is never visible in another'
+    explanation: >
+      `asyncio.to_thread` виконує функцію з копією поточного `contextvars.Context`, тому значення, встановлене в корутині, видно в потоці. Для звичайного `threading.Thread` контекст не копіюється, і було б `anon`.
+    explanation_en: >
+      `asyncio.to_thread` runs the function with a copy of the current `contextvars.Context`, so a value set in the coroutine is visible in the thread. A plain `threading.Thread` does not copy the context, and the result would be `anon`.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread
+  - id: python-async-018
+    level: middle
+    type: single
+    text: Чому в цьому коді `q.join()` не повертається, і `wait_for` дає `hang` (Python 3.14)?
+    text_en: Why does `q.join()` never return in this code, so that `wait_for` gives `hang` (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        import asyncio
+
+        async def worker(q):
+            while True:
+                item = await q.get()
+                print("got", item)
+
+        async def main():
+            q = asyncio.Queue()
+            for i in range(2):
+                q.put_nowait(i)
+            w = asyncio.create_task(worker(q))
+            try:
+                await asyncio.wait_for(q.join(), 0.5)
+                print("joined")
+            except TimeoutError:
+                print("hang")
+            w.cancel()
+
+        asyncio.run(main())
+    options:
+      - text: Воркер не викликає `q.task_done()`, тож лічильник незавершених елементів ніколи не стає нулем
+        text_en: The worker never calls `q.task_done()`, so the counter of unfinished items never reaches zero
+        correct: true
+      - text: "`get()` не вилучає елемент із черги, тому черга ніколи не стає порожньою"
+        text_en: '`get()` does not remove the item from the queue, so the queue never becomes empty'
+      - text: "`join()` чекає завершення задачі воркера, а `while True` не закінчується"
+        text_en: '`join()` waits for the worker task to finish, and `while True` never ends'
+      - text: "`join()` можна викликати лише з потоку, який створив чергу, а тут цикл подій інший"
+        text_en: '`join()` can be called only from the thread that created the queue, and here the event loop is different'
+    explanation: >
+      `Queue.join()` блокується, доки лічильник незавершених елементів не впаде до нуля: `put` збільшує його, а зменшує лише `task_done()` на кожен оброблений елемент. `get()` елемент справді вилучає, а завершення задачі воркера `join()` не цікавить.
+    explanation_en: >
+      `Queue.join()` blocks until the counter of unfinished items drops to zero: `put` increases it, and only `task_done()` decreases it for each processed item. `get()` does remove the item, and `join()` does not care whether the worker task ends.
+    sources:
+      - https://docs.python.org/3/library/asyncio-queue.html#asyncio.Queue.join
+  - id: python-async-019
+    level: middle
+    type: multiple
+    text: Що правильно про `async with asyncio.timeout(delay) as cm` (Python 3.14)?
+    text_en: Which statements about `async with asyncio.timeout(delay) as cm` (Python 3.14) are true?
+    options:
+      - text: Після спливу дедлайну поточну задачу скасовують, а на виході з блоку скасування стає `TimeoutError`
+        text_en: When the deadline passes, the current task is cancelled, and on leaving the block the cancellation becomes a `TimeoutError`
+        correct: true
+      - text: Дедлайн можна змінити вже всередині блоку викликом `cm.reschedule(when)`
+        text_en: The deadline can be changed inside the block by calling `cm.reschedule(when)`
+        correct: true
+      - text: Після виходу з блоку `cm.expired()` показує, чи справді спрацював таймаут
+        text_en: After leaving the block, `cm.expired()` shows whether the timeout actually fired
+        correct: true
+      - text: З блоку назовні виходить `asyncio.CancelledError`, тому його треба ловити окремо
+        text_en: '`asyncio.CancelledError` escapes from the block, so it has to be caught separately'
+      - text: Довгий цикл `for` без жодного `await` усередині блоку примусово зупиняється на дедлайні
+        text_en: A long `for` loop with no `await` inside the block is forcibly stopped at the deadline
+    explanation: >
+      Таймаут працює через скасування задачі, тому спрацьовує лише в точках `await`; синхронний цикл він не перерве. Назовні вилітає `TimeoutError`, а `reschedule()` і `expired()` доступні на менеджері контексту.
+    explanation_en: >
+      The timeout works through task cancellation, so it fires only at `await` points and cannot interrupt a synchronous loop. A `TimeoutError` comes out, while `reschedule()` and `expired()` are available on the context manager.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.timeout
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.Timeout.reschedule
+  - id: python-async-020
+    level: middle
+    type: single
+    text: Що виведе цей код (Python 3.14)?
+    text_en: What does this code print (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        import asyncio
+
+        lock = asyncio.Lock()
+
+        async def inner():
+            async with lock:
+                return "inner"
+
+        async def outer():
+            async with lock:
+                return await inner()
+
+        async def main():
+            try:
+                print(await asyncio.wait_for(outer(), 0.5))
+            except TimeoutError:
+                print("stuck")
+
+        asyncio.run(main())
+    options:
+      - text: "`stuck`: `inner()` чекає замок, який тримає `outer()`, тож дедлайн спливає"
+        text_en: '`stuck`: `inner()` waits for the lock held by `outer()`, so the deadline passes'
+        correct: true
+      - text: "`inner`: та сама задача може повторно взяти замок, який вона вже тримає"
+        text_en: '`inner`: the same task can re-acquire a lock it already holds'
+      - text: "`RuntimeError` одразу: `asyncio.Lock` помічає повторне захоплення тією ж задачею"
+        text_en: '`RuntimeError` immediately: `asyncio.Lock` detects re-acquisition by the same task'
+      - text: "`inner` через 0,5 с: замок сам звільняється після спливу таймауту"
+        text_en: '`inner` after 0.5 s: the lock releases itself when the timeout expires'
+    explanation: >
+      `asyncio.Lock` не знає, яка задача його тримає, і не є реентерабельним: повторний `acquire` у тій самій задачі чекає вічно, бо замок звільнить лише сам `outer()`. Це класичний самодедлок, і `wait_for` лише обриває очікування.
+    explanation_en: >
+      `asyncio.Lock` does not know which task holds it and is not reentrant: a second `acquire` in the same task waits forever, because only `outer()` itself could release the lock. This is a classic self-deadlock, and `wait_for` merely cuts the wait short.
+    sources:
+      - https://docs.python.org/3/library/asyncio-sync.html#asyncio.Lock
+  - id: python-async-021
+    level: senior
+    type: single
+    text: Що виведе цей код (Python 3.14)?
+    text_en: What does this code print (Python 3.14)?
+    code:
+      lang: python
+      source: |
+        import asyncio
+
+        async def inner():
+            await asyncio.sleep(0.2)
+            print("inner finished")
+
+        async def waiter(t):
+            await asyncio.shield(t)
+
+        async def main():
+            task = asyncio.create_task(inner())
+            outer = asyncio.create_task(waiter(task))
+            await asyncio.sleep(0.05)
+            outer.cancel()
+            try:
+                await outer
+            except asyncio.CancelledError:
+                print("outer cancelled")
+            await asyncio.sleep(0.3)
+            print(task.done(), task.cancelled())
+
+        asyncio.run(main())
+    options:
+      - text: "`outer cancelled`, `inner finished`, `True False`: `shield` не пропустив скасування в `inner`"
+        text_en: '`outer cancelled`, `inner finished`, `True False`: `shield` did not pass the cancellation on to `inner`'
+        correct: true
+      - text: "`outer cancelled`, `True True`: скасування зовнішньої задачі дійшло й до `inner`"
+        text_en: '`outer cancelled`, `True True`: the cancellation of the outer task reached `inner` too'
+      - text: "`inner finished`, `True False`, без `outer cancelled`: `shield` повністю поглинає скасування"
+        text_en: '`inner finished`, `True False`, without `outer cancelled`: `shield` fully swallows the cancellation'
+      - text: "`outer cancelled`, `False False`: `inner` призупинено й він не встиг завершитись"
+        text_en: '`outer cancelled`, `False False`: `inner` was suspended and did not manage to finish'
+    explanation: >
+      `shield` скасовує лише зовнішнього очікувача: той отримує `CancelledError`, а внутрішня задача спокійно доробляє. Скасування все одно доходить до `await outer`, тож `outer cancelled` друкується, а `task` завершена не скасованою.
+    explanation_en: >
+      `shield` cancels only the outer waiter: it receives `CancelledError`, while the inner task quietly finishes. The cancellation still reaches `await outer`, so `outer cancelled` is printed and `task` ends up done and not cancelled.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.shield
+  - id: python-async-022
+    level: senior
+    type: multiple
+    text: Що правильно про субінтерпретатори й `concurrent.interpreters` у Python 3.14?
+    text_en: Which statements about subinterpreters and `concurrent.interpreters` in Python 3.14 are true?
+    options:
+      - text: Кожен інтерпретатор має власний GIL, тож потоки з різними інтерпретаторами виконують Python-код паралельно
+        text_en: Each interpreter has its own GIL, so threads running different interpreters execute Python code in parallel
+        correct: true
+      - text: Більшість об'єктів між інтерпретаторами копіюється (через pickle), а не передається за посиланням
+        text_en: Most objects are copied between interpreters (via pickle) rather than passed by reference
+        correct: true
+      - text: "`InterpreterPoolExecutor` з `concurrent.futures` поєднує пул потоків із окремими інтерпретаторами"
+        text_en: '`InterpreterPoolExecutor` from `concurrent.futures` combines a thread pool with separate interpreters'
+        correct: true
+      - text: Глобальні змінні модулів спільні для всіх інтерпретаторів, тож зміна в одному видна в інших
+        text_en: Module-level globals are shared by all interpreters, so a change in one is visible in the others
+      - text: Інтерпретатори ділять GIL із головним, тому паралелізм дають лише для вводу-виводу
+        text_en: Interpreters share the GIL with the main one, so they give parallelism only for I/O
+    explanation: >
+      Субінтерпретатори ізольовані: у кожного свої модулі, глобальні змінні та GIL, а дані передаються копіюванням. Тому вони дають паралелізм для CPU-коду без окремих процесів, а спільного стану, як у потоках, не мають.
+    explanation_en: >
+      Subinterpreters are isolated: each has its own modules, globals, and GIL, and data is passed by copying. So they give parallelism for CPU-bound code without separate processes, and they have no shared state as threads do.
+    sources:
+      - https://docs.python.org/3/library/concurrent.interpreters.html
+      - https://docs.python.org/3/library/concurrent.futures.html#concurrent.futures.InterpreterPoolExecutor
+  - id: python-async-023
+    level: senior
+    type: single
+    text: Що виведе цей код у Python 3.14 (значення часу округлено до 0,1 с)?
+    text_en: What does this code print in Python 3.14 (time values rounded to 0.1 s)?
+    code:
+      lang: python
+      source: |
+        import asyncio, time
+
+        async def main():
+            t0 = time.perf_counter()
+            try:
+                async with asyncio.timeout(0.1):
+                    await asyncio.to_thread(time.sleep, 1)
+            except TimeoutError:
+                print(f"timeout at {time.perf_counter() - t0:.1f}")
+
+        t0 = time.perf_counter()
+        asyncio.run(main())
+        print(f"exit at {time.perf_counter() - t0:.1f}")
+    options:
+      - text: "`timeout at 0.1`, `exit at 1.0`: потік із `sleep` не скасувати, а `asyncio.run` його дочікується"
+        text_en: '`timeout at 0.1`, `exit at 1.0`: a `sleep` thread cannot be cancelled, and `asyncio.run` waits for it'
+        correct: true
+      - text: "`timeout at 0.1`, `exit at 0.1`: скасування задачі зупиняє й потік із `sleep`"
+        text_en: '`timeout at 0.1`, `exit at 0.1`: cancelling the task also stops the thread running `sleep`'
+      - text: "`timeout at 1.0`, `exit at 1.0`: виняток з'являється лише після завершення потоку"
+        text_en: '`timeout at 1.0`, `exit at 1.0`: the exception appears only after the thread finishes'
+      - text: "Лише `exit at 1.0`: `to_thread` ігнорує дедлайн, тож `TimeoutError` не виникає"
+        text_en: 'Only `exit at 1.0`: `to_thread` ignores the deadline, so no `TimeoutError` is raised'
+    explanation: >
+      Скасувати можна лише очікування в циклі подій: корутина отримує `TimeoutError` за 0,1 с, але потік із `time.sleep` далі виконується. `asyncio.run` наприкінці закриває виконавця за замовчуванням і чекає потік, тому процес завершується приблизно за секунду.
+    explanation_en: >
+      Only the wait inside the event loop can be cancelled: the coroutine gets `TimeoutError` after 0.1 s, but the thread running `time.sleep` keeps going. At the end `asyncio.run` shuts down the default executor and waits for that thread, so the process exits after about a second.
+    sources:
+      - https://docs.python.org/3/library/asyncio-task.html#asyncio.to_thread
+      - https://docs.python.org/3/library/asyncio-runner.html#asyncio.Runner.close
+  - id: python-async-024
+    level: senior
+    type: single
+    text: Сервіс читає мільйон URL і в циклі для кожного викликає `asyncio.create_task(fetch(url))`, а пам'ять швидко росте. Яке виправлення усуває причину?
+    text_en: A service reads a million URLs and calls `asyncio.create_task(fetch(url))` for each in a loop, and memory grows quickly. Which fix removes the cause?
+    options:
+      - text: 'Черга `asyncio.Queue(maxsize=N)` і фіксована кількість воркерів: `await q.put()` гальмує читання'
+        text_en: 'An `asyncio.Queue(maxsize=N)` and a fixed number of workers: `await q.put()` slows reading'
+        correct: true
+      - text: Додати `asyncio.Semaphore(100)` усередині `fetch`, але задачі й далі створювати одразу для всіх URL у циклі
+        text_en: Add `asyncio.Semaphore(100)` inside `fetch`, but keep creating tasks for all URLs in the loop at once
+      - text: Збільшити розмір пулу потоків за замовчуванням, щоб задачі швидше завершувалися
+        text_en: Increase the size of the default thread pool so that tasks finish faster
+      - text: Замінити `create_task` на `asyncio.gather(*coros)` по всьому списку одразу
+        text_en: Replace `create_task` with `asyncio.gather(*coros)` over the whole list at once
+    explanation: >
+      Проблема не в кількості одночасних запитів, а в мільйоні живих об'єктів задач і корутин. Семафор обмежує лише виконання, а задачі все одно існують; `gather` по всьому списку так само тримає їх усі. Обмежена черга з воркерами створює зворотний тиск на джерело.
+    explanation_en: >
+      The problem is not the number of concurrent requests but a million live task and coroutine objects. A semaphore limits only execution while the tasks still exist; `gather` over the whole list holds them all too. A bounded queue with workers applies backpressure to the source.
+    sources:
+      - https://docs.python.org/3/library/asyncio-queue.html#asyncio.Queue

@@ -105,7 +105,7 @@
 - **Спільні теми стеку .NET** (release-сторінки, 2026-11-14): Kafka 4.4 (2026-10-22), RabbitMQ 4.4 (2026-10-20), Kubernetes 1.37 (1.37.1), Docker Engine 29.9 (29.9.3; у власника локально 28.0.4, тож поведінку новіше 28 перевіряємо лише за джерелом).
 - **Java (хвиля 1, 2026-11-15):** Java 25 LTS, Spring Boot 4.1.x (Spring Framework 7.0), Hibernate ORM 7.4.x / Jakarta Persistence 3.2. Поведінка, що змінилась між мінорними версіями (наприклад, `join fetch` + `setMaxResults` у Hibernate 7.4), — лише з явною версією в тексті.
 - **NoSQL (хвиля 1):** Redis 8.x, MongoDB 8.2.
-- **Python (хвиля 2, 2026-11-15):** Python 3.15 stable (запуск на `python:3.14`), Django 6.1, DRF 3.18, FastAPI 0.163, Pydantic 2.14, SQLAlchemy 2.1, Celery 5.7.
+- **Python (хвиля 2, 2026-11-15):** Python 3.15 stable (запуск на `python:3.14`), Django 6.1, DRF 3.18, FastAPI 0.163, Pydantic 2.14, SQLAlchemy 2.1, Celery 5.7. Оновлено 2026-11-30 (PyPI, PRP-046): FastAPI 0.165, Alembic 1.20, pytest 9.2; запуск на `python:3.14-slim`.
 - **Node.js (хвиля 2):** Node 26 LTS (запуск на `node:24-alpine`), TypeScript 7.0, Express 5.3, Fastify 5.12.
 - **Хвиля 3 (офіційні реєстри Go proxy / Packagist / npm, 2026-11-17):** NestJS 12.5, Prisma 7.10 (8.0 — лише RC), TypeORM 1.1; Go 1.27 (запуск `golang:1.27-alpine`), Gin 1.12, Echo v5.4, sqlx 1.4, GORM 1.31, pgx v5.13; PHP 8.5, Laravel 13, Symfony 8.1, Doctrine ORM 3.8, PHPUnit 13.4, Composer 2.
 - **Frontend-хвилі (npm, 2026-11-18):** Angular 22.2, RxJS 7.8, NgRx 22; React 19.3, Next.js 16.4, TanStack Query 5, React Router 8.5, Redux Toolkit 2.14, Zustand 5.1; Vue 3.5, Nuxt 4.6, Pinia 4.1, Vue Router 5.5; Vitest 5, Playwright 1.65.

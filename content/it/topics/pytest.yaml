@@ -359,3 +359,361 @@ questions:
     sources:
       - https://docs.pytest.org/en/stable/reference/fixtures.html#conftest-py-sharing-fixtures-across-multiple-files
       - https://docs.pytest.org/en/stable/how-to/fixtures.html#override-a-fixture-on-a-directory-conftest-level
+  - id: pytest-013
+    level: junior
+    type: single
+    text: Що отримує тест, який просить вбудовану фікстуру `tmp_path`?
+    text_en: What does a test receive when it requests the built-in `tmp_path` fixture?
+    code:
+      lang: python
+      source: |
+        def test_write(tmp_path):
+            f = tmp_path / "out.txt"
+            f.write_text("hi")
+            assert f.read_text() == "hi"
+    options:
+      - text: Об'єкт `pathlib.Path` на окрему порожню теку, створену для цього тесту
+        text_en: A `pathlib.Path` object pointing to a separate empty directory that pytest created for this one test
+        correct: true
+      - text: Рядок зі шляхом до однієї теки, спільної для всіх тестів сесії
+        text_en: A string with the path of a single directory shared by every test in the session
+      - text: Об'єкт `pathlib.Path` на системну теку `/tmp` без створення підтеки
+        text_en: A `pathlib.Path` object pointing to the system `/tmp` directory with no subdirectory created
+      - text: Відкритий файловий дескриптор, який pytest закриє після тесту
+        text_en: An open file handle that pytest closes once the test finishes
+    explanation: >
+      `tmp_path` дає `pathlib.Path` на унікальну порожню теку для кожного тесту, тому тести не заважають один одному. Спільну теку на всю сесію дає окрема фабрика `tmp_path_factory`, а не `tmp_path`.
+    explanation_en: >
+      `tmp_path` provides a `pathlib.Path` to a unique empty directory for each test, so tests do not interfere with each other. A directory shared across the session comes from the separate `tmp_path_factory`, not from `tmp_path`.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/tmp_path.html#the-tmp-path-fixture
+  - id: pytest-014
+    level: junior
+    type: single
+    text: Чи пройде цей тест (pytest 9.2) і чому?
+    text_en: Will this test pass (pytest 9.2), and why?
+    code:
+      lang: python
+      source: |
+        import pytest
+
+        def test_error():
+            with pytest.raises(ValueError, match="42"):
+                raise ValueError("bad value 42 found")
+    options:
+      - text: Пройде, бо `match` шукає регулярний вираз у тексті винятку через `re.search`
+        text_en: It passes, because `match` runs `re.search` for the pattern in the exception text
+        correct: true
+      - text: Не пройде, бо `match` вимагає, щоб весь текст винятку дорівнював `"42"`
+        text_en: It fails, because `match` requires the whole exception text to equal `"42"`
+      - text: Не пройде, бо `match` порівнює значення з іменем класу винятку
+        text_en: It fails, because `match` compares the value with the name of the exception class
+      - text: Пройде, бо `match` перевіряє лише те, що текст винятку не порожній
+        text_en: It passes, because `match` only checks that the exception text is not empty
+    explanation: >
+      `pytest.raises(..., match=...)` застосовує `re.search` до `str(exception)`, тож збігу з будь-якої частини повідомлення достатньо. Для точного збігу потрібен якір, наприклад `^bad value 42 found$`.
+    explanation_en: >
+      `pytest.raises(..., match=...)` applies `re.search` to `str(exception)`, so a match anywhere in the message is enough. An exact match needs anchors, for example `^bad value 42 found$`.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/assert.html#assertions-about-expected-exceptions
+  - id: pytest-015
+    level: junior
+    type: single
+    text: Які значення матимуть `out` і `err` у цьому тесті?
+    text_en: What values will `out` and `err` have in this test?
+    code:
+      lang: python
+      source: |
+        import sys
+
+        def test_output(capsys):
+            print("a")
+            print("b", file=sys.stderr)
+            out, err = capsys.readouterr()
+    options:
+      - text: '`out == "a\n"` і `err == "b\n"`'
+        text_en: '`out == "a\n"` and `err == "b\n"`'
+        correct: true
+      - text: '`out == "a"` і `err == "b"` без символів нового рядка'
+        text_en: '`out == "a"` and `err == "b"` without newline characters'
+      - text: '`out == "a\nb\n"` і `err == ""`, бо pytest зливає обидва потоки'
+        text_en: '`out == "a\nb\n"` and `err == ""`, because pytest merges both streams'
+      - text: '`out == ""` і `err == ""`, бо pytest ховає вивід тесту, що пройшов'
+        text_en: '`out == ""` and `err == ""`, because pytest hides the output of a passing test'
+    explanation: >
+      `capsys` перехоплює `sys.stdout` і `sys.stderr` окремо, а `readouterr()` повертає накопичений текст зі всіма `\n` і скидає буфер. Те, що pytest не показує вивід тесту, що пройшов, не заважає його читати через фікстуру.
+    explanation_en: >
+      `capsys` captures `sys.stdout` and `sys.stderr` separately, and `readouterr()` returns the accumulated text including every `\n` and resets the buffer. The fact that pytest does not display output of a passing test does not stop you from reading it through the fixture.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/capture-stdout-stderr.html#accessing-captured-output-from-a-test-function
+  - id: pytest-016
+    level: junior
+    type: multiple
+    text: 'Які твердження про вибір тестів опціями `-k` і `-m` правильні?'
+    text_en: 'Which statements about selecting tests with the `-k` and `-m` options are correct?'
+    options:
+      - text: '`-k add` запускає тести, в імені яких є підрядок `add`'
+        text_en: '`-k add` runs tests whose name contains the substring `add`'
+        correct: true
+      - text: '`-m slow` запускає лише тести з маркером `@pytest.mark.slow`'
+        text_en: '`-m slow` runs only tests carrying the `@pytest.mark.slow` marker'
+        correct: true
+      - text: '`-m "not slow"` пропускає тести з маркером `slow` і запускає решту'
+        text_en: '`-m "not slow"` skips tests carrying the `slow` marker and runs the rest'
+        correct: true
+      - text: '`-k slow` вибирає тести за маркером `slow`, а не за іменем'
+        text_en: '`-k slow` selects tests by the `slow` marker rather than by name'
+      - text: '`-m test_api.py` запускає тести з файлу `test_api.py`'
+        text_en: '`-m test_api.py` runs the tests from the file `test_api.py`'
+    explanation: >
+      `-k` фільтрує за підрядком в іменах тестів, класів і модулів, а `-m` приймає вираз над маркерами з `and`, `or`, `not`. Вони не взаємозамінні: `-k slow` шукає слово в іменах, а не маркер.
+    explanation_en: >
+      `-k` filters by substring in test, class and module names, while `-m` takes an expression over markers using `and`, `or`, `not`. They are not interchangeable: `-k slow` looks for the word in names, not for the marker.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/usage.html#select-tests
+      - https://docs.pytest.org/en/stable/how-to/mark.html#registering-marks
+  - id: pytest-017
+    level: middle
+    type: single
+    text: Що станеться з цим тестом (pytest 9.2), якщо у класу `Config` немає атрибута `debug`?
+    text_en: What will happen to this test (pytest 9.2) if the class `Config` has no attribute `debug`?
+    code:
+      lang: python
+      source: |
+        from app.config import Config
+
+        def test_debug(monkeypatch):
+            monkeypatch.setattr(Config, "debug", True)
+            assert Config.debug
+    options:
+      - text: Тест упаде з `AttributeError` у `setattr`, бо за замовчуванням `raising=True`
+        text_en: The test fails with `AttributeError` raised inside `setattr`, because `raising=True` is the default
+        correct: true
+      - text: Тест пройде, бо `monkeypatch` створює відсутній атрибут і видаляє його після тесту
+        text_en: The test passes, because `monkeypatch` creates the missing attribute and removes it after the test
+      - text: Тест пропуститься (`skipped`), бо pytest не знайшов атрибута для заміни
+        text_en: The test is marked `skipped`, because pytest found no attribute to replace
+      - text: Тест пройде, але pytest виведе `UserWarning` про створення нового атрибута
+        text_en: The test passes, but pytest prints a `UserWarning` about creating a new attribute
+    explanation: >
+      Щоб опечатка в імені не залишила патч непомітним, `monkeypatch.setattr` падає з `AttributeError`, якщо цілі немає. Додавання нового атрибута потребує явного `raising=False`.
+    explanation_en: >
+      To stop a typo in the name from leaving the patch unnoticed, `monkeypatch.setattr` raises `AttributeError` when the target does not exist. Adding a new attribute requires an explicit `raising=False`.
+    sources:
+      - https://docs.pytest.org/en/stable/reference/reference.html#pytest.MonkeyPatch.setattr
+  - id: pytest-018
+    level: middle
+    type: single
+    text: >
+      У проєкті на pytest 9.2 тест позначено `@pytest.mark.slov` (опечатка замість `slow`), а в `pyproject.toml` маркер `slow` зареєстровано. Що станеться при запуску з `--strict-markers` і без нього?
+    text_en: >
+      In a project on pytest 9.2 a test is marked `@pytest.mark.slov` (a typo for `slow`), while `slow` is registered in `pyproject.toml`. What happens when running with `--strict-markers` and without it?
+    options:
+      - text: З прапорцем збирання тестів завершиться помилкою, а без нього лише `PytestUnknownMarkWarning`
+        text_en: With the flag collection ends with an error, without it only a `PytestUnknownMarkWarning` is issued
+        correct: true
+      - text: З прапорцем і без нього тест тихо запуститься, а маркер `slov` ігнорується без жодного повідомлення
+        text_en: With or without the flag the test silently runs and the `slov` marker is ignored without any message
+      - text: З прапорцем тест просто пропуститься, а без нього збирання впаде з `PytestUnknownMarkWarning`
+        text_en: With the flag the test is simply skipped, without it collection fails with `PytestUnknownMarkWarning`
+      - text: З прапорцем pytest сам виправить маркер на найближчий зареєстрований, а без нього лише попередить
+        text_en: With the flag pytest corrects the marker to the nearest registered one, without it only warns
+    explanation: >
+      Незареєстрований маркер за замовчуванням дає лише попередження, тож опечатка легко губиться. `--strict-markers` (часто в `addopts`) перетворює його на помилку збирання, і такий тест не запускається.
+    explanation_en: >
+      An unregistered marker produces only a warning by default, so a typo is easy to miss. `--strict-markers` (often placed in `addopts`) turns it into a collection error, and the test does not run.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/mark.html#registering-marks
+      - https://docs.pytest.org/en/stable/reference/reference.html#cmdoption-strict-markers
+  - id: pytest-019
+    level: middle
+    type: multiple
+    text: 'Що правильно для цієї параметризації (pytest 9.2)?'
+    text_en: 'What is true for this parametrization (pytest 9.2)?'
+    code:
+      lang: python
+      source: |
+        import pytest
+
+        @pytest.mark.parametrize("n", [
+            pytest.param(1, id="one"),
+            pytest.param(2, marks=pytest.mark.xfail),
+            3,
+        ])
+        def test_n(n):
+            assert n != 2
+    options:
+      - text: Ідентифікатор першого випадку в повній назві тесту — `test_n[one]`, а не `test_n[1]`
+        text_en: The identifier of the first case in the full test name is `test_n[one]`, not `test_n[1]`
+        correct: true
+      - text: Маркер `xfail` діє лише на випадок із `n == 2`, інші два випадки йдуть як звичайні
+        text_en: The `xfail` marker applies only to the case with `n == 2`, the other two cases run as usual
+        correct: true
+      - text: Для значення `3` pytest сам згенерує ідентифікатор із самого значення, тобто `test_n[3]`
+        text_en: For the value `3` pytest generates the identifier from the value itself, that is `test_n[3]`
+        correct: true
+      - text: Ідентифікатор задають лише через аргумент `ids=` декоратора, а `pytest.param` його не приймає
+        text_en: An identifier can only be set through the decorator's `ids=` argument, and `pytest.param` does not accept it
+      - text: Маркер `xfail` діє на всі три випадки, бо його записано всередині одного списку
+        text_en: The `xfail` marker applies to all three cases, because it is written inside a single list
+    explanation: >
+      `pytest.param` дозволяє задати для окремого випадку власний `id` і `marks`, решта отримує автоматичні ідентифікатори (для чисел — саме число). Маркер із `marks=` діє лише на той випадок, до якого прикріплений.
+    explanation_en: >
+      `pytest.param` lets a single case carry its own `id` and `marks`, while the rest get automatic identifiers (the number itself for numbers). A marker passed via `marks=` applies only to the case it is attached to.
+    sources:
+      - https://docs.pytest.org/en/stable/example/parametrize.html#set-marks-or-test-id-for-individual-parametrized-test
+  - id: pytest-020
+    level: middle
+    type: single
+    text: Яка з цих перевірок пройде (pytest 9.2, типові допуски `approx`)?
+    text_en: Which of these assertions passes (pytest 9.2, default `approx` tolerances)?
+    options:
+      - text: '`assert 0.1 + 0.2 == pytest.approx(0.3)`'
+        text_en: '`assert 0.1 + 0.2 == pytest.approx(0.3)`'
+        correct: true
+      - text: '`assert 0.1 + 0.2 == 0.3`'
+        text_en: '`assert 0.1 + 0.2 == 0.3`'
+      - text: '`assert 100.0 == pytest.approx(100.01)`'
+        text_en: '`assert 100.0 == pytest.approx(100.01)`'
+      - text: '`assert 1.0 == pytest.approx(1.1, abs=0.01)`'
+        text_en: '`assert 1.0 == pytest.approx(1.1, abs=0.01)`'
+    explanation: >
+      Типовий відносний допуск `approx` — `1e-6`, тож `0.1 + 0.2` і `0.3` вважаються рівними, хоча звичайне `==` дає `False` через двійкове представлення. Для `100.0` допуск лише близько `1e-4`, а `0.01` для `1.1` менший за різницю `0.1`.
+    explanation_en: >
+      The default relative tolerance of `approx` is `1e-6`, so `0.1 + 0.2` and `0.3` count as equal even though plain `==` gives `False` because of binary representation. For `100.0` the tolerance is only about `1e-4`, and `0.01` for `1.1` is smaller than the `0.1` difference.
+    sources:
+      - https://docs.pytest.org/en/stable/reference/reference.html#pytest.approx
+  - id: pytest-021
+    level: senior
+    type: multiple
+    text: Що правильно для цього непрямого параметризування (pytest 9.2)?
+    text_en: What is true for this indirect parametrization (pytest 9.2)?
+    code:
+      lang: python
+      source: |
+        import pytest
+
+        @pytest.fixture
+        def db(request):
+            return connect(request.param)  # connect() is an app helper
+
+        @pytest.mark.parametrize("db", ["sqlite", "pg"], indirect=True)
+        def test_query(db):
+            ...
+    options:
+      - text: Фікстура `db` виконується окремо для кожного значення й бере його з `request.param`
+        text_en: The `db` fixture runs per value and reads it from `request.param`
+        correct: true
+      - text: У тест потрапляє значення, яке повернула фікстура, а не рядок `"sqlite"` чи `"pg"`
+        text_en: The test receives the value the fixture returned, not the string `"sqlite"` or `"pg"`
+        correct: true
+      - text: Без `indirect=True` фікстуру `db` перекрило б параметризування і тест отримав би сам рядок
+        text_en: Without `indirect=True` the parameter would override the `db` fixture and the test gets the plain string
+        correct: true
+      - text: Тест може прочитати `request.param` у власному тілі, не оголошуючи `request` як аргумент
+        text_en: The test can read `request.param` in its own body without declaring `request` as an argument
+      - text: З `indirect=True` фікстура виконується один раз і обслуговує обидва значення
+        text_en: With `indirect=True` the fixture runs once and serves both values
+    explanation: >
+      `indirect=True` передає значення не тесту, а однойменній фікстурі через `request.param`, тож підготовку ресурсу (з'єднання, теку) можна параметризувати. Без нього прямий параметр перекриває фікстуру з тим самим іменем.
+    explanation_en: >
+      `indirect=True` passes the value not to the test but to the same-named fixture through `request.param`, so resource setup (a connection, a directory) can be parametrized. Without it a direct parameter overrides the fixture with the same name.
+    sources:
+      - https://docs.pytest.org/en/stable/example/parametrize.html#indirect-parametrization
+      - https://docs.pytest.org/en/stable/how-to/fixtures.html#override-a-fixture-with-direct-test-parametrization
+  - id: pytest-022
+    level: senior
+    type: single
+    text: >
+      Тест викликає функцію, яка двічі передає в `Mock` один і той самий список, додаючи між викликами елемент. Що покаже `m.call_args_list` після двох викликів (`unittest.mock`, Python 3.14)?
+    text_en: >
+      A test calls a function that passes the same list to a `Mock` twice, appending an element between the calls. What will `m.call_args_list` show after two calls (`unittest.mock`, Python 3.14)?
+    code:
+      lang: python
+      source: |
+        from unittest.mock import Mock
+
+        m = Mock()
+        buf = []
+        buf.append(1)
+        m(buf)
+        buf.append(2)
+        m(buf)
+        print(m.call_args_list)
+    options:
+      - text: '`[call([1, 2]), call([1, 2])]`, бо мок зберігає посилання на аргументи, а не копії'
+        text_en: '`[call([1, 2]), call([1, 2])]`, because the mock stores references to arguments, not copies'
+        correct: true
+      - text: '`[call([1]), call([1, 2])]`, бо мок робить знімок аргументів у момент виклику'
+        text_en: '`[call([1]), call([1, 2])]`, because the mock takes a snapshot of the arguments at call time'
+      - text: '`[call([1, 2])]`, бо повторний виклик із тим самим об''єктом не записується'
+        text_en: '`[call([1, 2])]`, because a repeated call with the same object is not recorded'
+      - text: '`[call([1]), call([2])]`, бо мок записує лише елементи, додані перед викликом'
+        text_en: '`[call([1]), call([2])]`, because the mock records only the elements appended before the call'
+    explanation: >
+      `Mock` зберігає в `call_args_list` самі передані об'єкти, тому наступні зміни змінюють і записані «знімки». Тому `assert_any_call([1])` тут хибне. Якщо код мутує аргумент, у `side_effect` копіюють його (`copy.deepcopy`) і перевіряють копію.
+    explanation_en: >
+      `Mock` stores the passed objects themselves in `call_args_list`, so later mutations change the recorded "snapshots" too. As a result `assert_any_call([1])` would fail here. If code mutates an argument, copy it inside `side_effect` (`copy.deepcopy`) and assert on the copy.
+    sources:
+      - https://docs.python.org/3/library/unittest.mock-examples.html#coping-with-mutable-arguments
+  - id: pytest-023
+    level: senior
+    type: multiple
+    text: >
+      Проєкт на pytest 9.2 і pytest-asyncio 1.x у режимі `strict` (типовий), без `asyncio_mode` у конфігурації. Які твердження правильні?
+    text_en: >
+      A project on pytest 9.2 and pytest-asyncio 1.x runs in `strict` mode (the default), with no `asyncio_mode` in the configuration. Which statements are correct?
+    options:
+      - text: '`async def`-тест без `@pytest.mark.asyncio` падає з помилкою про непідтримувані `async def`'
+        text_en: 'An `async def` test without `@pytest.mark.asyncio` fails with an error about unsupported `async def` functions'
+        correct: true
+      - text: Асинхронна фікстура, оголошена через звичайний `@pytest.fixture`, дає помилку в тесті, який її просить
+        text_en: An async fixture declared with plain `@pytest.fixture` errors in a test that requests it
+        correct: true
+      - text: Асинхронну фікстуру треба оголошувати через `@pytest_asyncio.fixture`
+        text_en: An async fixture has to be declared with `@pytest_asyncio.fixture`
+        correct: true
+      - text: Без маркера `async def`-тест виконається на циклі подій за замовчуванням
+        text_en: Without the marker an `async def` test runs on a default event loop
+      - text: Режим `auto` потрібен лише для тестів, а асинхронні фікстури в ньому не підтримуються
+        text_en: The `auto` mode is only needed for tests, and async fixtures are not supported in it
+    explanation: >
+      У `strict` pytest-asyncio обробляє лише тести з маркером і фікстури з власним декоратором, а решту лишає самому pytest, який не вміє виконувати корутини й завершує такі тести помилкою. Режим `auto` (`--asyncio-mode=auto`) бере на себе всі `async`-тести й фікстури.
+    explanation_en: >
+      In `strict` mode pytest-asyncio handles only marked tests and fixtures with its own decorator, leaving the rest to pytest itself, which cannot run coroutines and ends such tests with an error. The `auto` mode (`--asyncio-mode=auto`) takes over all `async` tests and fixtures.
+    sources:
+      - https://pytest-asyncio.readthedocs.io/en/stable/reference/configuration.html
+      - https://pytest-asyncio.readthedocs.io/en/stable/concepts.html
+  - id: pytest-024
+    level: senior
+    type: single
+    text: >
+      Команда робить дорогу фікстуру області `session`, яка кладе в теку тестові файли для всіх тестів. Ця фікстура просить `tmp_path` (pytest 9.2). Що станеться і як виправити?
+    text_en: >
+      A team builds an expensive `session`-scoped fixture that puts test files into a directory for all tests. The fixture requests `tmp_path` (pytest 9.2). What will happen, and how can it be fixed?
+    code:
+      lang: python
+      source: |
+        import pytest
+
+        @pytest.fixture(scope="session")
+        def data_dir(tmp_path):
+            (tmp_path / "seed.txt").write_text("x")
+            return tmp_path
+    options:
+      - text: Тести отримають `ScopeMismatch`; замість `tmp_path` слід узяти `tmp_path_factory` області `session`
+        text_en: Tests will get `ScopeMismatch`; instead of `tmp_path` take the `session`-scoped `tmp_path_factory`
+        correct: true
+      - text: Фікстура мовчки отримає одну теку від першого тесту, тож тести ділитимуть її без помилок
+        text_en: The fixture will silently get one directory from the first test, so tests will share it without errors
+      - text: pytest сам підніме область `tmp_path` до `session`, і тести пройдуть без змін коду
+        text_en: pytest will raise the scope of `tmp_path` to `session` itself, and the tests will pass without code changes
+      - text: Помилка `ScopeMismatch` виникає лише в режимі `--strict-markers`, а без нього код працює
+        text_en: The `ScopeMismatch` error appears only in `--strict-markers` mode, and without it the code works
+    explanation: >
+      Фікстура ширшої області не може залежати від вужчої: `tmp_path` живе один тест, а `data_dir` — усю сесію, тому pytest падає зі `ScopeMismatch`. `tmp_path_factory` має область `session`, і `mktemp()` створює теку, яку можна ділити між тестами.
+    explanation_en: >
+      A wider-scoped fixture cannot depend on a narrower one: `tmp_path` lives for one test while `data_dir` lives for the whole session, so pytest fails with `ScopeMismatch`. `tmp_path_factory` is `session`-scoped, and `mktemp()` creates a directory that can be shared between tests.
+    sources:
+      - https://docs.pytest.org/en/stable/how-to/fixtures.html#fixture-scopes
+      - https://docs.pytest.org/en/stable/how-to/tmp_path.html#the-tmp-path-factory-fixture

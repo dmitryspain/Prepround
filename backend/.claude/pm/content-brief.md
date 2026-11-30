@@ -79,7 +79,7 @@
 - **.NET:** 10 LTS, C# 14, EF Core 10, ASP.NET Core 10. C# 15 / .NET 11 — лише з явною версією в тексті.
 - **БД і інфраструктура:** PostgreSQL 18; Kafka 4.4, RabbitMQ 4.4, Kubernetes 1.37, Docker Engine 29.9 (локально 28.0.4: поведінку новіше 28 перевіряй за джерелом); Redis 8, MongoDB 8.2.
 - **Java:** Java 25 LTS, Spring Boot 4.1 (Spring Framework 7.0), Hibernate ORM 7.4 / Jakarta Persistence 3.2.
-- **Python:** Python 3.15 stable (запуск на 3.14), Django 6.1, DRF 3.18, FastAPI 0.163, Pydantic 2.14, SQLAlchemy 2.1, Celery 5.7.
+- **Python** (PyPI, 2026-11-30): Python 3.15 stable (запуск на 3.14; що з'явилось чи змінилось у 3.15 — з версією в тексті й за `docs.python.org/3.15/whatsnew/`), Django 6.1, DRF 3.18, FastAPI 0.165, Pydantic 2.14, SQLAlchemy 2.1, Alembic 1.20, Celery 5.7, pytest 9.2.
 - **Node:** Node 26 LTS (запуск на 24), TypeScript 7.0, Express 5.3, Fastify 5.12, NestJS 12.5, Prisma 7.10 (8.0 ще RC, не беремо), TypeORM 1.1.
 - **Go** (реєстри, 2026-11-17): Go 1.27 (запуск на `golang:1.27-alpine`), Gin 1.12, Echo v5.4, sqlx 1.4, GORM 1.31, pgx v5.13.
 - **PHP** (реєстри, 2026-11-17): PHP 8.5, Laravel 13, Symfony 8.1, Doctrine ORM 3.8, PHPUnit 13.4, Composer 2.
@@ -94,7 +94,7 @@
 |---|---|
 | C# | локально `dotnet run <файл>.cs` |
 | SQL | `docker exec prepround-postgres psql -U prepround -d postgres …` (тимчасові таблиці або `BEGIN … ROLLBACK`), **ніколи** не в БД `prepround` |
-| Python | `docker run --rm -v "$PWD":/w -w /w python:3.14 python main.py` (локальний 3.12 застарий) |
+| Python | `docker run --rm -v "$PWD":/w -w /w python:3.14-slim python main.py` (локальний 3.12 застарий); пакети — `sh -c "pip install -q '<пакет>==<версія>.*' && python main.py"` усередині контейнера |
 | JS / TS / Node | `docker run --rm -v "$PWD":/w -w /w node:24-alpine node main.js` (локальний 22 застарий); `.ts` Node 24 запускає напряму |
 | Java | `docker run --rm -v "$PWD":/w -w /w eclipse-temurin:25 java Main.java` |
 | Go | `docker run --rm -v "$PWD":/w -w /w golang:1.27-alpine go run main.go` (локальний `go` 1.26 — лише для того, що не змінилось у 1.27); модулі (`go get`) — усередині контейнера |

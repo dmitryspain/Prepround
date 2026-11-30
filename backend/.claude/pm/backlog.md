@@ -5,7 +5,7 @@
 > Статус `deferred` означає, що власник відклав картку. Такі картки в «Готовність карток» не потрапляють.
 > **Два репозиторії (рішення 003):** «Область» `backend` і `content` — це `Prepround` (`/Users/dmitryspain/RiderProjects/Prepround`), `frontend` — це `PreproundWeb` (`/Users/dmitryspain/RiderProjects/PreproundWeb`). Шляхи в картці відносно кореня свого репо. Якщо картка зачіпає обидва, шляхи мають префікс `Prepround/` або `PreproundWeb/`.
 
-## Готовність карток (2026-11-29)
+## Готовність карток (2026-11-30)
 
 - **Процес головної сесії** — `backend/.claude/pm/process.md` (з 2026-11-26; там і правила економії токенів). Виконані картки й історія хвиль — `backlog-archive.md`.
 - **Етап 5 «Англійська версія» завершено 2026-11-26:** сайт двомовний у проді, 47 тем / 564 питання англійською, правило 12 у `validate`.
@@ -21,11 +21,11 @@
   2. ~~**PRP-043**~~ — done 2026-11-29, PASS з 2 кола, 422 / failed 0.
   3. ~~**PRP-044**~~ — done 2026-11-29, PASS з 1 кола, оновлено 70 питань.
   4. ~~**PRP-045**~~ — done 2026-11-30, PASS з 1 кола (обидві групи), +72, каталог 1116, у проді.
-  - Наступна в черзі глибини — Python 7 (картку дає PM).
-  - Далі в черзі глибини: Python 7 → Angular 6 → Go 5 → Vue 5 → PHP 6 (картки дає PM).
+  5. ~~**PRP-046**~~ — done 2026-11-30, PASS з 1 кола (групи A, B, C), +84, каталог 1200, у проді.
+  - Наступна в черзі глибини — Angular 6 (картку дає PM). Далі: Go 5 → Vue 5 → PHP 6.
 - **PRP-036 (2026-11-28):** .NET — 10 тем по 24 питання, PASS, **у проді 2026-11-28** (+120 питань, каталог 852 uk/en). Тести іконок полагоджено 2026-11-28 (507 / failed 0). Далі — глибина інших стеків.
 - **PRP-037 (2026-11-28):** глибина Java — 6 тем × 24 uk+en, PASS, у проді; каталог 924. Наступна в черзі — React: PRP-038.
-- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → ~~React 10~~ (PRP-038) (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → ~~Node.js 6~~ (PRP-045) → Python 7 → Angular 6 → Go 5 → Vue 5 → PHP 6. Разом 51 тема / +612.
+- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → ~~React 10~~ (PRP-038) (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → ~~Node.js 6~~ (PRP-045) → ~~Python 7~~ (PRP-046) → Angular 6 → Go 5 → Vue 5 → PHP 6. Разом 51 тема / +612.
 - **PRP-035 у проді (2026-11-26):** логотип під час тесту веде на `/` з підтвердженням виходу; клітинки таблиці без номера й легенди, «N питань».
 - **PRP-034 у проді (2026-11-26):** головна `/` і налаштування `/setup` на окремих сторінках, вибір стеку кліком, перемикач мови з макета, за замовчуванням Aurora + акцент 350.
 - **PRP-033 у проді (2026-11-26):** міграцію `CatalogIcons` і значення icon/symbol застосовано в Neon через SQL Editor (без прод-імпорту — інших змін контенту не було), обидва репо запушено, сайт перевірено.
@@ -661,6 +661,53 @@
 - **Поза скоупом:** правки наявних питань (PRP-044), теми інших стеків (Python далі в черзі), глибина 30.
 - **Результат (2026-11-30):** PASS з 1 кола (група A і група B); validate 1116 / en 1116; dev-імпорт +72 (48 + 24 по знімках); тести: total 512 / failed 0.
 - **Хвости:** nosql-024 — уточнено «`DELEX` з Redis 8.4» (зауваження tester B); express-fastify-024 — «зі пробілами» → «з пробілами»; prisma-typeorm-023 — те, що `save` не перевіряє версію, підтверджено лише запуском; nestjs-015 обмежено Express-адаптером (у Nest 12 Fastify не залежить від порядку маршрутів). Звіти: `reports/PRP-045-group{A,B}-tester.md`, `reports/PRP-045-*-author.md`.
+
+### PRP-046 · Глибина Python: 24 питання на тему
+- **Статус:** done
+- **Виконавець:** content-author (одна тема на запуск, `model: sonnet`), tester (фактчек, `sonnet`, 2–3 теми на запуск)
+- **Пріоритет:** P1
+- **Область:** content
+- **Залежить від:** PRP-045 (досвід хвилі; спільних файлів немає), PRP-042 (якорі ловить лінт автора). Знімок для `--base` — `content/` на коміті fbf292c або пізнішому до початку хвилі.
+- **Навіщо:** Python — наступний у черзі глибини бекенд-стек. 3 з 10 його тем уже мають по 24 питання (sql, nosql, docker-k8s, поглиблені в PRP-036/037/045), а 7 власних тем мають по 12. Людина, яка вдруге проходить тест Python, бачить ті самі питання, тож тест перестає показувати слабкі місця. Після картки всі 10 тем стеку матимуть по 24 (8/8/8), а клітинка з одним рівнем — 8 питань замість 4.
+- **Теми (7, +84 питання):** python-core, python-async, django, fastapi, sqlalchemy, celery, pytest. Зараз кожна має 12 питань (4/4/4) uk+en, буде 24 (8/8/8). Каталог 1116 → 1200. Спільних тем (★) серед них немає: усі 7 належать лише стеку Python.
+- **Що зробити в кожній темі** (як у PRP-045; хвилі за `process.md`, «Хвилі контенту й перекладу»):
+  1. Додати **12 нових** питань у кінець файлу з id від `<тема>-013` до `<тема>-024`, одразу uk+en (бриф, «Дві мови»).
+  2. Баланс нових 12: рівні 4/4/4, `multiple` 3–4 (у темі має вийти 6–9 з 24; у python-core, django, fastapi, sqlalchemy зараз по 3, тож нових щонайменше 3). Блок `code` у python-core і python-async ≥ 4 (це мовні теми, лінт вимагає ≥ 25 %; у python-async зараз лише 4 з 12), у django, fastapi, sqlalchemy, pytest ≥ 3, у celery ≥ 2 (конфігурація, сигнатури задач, canvas).
+  3. **Версії** (PyPI, 2026-11-30): Python 3.15 stable (запуск на 3.14), Django 6.1, DRF 3.18, FastAPI 0.165 (бриф мав 0.163), Pydantic 2.14, SQLAlchemy 2.1, Alembic 1.20, Celery 5.7, pytest 9.2. `docs.python.org/3/` уже показує 3.15. Якщо факт відрізняється між 3.14 і 3.15 або з'явився в 3.15, версію треба назвати в тексті і перевірити за `docs.python.org/3.15/whatsnew/`, бо запуск на 3.14 його не доведе. Мінорні новинки фреймворків (як `DELEX` з Redis 8.4 у PRP-045) теж пишуться з версією.
+  4. Нові питання мають перевіряти **інші** факти, ніж наявні 12. Спершу прочитай наявні `text` і `code`: більшість стемів python-core і python-async має вигляд «Що виведе цей код?», тож суть видно лише з коду. Не дублюй ні суть, ні пастку.
+  5. **Межі між темами** (головний FAIL PRP-036/037/038 — дубль із сусідньою темою; перед написанням переглянь `text` сусідніх тем):
+     - **python-core ↔ python-async:** python-core — модель даних, генератори і `yield from`, декоратори, контекст-менеджери, дескриптори і `property`, MRO і `super()`, `dataclasses`, анотації, t-strings, винятки й `ExceptionGroup`/`except*` як синтаксис. python-async — `asyncio` (TaskGroup, скасування, `asyncio.timeout`, `gather` і винятки, `to_thread`, черги й семафори, `contextvars`), потоки, процеси, GIL, free-threading, `concurrent.interpreters`. Про GIL і free-threading уже є python-async-003, -004, -008, -011.
+     - **python-async ↔ fastapi:** про блокування циклу подій уже є python-async-006 і fastapi-005, третього такого питання не пишемо. Різниця між ендпоінтом `def` і `async def` та threadpool — у fastapi, семантика `asyncio` без фреймворку — у python-async.
+     - **fastapi ↔ api-design (24):** семантика HTTP (значення статусів, ідемпотентність, `ETag`, RFC 9457, пагінація, версіонування) — в api-design. У fastapi лише те, як це робить FastAPI: `status_code=`, `HTTPException` і обробники винятків, `response_model` і `response_model_exclude_*`, `Annotated`, валідатори Pydantic v2, `APIRouter` і `dependencies=`, утиліти безпеки, middleware, `TestClient`. Про `lifespan` уже є fastapi-010, про залежності з `yield` — fastapi-012, про дві схеми Input/Output — fastapi-009.
+     - **fastapi ↔ celery:** «чому `BackgroundTasks` ненадійні» уже є у fastapi-011. У celery не пишемо «чому Celery, а не BackgroundTasks».
+     - **celery ↔ messaging (24) / architecture (24) / nosql:** гарантії доставки, at-least-once, outbox і ідемпотентний споживач уже є в messaging-004, -009, -010, architecture-022, -024, а в celery — у celery-009 і -011. Про `visibility_timeout` Redis є celery-010. Нові celery-питання — лише механізми Celery 5.7: ретраї (`autoretry_for`, `retry_backoff`, `max_retries`, `bind=True`), canvas (`chain`/`group`/`chord`), `time_limit` проти `soft_time_limit`, `task_routes` і черги, result backend і `ignore_result`, `AsyncResult.get()` усередині задачі, серіалізація, розклад `crontab` і часові пояси beat, пули воркера, `task_reject_on_worker_lost`.
+     - **django ↔ sqlalchemy ↔ sql (24):** ізоляція, блокування й плани запитів — у sql. N+1 уже є в django-005 і sqlalchemy-005, третього питання про N+1 не пишемо. Про `transaction.on_commit` і задачу в черзі є django-011. Django — ORM API (`F`/`Q`, `annotate`/`aggregate`, `Prefetch`, `select_for_update` як API), міграції (`RunPython`, `--fake`, squash), сигнали, CBV, форми, auth, CSRF, async views, DRF (viewsets і routers, permissions, throttling, валідація серіалізатора, `partial=True`). SQLAlchemy — identity map, `expire_on_commit`, порядок flush, `merge`, каскади й `delete-orphan`, `with_for_update`, `Mapped`/`mapped_column`, events, пул з'єднань (`pool_pre_ping`, розміри), Alembic (гілки, `downgrade`, batch mode SQLite, offline `--sql`). Межі autogenerate уже є в sqlalchemy-008.
+     - **pytest ↔ frontend-testing (24):** загальна теорія тестування (піраміда, класифікація дублерів) — не сюди. У pytest лише pytest і `unittest.mock`: `tmp_path`, `monkeypatch`, `capsys`/`caplog`, `pytest.raises(match=)`, `approx`, області фікстур і `autouse`, `request.param` і непряма параметризація, `ids`, реєстрація маркерів і `--strict-markers`, `-k`/`-m`, конфігурація в `pyproject.toml`, `pytest-asyncio`, а з mock — `side_effect` і `assert_called_*`. Про місце патчу вже є pytest-007, про `autospec` — pytest-010.
+  6. Наявні 12 питань не змінювати, рядок `draft` не додавати: теми опубліковані, прод-імпорт робимо лише після PASS усіх 7.
+  7. **Запуск коду:** образ `python:3.14-slim` (таблиця брифу; головна сесія тягне його перед хвилею, бо локально його немає, і прибирає після). Пакети ставляться всередині тимчасового контейнера (мережа потрібна), наприклад `docker run --rm -v "$PWD":/w -w /w python:3.14-slim sh -c "pip install -q 'django==6.1.*' && python main.py"`:
+     - python-core і python-async — лише stdlib;
+     - pytest — `pytest==9.2.*` (+ `pytest-asyncio`), `python -m pytest -q`;
+     - django — однофайловий проєкт через `settings.configure` на SQLite (DRF — `djangorestframework==3.18.*`);
+     - fastapi — `fastapi==0.165.*` і `httpx`, `TestClient`;
+     - sqlalchemy — `sqlalchemy==2.1.*` на SQLite (async — `aiosqlite`; Alembic — у тимчасовій теці);
+     - celery — `celery==5.7.*`: брокер `memory://` з `celery.contrib.testing.worker.start_worker`. Режим eager (`task_always_eager`) **не** доводить поведінку воркера чи брокера (ретраї через брокер, acks, prefetch, routing), тож такі факти перевіряй за джерелом.
+     До `prepround-postgres` з контейнера не ходимо: поведінку, специфічну для PostgreSQL або Redis, перевіряй за джерелом. Тимчасові файли й venv після теми видалити. Що не запускалось, у звіті так і написати.
+- **Дозволені пакети:** нових немає (у репо; pip-пакети лише всередині тимчасового контейнера)
+- **Критерії приймання:**
+  - [ ] `dotnet run --no-build --project src/Prepround.ContentTool -- validate ../content; echo $?` → `0`, 1200 питань (en 1200); `python3 .claude/tools/content-lint.py <тема> --urls --base <знімок> ; echo $?` → `0` для кожної з 7 тем (наявні питання не змінились, якорі існують, службових фраз і підказок «кілька відповідей» немає)
+  - [ ] у кожній з 7 тем 24 питання: `grep -c '^  - id:'` → 24, `grep -c '^    level: junior'` / `middle` / `senior` → 8/8/8, `grep -c '^    text_en:'` → 24
+  - [ ] dev-імпорт: рядок `Питання: додано 84, оновлено 0` (сумарно по знімках хвиль)
+  - [ ] `curl -sk https://localhost:7120/api/catalog | jq` → у кожної з 7 тем `questionCounts` по рівнях 8/8/8 (і з `?lang=en`)
+  - [ ] фактчек tester: PASS. Кожне нове питання підтверджено офіційним джерелом (docs.python.org / docs.djangoproject.com / django-rest-framework.org / fastapi.tiangolo.com / docs.pydantic.dev / docs.sqlalchemy.org / alembic.sqlalchemy.org / docs.celeryq.dev / docs.pytest.org) або запуском; усі `code` — запуском, якщо його можна відтворити за п. 7
+- **Для tester:** групи об'єднують теми зі спільними межами, щоб дублі ловив один перевіряльник: **A** — python-core, pytest; **B** — python-async, fastapi, celery (асинхронність і фонова робота: fastapi-005 і python-async-006, fastapi-011 і celery); **C** — django, sqlalchemy (ORM, межа з sql). Порядок авторів: спершу B, потім C, потім A, щоб найризиковіша група раніше пішла на фактчек. Особливо перевірити:
+  - дублі за межами з п. 5, зокрема з наявними 24 у sql, messaging, architecture, api-design і frontend-testing;
+  - питання, на які 3.14 і 3.15 відповідають по-різному, без названої версії;
+  - celery-факти про воркер, «доведені» лише запуском в eager-режимі;
+  - Django 6.x / DRF 3.18 / FastAPI 0.16x / Pydantic v2: відповідь не має залежати від версії, або версію названо в тексті (наприклад, синтаксис Pydantic v1 у «правильному» варіанті — FAIL).
+- **Контракт API:** без змін
+- **Поза скоупом:** правки наявних питань, спільні теми (sql, nosql, docker-k8s уже по 24), теми інших стеків (далі в черзі Angular), глибина 30, оновлення бази версій в інших стеках.
+- **Результат (2026-11-30):** PASS з 1 кола в усіх трьох групах (A, B, C — tester на sonnet, як PRP-045); тести: total 512 / failed 0 на кожному знімку; validate 1200 / en 1200; dev-імпорт додано 36+24+24 = 84, оновлено 0; каталог 8/8/8 у кожній з 7 тем. Звіти — `reports/PRP-046-*.md`.
+- **Хвости:** python-core-022 — tester додав джерело `stdtypes.html#generator.close` (опис `close()` у 3.14+ переїхав з `expressions.html`). celery-020 (`queue=` над `task_routes`), celery-018/021/023/024, django-024 (гонка), sqlalchemy-021/024 (`pool_pre_ping`, fork) — лише за джерелом, не відтворено. Автор pytest не записав звіт у файл (вирішив, що правила забороняють) — головна сесія записала з відповіді; варто уточнити в `content-author.md`. `AsyncResult.get()` при `ignore_result=True` повертає `None` одразу (документація каже лише «не отримати») — у питаннях не стверджується.
 
 ## Відкладено: iOS
 
