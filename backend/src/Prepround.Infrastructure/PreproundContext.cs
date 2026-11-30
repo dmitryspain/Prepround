@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Prepround.Domain.Accounts;
 using Prepround.Domain.Catalog;
 
 namespace Prepround.Infrastructure;
@@ -25,6 +26,16 @@ public class PreproundContext : DbContext
     public DbSet<Question> Questions => Set<Question>();
 
     public DbSet<QuestionTranslation> QuestionTranslations => Set<QuestionTranslation>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<TestResult> TestResults => Set<TestResult>();
+
+    public DbSet<UserSeenQuestion> UserSeenQuestions => Set<UserSeenQuestion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PreproundContext).Assembly);

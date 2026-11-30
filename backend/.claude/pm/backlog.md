@@ -812,7 +812,9 @@
 - **Поза скоупом:** вхід, CSP, аналітика (PRP-053, PRP-056).
 
 ### PRP-050 · Схема акаунтів: сутності, міграція `Accounts`, гранти ролі `prepround_app`
-- **Статус:** in-progress
+- **Статус:** done
+- **Результат (2026-11-30):** PASS з 1 кола; тести: total 520 / failed 0 (+8 `Infrastructure/AccountsSchemaTests.cs`, мутації скрипту грантів 3/3).
+- **Хвости:** міграцію `Accounts` у Neon ще НЕ застосовано (автозастосування з головної сесії заблоковано класифікатором дозволів) — бекенд не пушити, доки власник не застосує або не дозволить; `Setup`/`Topics`/`Answers` — `jsonb` як `string`, форму задає PRP-052; тест грантів вважає записуваними лише сутності з `Prepround.Domain.Accounts`. Звіти: `reports/PRP-050-{coder,tester}.md`.
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend
@@ -966,7 +968,8 @@
 - **Поза скоупом:** видалення `prepround_reader` — після тижня без відкату.
 
 ### PRP-056 · Власник: Cloudflare Web Analytics для Pages
-- **Статус:** todo (можна одразу після схвалення ADR 007)
+- **Статус:** done (2026-11-30, головна сесія через Chrome з дозволу власника)
+- **Результат (2026-11-30):** автоматичного вмикання на Pages у новому дашборді немає — сайт `prepround.pages.dev` додано в Account → Web analytics (JS snippet), бікон у `PreproundWeb/src/index.html` (0dffd2b). **Хвіст:** CSP у PRP-053 має дозволити `static.cloudflareinsights.com` (script) і `cloudflareinsights.com` (connect); при переході на `prepround.net` додати hostname у Web Analytics.
 - **Виконавець:** власник
 - **Пріоритет:** P2
 - **Область:** frontend (налаштування платформи, без коду)
