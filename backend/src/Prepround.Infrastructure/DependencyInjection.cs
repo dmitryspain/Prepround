@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Prepround.Application.Accounts;
 using Prepround.Application.Catalog;
 using Prepround.Application.Content;
 using Prepround.Application.Content.Import;
 using Prepround.Application.TestGeneration;
+using Prepround.Infrastructure.Auth;
 using Prepround.Infrastructure.Content;
 using Prepround.Infrastructure.Repositories;
 
@@ -29,6 +33,19 @@ public static class DependencyInjection
         services.AddScoped<ICatalogImportRepository, CatalogImportRepository>();
         services.AddScoped<ICatalogReadRepository, CatalogReadRepository>();
         services.AddScoped<ITestGenerationRepository, TestGenerationRepository>();
+        services.AddScoped<IAccountRepository, AccountRepository>();
+
+        // Read on first resolve, like the connection string: a missing Client ID turns only sign-in off.
+        services.AddSingleton(_ => new GoogleAuthSettings(configuration[GoogleAuthSettings.ClientIdKey]));
+
+        // One instance caches Google's keys for the whole process; nothing is fetched until the first sign-in.
+        // A service of its own, so tests swap in their own keys.
+        services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(_ =>
+            new ConfigurationManager<OpenIdConnectConfiguration>(
+                GoogleIdTokenVerifier.DiscoveryAddress,
+                new OpenIdConnectConfigurationRetriever(),
+                new HttpDocumentRetriever { RequireHttps = true }));
+        services.AddSingleton<IGoogleIdTokenVerifier, GoogleIdTokenVerifier>();
 
         return services;
     }

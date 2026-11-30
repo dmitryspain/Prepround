@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 
 namespace Prepround.Api.RateLimiting;
@@ -8,22 +9,45 @@ public static class RateLimitPolicies
     /// <summary><c>POST /api/tests</c>: 30 requests a minute per client IP (spec 5.2).</summary>
     public const string Tests = "tests";
 
+    /// <summary><c>POST /api/auth/google</c>: 10 requests a minute per client IP (ADR 007, section 8).</summary>
+    public const string Auth = "auth";
+
+    /// <summary>
+    /// <c>/api/me/*</c> and <c>DELETE /api/auth/session</c>: 60 requests a minute per user, or per client IP for a
+    /// request without a valid session (ADR 007, section 8). Needs authentication to run before the rate limiter.
+    /// </summary>
+    public const string Account = "account";
+
     private const int TestsPermitLimit = 30;
-    private static readonly TimeSpan TestsWindow = TimeSpan.FromMinutes(1);
+    private const int AuthPermitLimit = 10;
+    private const int AccountPermitLimit = 60;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static IServiceCollection AddRateLimitPolicies(this IServiceCollection services) =>
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // No queue: a request over the limit is rejected at once instead of waiting for the next window.
-            options.AddPolicy(Tests, context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = TestsPermitLimit,
-                    Window = TestsWindow,
-                    QueueLimit = 0,
-                }));
+            options.AddPolicy(Tests, context => PerMinute(ClientIp(context), TestsPermitLimit));
+            options.AddPolicy(Auth, context => PerMinute(ClientIp(context), AuthPermitLimit));
+
+            // Prefixed, so a user id and an IP never share a partition.
+            options.AddPolicy(Account, context => PerMinute(
+                context.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId
+                    ? $"user:{userId}"
+                    : $"ip:{ClientIp(context)}",
+                AccountPermitLimit));
+        });
+
+    private static string ClientIp(HttpContext context) =>
+        context.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+
+    /// <summary>No queue: a request over the limit is rejected at once instead of waiting for the next window.</summary>
+    private static RateLimitPartition<string> PerMinute(string key, int permitLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitLimit,
+            Window = Window,
+            QueueLimit = 0,
         });
 }

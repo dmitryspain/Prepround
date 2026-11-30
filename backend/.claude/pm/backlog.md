@@ -836,7 +836,9 @@
 - **Поза скоупом:** ендпоінти (PRP-051, PRP-052), `QuestionSuggestions` і `DailyStats` (ADR 007: лише закладено / «Ідеї»), застосування в Neon (PRP-055).
 
 ### PRP-051 · Вхід Google на API: `POST /api/auth/google`, сесії, вихід, `GET/DELETE /api/me`, експорт
-- **Статус:** todo (чекає схвалення ADR 007)
+- **Статус:** done
+- **Результат (2026-11-30):** PASS з 1 кола; тести: total 561 / failed 0 (+41: `GoogleIdTokenVerifierTests`, `AccountEndpointsTests`, CORS preflight; мутації 3/3).
+- **Хвости:** (1) Bearer на ендпоінтах без `[Authorize]` (напр. `/api/health`) ходить у БД → 500 без БД — автентифікувати лише де потрібно; (2) одночасний перший вхід з тим самим `sub` → 500 (PK `UserIdentities`) — ловити unique violation і повторити пошук; (3) 500, якщо акаунт видалено між двома SELECT у `GetSummaryAsync`; (4) JWKS кешується `ConfigurationManager` 12 год, а не за `Cache-Control` (ADR 007 п. 2 уточнити); (5) spec 5.4–5.5 не оновлено (ADR 007 розділ 11); (6) новий код `Auth.SignInDisabled` для 503. (1)–(3) передано в PRP-052. Звіти: `reports/PRP-051-{coder,tester}.md`.
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend
@@ -865,7 +867,7 @@
 - **Поза скоупом:** результати й «бачені» (PRP-052), фронт (PRP-053), GitHub / passkeys, ролі в API (лише колонка).
 
 ### PRP-052 · Історія в акаунті на API: `/api/me/results`, `/api/me/seen`, «бачені» в `POST /api/tests`
-- **Статус:** todo (чекає схвалення ADR 007)
+- **Статус:** in-progress
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend

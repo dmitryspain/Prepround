@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Prepround.Application.Abstractions.Messaging;
+using Prepround.Application.Accounts;
 using Prepround.Application.Content;
 
 namespace Prepround.Application;
@@ -38,6 +39,9 @@ public static class DependencyInjection
         // The randomness seam of test generation (QuestionPicker): Random.Shared is thread-safe, so one instance
         // serves concurrent requests. Tests register a seeded Random; TryAdd keeps one registered earlier.
         services.TryAddSingleton(Random.Shared);
+
+        // The randomness seam of sessions: tests register a factory with known tokens; TryAdd keeps it.
+        services.TryAddSingleton<ISessionTokenFactory, RandomSessionTokenFactory>();
 
         return services;
     }

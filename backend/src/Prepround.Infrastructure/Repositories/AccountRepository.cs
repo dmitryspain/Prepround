@@ -1,0 +1,103 @@
+using Microsoft.EntityFrameworkCore;
+using Prepround.Application.Accounts;
+using Prepround.Domain.Accounts;
+
+namespace Prepround.Infrastructure.Repositories;
+
+public sealed class AccountRepository : IAccountRepository
+{
+    private readonly PreproundContext _context;
+
+    public AccountRepository(PreproundContext context)
+    {
+        _context = context;
+    }
+
+    public Task<User?> FindUserByIdentityAsync(string provider, string subject, CancellationToken cancellationToken) =>
+        _context.UserIdentities
+            .Where(identity => identity.Provider == provider && identity.Subject == subject)
+            .Join(_context.Users, identity => identity.UserId, user => user.Id, (_, user) => user)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<UserSession>> GetSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await _context.UserSessions
+            .Where(session => session.UserId == userId)
+            .ToListAsync(cancellationToken);
+
+    public void AddUser(User user) => _context.Users.Add(user);
+
+    public void AddIdentity(UserIdentity identity) => _context.UserIdentities.Add(identity);
+
+    public void AddSession(UserSession session) => _context.UserSessions.Add(session);
+
+    public void RemoveSessions(IEnumerable<UserSession> sessions) => _context.UserSessions.RemoveRange(sessions);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    /// <summary>Untracked: the per-request write goes through <see cref="TouchSessionAsync"/>.</summary>
+    public Task<UserSession?> FindSessionAsync(byte[] tokenHash, CancellationToken cancellationToken) =>
+        _context.UserSessions.AsNoTracking()
+            .SingleOrDefaultAsync(session => session.TokenHash == tokenHash, cancellationToken);
+
+    public Task TouchSessionAsync(
+        Guid sessionId, DateTimeOffset lastUsedAt, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
+        _context.UserSessions
+            .Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(session => session.LastUsedAt, lastUsedAt)
+                    .SetProperty(session => session.ExpiresAt, expiresAt),
+                cancellationToken);
+
+    public async Task<bool> DeleteSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
+        await _context.UserSessions
+            .Where(session => session.Id == sessionId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+
+    /// <summary>A single statement is atomic, and ON DELETE CASCADE removes the rest in it (ADR 007, section 7).</summary>
+    public async Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        await _context.Users
+            .Where(user => user.Id == userId)
+            .ExecuteDeleteAsync(cancellationToken) > 0;
+
+    /// <summary>The earliest identity names the provider: today every user has exactly one.</summary>
+    public async Task<AccountSummary?> GetSummaryAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await _context.Users.AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => new { user.CreatedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (user is null)
+        {
+            return null;
+        }
+
+        var provider = await _context.UserIdentities.AsNoTracking()
+            .Where(identity => identity.UserId == userId)
+            .OrderBy(identity => identity.CreatedAt)
+            .ThenBy(identity => identity.Provider)
+            .Select(identity => identity.Provider)
+            .FirstAsync(cancellationToken);
+
+        return new AccountSummary(user.CreatedAt, provider);
+    }
+
+    public async Task<IReadOnlyList<TestResult>> GetResultsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await _context.TestResults.AsNoTracking()
+            .Where(result => result.UserId == userId)
+            .OrderBy(result => result.FinishedAt)
+            .ThenBy(result => result.ClientId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<string>> GetSeenQuestionIdsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var ids = await _context.UserSeenQuestions.AsNoTracking()
+            .Where(seen => seen.UserId == userId)
+            .Select(seen => seen.QuestionId)
+            .ToListAsync(cancellationToken);
+
+        // Sorted here, not in SQL: the order must not depend on the database collation.
+        ids.Sort(StringComparer.Ordinal);
+        return ids;
+    }
+}

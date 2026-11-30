@@ -2,7 +2,7 @@ namespace Prepround.Domain.Accounts;
 
 /// <summary>
 /// A sign-in method of a <see cref="User"/>: the provider and the provider's stable account id, e.g. Google's
-/// <c>sub</c>, never an email (ADR 007, section 2). A separate table lets more providers join without moving data.
+/// <c>sub</c>, never a contact address that can change (ADR 007, section 2). A separate table lets more providers join without moving data.
 /// </summary>
 public sealed class UserIdentity
 {

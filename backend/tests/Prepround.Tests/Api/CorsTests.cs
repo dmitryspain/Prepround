@@ -75,9 +75,44 @@ public class CorsTests
         Assert.Null(AllowOrigin(formerDefault));
     }
 
-    private static HttpRequestMessage Preflight(string origin, string method)
+    [Fact]
+    public async Task Preflight_for_me_with_authorization_is_allowed_and_cached_for_ten_minutes_without_credentials()
     {
-        var request = new HttpRequestMessage(HttpMethod.Options, "/api/health");
+        // PRP-051, ADR 007 section 8: Authorization makes account requests non-simple.
+        await using var factory = ApiFactory.Create();
+        using var client = factory.CreateClient();
+        using var request = Preflight(FrontendDevOrigin, "GET", "/api/me");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(FrontendDevOrigin, AllowOrigin(response));
+        Assert.Contains("authorization", HeaderValues(response, "Access-Control-Allow-Headers"), StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(["600"], HeaderValues(response, "Access-Control-Max-Age"));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
+    [Theory]
+    [InlineData("/api/me")]
+    [InlineData("/api/auth/session")]
+    public async Task Preflight_for_delete_with_authorization_is_allowed(string path)
+    {
+        await using var factory = ApiFactory.Create();
+        using var client = factory.CreateClient();
+        using var request = Preflight(FrontendDevOrigin, "DELETE", path);
+        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(FrontendDevOrigin, AllowOrigin(response));
+        Assert.Contains("DELETE", HeaderValues(response, "Access-Control-Allow-Methods"), StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(["600"], HeaderValues(response, "Access-Control-Max-Age"));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
+    private static HttpRequestMessage Preflight(string origin, string method, string path = "/api/health")
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, path);
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", method);
         return request;

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
+using Prepround.Api.Authentication;
 using Prepround.Api.RateLimiting;
 using Prepround.Application;
 using Prepround.Infrastructure;
@@ -20,7 +22,16 @@ var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(corsOrigins)
     .AllowAnyMethod()
-    .AllowAnyHeader()));
+    .AllowAnyHeader()
+    // Authorization makes account requests non-simple; caching the preflight saves a round trip on each (ADR 007, section 8).
+    // No AllowCredentials: sessions travel in a header, not in cookies.
+    .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
+
+// Opaque session tokens from our own table (ADR 007, section 2); [Authorize] endpoints use this scheme.
+builder.Services
+    .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization();
 
 // Behind the Render proxy (and Cloudflare in front of it) the connection comes from a proxy, so the client IP
 // for the rate limit (spec 5.2) and the scheme come from forwarded headers (ADR 005, section 4).
@@ -56,9 +67,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors();
+// Before the rate limiter: the account policy counts requests per user id.
+app.UseAuthentication();
 // After CORS: the CORS middleware answers preflight requests itself, so they never spend rate-limit permits,
 // and a 429 still carries Access-Control-Allow-Origin, so the browser lets the frontend read it.
 app.UseRateLimiter();
+// After the rate limiter: anonymous requests to account endpoints are counted per IP before they get their 401.
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

@@ -22,4 +22,10 @@ public sealed class User
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset LastSeenAt { get; private set; }
+
+    /// <summary>Records a sign-in; the privacy page promises the date of the last one (ADR 007, section 7).</summary>
+    public void MarkSignedIn(DateTimeOffset at)
+    {
+        LastSeenAt = at;
+    }
 }
