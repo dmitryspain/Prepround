@@ -9,7 +9,8 @@ Usage (from Prepround/backend):
   python3 .claude/tools/content-lint.py --all [--urls] [--base <dir> [--translation-only]]
 
 Errors (exit 1):
-  balance   every level of the field's scale (field.yaml) has the same number of questions;
+  balance   every level of the field's scale (field.yaml) has the same number of questions; only the top level
+            may have more (extra hard questions, PRP-061);
   multiple  25-40 % of questions are `multiple`;
   code      at least 25 % of questions have a `code` block in language topics (LANGUAGE_TOPICS);
   lengths   the correct option is not systematically the longest, and not systematically "never the longest":
@@ -412,7 +413,9 @@ def lint_topic(path: Path, levels: list[str], all_questions: list[tuple[str, str
     per_level = {lv: 0 for lv in levels}
     for q in qs:
         per_level[q.get("level")] = per_level.get(q.get("level"), 0) + 1
-    if len(set(per_level.values())) > 1:
+    counts = list(per_level.values())
+    # The scale goes from the lowest level to the highest.
+    if len(set(counts[:-1])) > 1 or counts[-1] < max(counts):
         shown = " / ".join(f"{lv} {c}" for lv, c in per_level.items())
         errors.append(f"рівні нерівні: {shown}")
 

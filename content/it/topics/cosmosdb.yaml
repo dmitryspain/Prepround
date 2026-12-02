@@ -594,3 +594,372 @@ questions:
       Session applies within a client session that the SDK tracks itself, so another instance knows nothing about the write. The session token from the write response is passed on and set on the read so that it sees that write.
     sources:
       - https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-manage-consistency#utilize-session-tokens
+  - id: cosmosdb-025
+    level: senior
+    type: multiple
+    text: "Акаунт Cosmos DB for NoSQL має два регіони й один регіон запису. Команда оцінює втрату даних (RPO), якщо під час аварії регіону запису буде виконано примусове перемикання на другий регіон. Що правильно? Оберіть усі правильні твердження."
+    text_en: "A Cosmos DB for NoSQL account has two regions and a single write region. The team estimates data loss (RPO) if a forced failover to the second region is performed during an outage of the write region. What is correct? Select all that apply."
+    options:
+      - text: За рівня Strong записи підтверджуються лише після реплікації в обидва регіони, тож підтверджені записи не втрачаються
+        text_en: With Strong, writes are acknowledged only after replication to both regions, so acknowledged writes are not lost
+        correct: true
+      - text: За Bounded Staleness обсяг втрачених оновлень обмежений налаштованими K версіями або інтервалом T, залежно від того, що настане раніше
+        text_en: With Bounded Staleness, the amount of lost updates is bounded by the configured K versions or interval T, whichever is reached first
+        correct: true
+      - text: За Session, Consistent Prefix і Eventual нещодавно підтверджені записи, ще не доставлені у другий регіон, можуть бути втрачені
+        text_en: With Session, Consistent Prefix and Eventual, recently acknowledged writes that have not yet reached the second region can be lost
+        correct: true
+      - text: Session гарантує читання власних записів, тож записи самої сесії після примусового перемикання не втрачаються
+        text_en: Session guarantees reading your own writes, so the writes of the session itself are not lost after a forced failover
+      - text: RPO залежить лише від кількості регіонів в акаунті, а рівень узгодженості на втрату даних під час перемикання не впливає
+        text_en: RPO depends only on the number of regions in the account, and the consistency level does not affect data loss during failover
+    explanation: >
+      Рівень узгодженості визначає, скільки даних може не встигнути в другий регіон: Strong дає RPO 0, Bounded Staleness обмежує втрату значеннями K і T, а слабші рівні реплікують асинхронно й допускають втрату свіжих записів. Session гарантує порядок для клієнта, але не синхронну реплікацію, тож «читаю свої записи» не означає «записи пережили аварію».
+    explanation_en: >
+      The consistency level decides how much data may not have reached the second region: Strong gives RPO 0, Bounded Staleness limits the loss by K and T, and weaker levels replicate asynchronously and allow losing fresh writes. Session guarantees ordering for a client but not synchronous replication, so "reads my writes" does not mean "writes survived the outage".
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels#consistency-levels-and-data-durability
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/high-availability
+  - id: cosmosdb-026
+    level: senior
+    type: single
+    text: "Акаунт Cosmos DB for NoSQL (Bounded Staleness) має регіон запису й регіон читання. Під час інциденту частина записів отримує тротлінг, хоча RU/s контейнера майже не використано. Метрики інциденту наведено нижче. Що робити?"
+    text_en: "A Cosmos DB for NoSQL account (Bounded Staleness) has a write region and a read region. During an incident some writes get throttled although the container's RU/s are barely used. The incident metrics are below. What should you do?"
+    code:
+      lang: json
+      source: |
+        {
+          "account": {
+            "defaultConsistencyLevel": "BoundedStaleness",
+            "maxStalenessPrefix": 100000,
+            "maxIntervalInSeconds": 300
+          },
+          "metricsAtPeak": {
+            "normalizedRUConsumptionMax": { "0": 18, "1": 21, "2": 16, "3": 19 },
+            "replicationLagSecondsToReadRegion": { "0": 12, "1": 9, "2": 310, "3": 14 },
+            "throttledWritesByPartition": { "0": 0, "1": 0, "2": 5400, "3": 0 }
+          }
+        }
+    options:
+      - text: "З'ясувати причину відставання реплікації партиції 2 у регіон читання: її записи обмежено, бо відставання перевищило межу, а не бракує RU/s"
+        text_en: "Find why partition 2 lags in replicating to the read region: its writes are limited because the lag exceeded the bound, not because RU/s are short"
+        correct: true
+      - text: "Підняти RU/s контейнера, бо тротлінг означає, що партиція 2 вичерпала свою пропускну здатність, і більший бюджет його зніме"
+        text_en: "Raise the container's RU/s, because throttling means partition 2 ran out of throughput, and a larger budget will remove it"
+      - text: "Змінити ключ партиції контейнера, бо партиція 2 гаряча й одна приймає всі записи, тож їх треба рознести"
+        text_en: "Change the container's partition key, because partition 2 is hot and takes all the writes alone, so they need to be spread out"
+      - text: "Перемкнути акаунт на Strong, бо синхронна реплікація прибере відставання між регіонами і тротлінг зникне"
+        text_en: "Switch the account to Strong, because synchronous replication will remove the lag between regions and the throttling will disappear"
+    explanation: >
+      За Bounded Staleness відставання регіону рахується для кожної фізичної партиції, і коли воно перевищує задану межу (тут T = 300 с), записи цієї партиції тротляться, доки відставання не повернеться в межі. Нормалізоване споживання RU низьке на всіх партиціях, тож це не нестача RU/s і не гаряча партиція. Strong не прибирає відставання, а змушує записи чекати на підтвердження від усіх регіонів.
+    explanation_en: >
+      Under Bounded Staleness the lag of a region is tracked per physical partition, and when it exceeds the configured bound (here T = 300 s), writes to that partition are throttled until the lag is back within the bound. Normalized RU consumption is low on every partition, so this is neither a lack of RU/s nor a hot partition. Strong does not remove the lag; it makes writes wait for acknowledgement from all regions.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
+  - id: cosmosdb-027
+    level: senior
+    type: single
+    text: "Change feed processor `orders-sync` читає контейнер із чотирма фізичними партиціями. Розгорнуто 12 інстансів сервісу з однаковим `processorName` і спільним контейнером lease, але затримка лишається великою. Стан lease й estimator наведено нижче. Що робити?"
+    text_en: "The change feed processor `orders-sync` reads a container with four physical partitions. 12 service instances were deployed with the same `processorName` and a shared lease container, but the lag stays high. The lease and estimator state is below. What should you do?"
+    code:
+      lang: text
+      source: |
+        leaseToken  owner      estimatedLag
+        0           worker-03  412000
+        1           worker-07  398500
+        2           worker-08  405200
+        3           worker-11  420100
+        instances without a lease: worker-01 worker-02 worker-04 worker-05
+                                   worker-06 worker-09 worker-10 worker-12
+    options:
+      - text: "Не додавати інстанси, а прискорити делегата (пакетні записи, паралелізм усередині пакета без порядку), бо паралелізм обмежують lease"
+        text_en: "Stop adding instances and speed up the delegate (batched writes, parallelism inside a batch without ordering), because leases limit parallelism"
+        correct: true
+      - text: "Задати кожному інстансу власний `processorName`, щоб кожен отримав свої lease й навантаження розподілилося між усіма дванадцятьма"
+        text_en: "Give each instance its own `processorName` so that each gets its own leases and the load spreads over all twelve"
+      - text: "Збільшити RU/s контейнера lease, бо його тротлінг не дає віддати lease восьми інстансам, які стоять без роботи"
+        text_en: "Increase the RU/s of the lease container, because its throttling prevents handing leases to the eight instances that stand idle"
+      - text: "Зменшити lease expiration, щоб lease швидше переходили між інстансами й перейшли до всіх дванадцяти"
+        text_en: "Lower the lease expiration so that leases move between instances faster and reach all twelve"
+    explanation: >
+      Lease належить одному інстансу в кожен момент, а їх стільки, скільки діапазонів стрічки (тут чотири), тож решта восьми інстансів нічого не отримає. Окремий `processorName` створив би дванадцять незалежних процесорів, і кожен прочитав би всю стрічку повторно. Тротлінг lease-контейнера чи тривалість lease причиною простою не є, тож вузьке місце треба шукати в самому делегаті.
+    explanation_en: >
+      A lease is owned by one instance at any moment, and there are as many leases as feed ranges (four here), so the other eight instances get nothing. A separate `processorName` would create twelve independent processors, each reading the whole feed again. Lease container throttling or lease duration is not the cause of the idling, so the bottleneck has to be sought in the delegate itself.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/change-feed-processor
+  - id: cosmosdb-028
+    level: senior
+    type: multiple
+    text: "Контейнер на provisioned throughput має TTL (`defaultTtl` = 604800 с). Зовнішній пошуковий індекс наповнюється change feed processor у режимі latest version. Що правильно про видалення елементів за TTL? Оберіть усі правильні твердження."
+    text_en: "A provisioned-throughput container has a TTL (`defaultTtl` = 604800 s). An external search index is fed by a change feed processor in latest version mode. What is correct about deleting items by TTL? Select all that apply."
+    options:
+      - text: Прострочений елемент перестає потрапляти у відповіді на запити відразу після спливу TTL, навіть якщо його ще не видалено з контейнера
+        text_en: An expired item stops appearing in query results right after the TTL elapses, even if it has not yet been removed from the container
+        correct: true
+      - text: Фізичне видалення використовує RU, які не спожито запитами користувачів, тож під повним навантаженням воно може затриматися
+        text_en: Physical deletion uses RUs not consumed by user requests, so under full load it can be delayed
+        correct: true
+      - text: Latest version не передає видалень, зокрема за TTL, тож індексу потрібен soft-delete прапорець, який споживач прочитає до фізичного видалення
+        text_en: Latest version does not deliver deletes, including TTL ones, so the index needs a soft-delete flag that the consumer reads before the physical deletion
+        correct: true
+      - text: Видалення за TTL потрапляє в стрічку latest version окремим записом, і індекс може за ним прибрати документ
+        text_en: A TTL deletion shows up in the latest version feed as a separate record, and the index can use it to remove the document
+      - text: Видалення за TTL споживає RU, що призначені запитам застосунку, тож у піку воно може спричинити 429 для користувацьких операцій
+        text_en: TTL deletion consumes RUs meant for application requests, so at a peak it can cause 429 for user operations
+    explanation: >
+      Прострочені елементи одразу зникають із запитів, а чистка йде у фоні на залишку RU, тож під навантаженням місце звільняється пізніше. Режим latest version показує лише створення й оновлення, тому видалення (і TTL) індекс бачить лише через soft-delete прапорець, оброблений до спливу TTL. Окремого запису про видалення й конкуренції за RU з користувачами немає.
+    explanation_en: >
+      Expired items disappear from queries at once, while cleanup runs in the background on leftover RUs, so under load the space is freed later. Latest version mode shows only creates and updates, so the index sees a deletion (and TTL) only through a soft-delete flag processed before the TTL elapses. There is no separate delete record and no competition for RUs with users.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/time-to-live
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/change-feed-modes
+  - id: cosmosdb-029
+    level: senior
+    type: single
+    text: "Запит нижче повертає сторінку з 50 елементів і коштує понад 1 500 RU; у контейнері десятки мільйонів елементів. Індексна політика типова, композитних індексів немає. Що найбільше зменшить вартість запиту?"
+    text_en: "The query below returns a page of 50 items and costs over 1,500 RU; the container holds tens of millions of items. The indexing policy is the default one with no composite indexes. What will reduce the query cost the most?"
+    code:
+      lang: sql
+      source: |
+        SELECT TOP 50 *
+        FROM c
+        WHERE c.status = "open" AND c.queue = "billing"
+        ORDER BY c.updatedAt DESC
+    options:
+      - text: "Додати композитний індекс (`status` ASC, `queue` ASC, `updatedAt` DESC) і записати ORDER BY як `c.status, c.queue, c.updatedAt DESC`"
+        text_en: "Add a composite index (`status` ASC, `queue` ASC, `updatedAt` DESC) and write ORDER BY as `c.status, c.queue, c.updatedAt DESC`"
+        correct: true
+      - text: "Додати композитний індекс (`updatedAt` DESC, `status` ASC, `queue` ASC) і лишити запит без змін, бо порядок шляхів у композитному індексі не має значення"
+        text_en: "Add a composite index (`updatedAt` DESC, `status` ASC, `queue` ASC) and keep the query unchanged, because the order of paths in a composite index does not matter"
+      - text: "Додати композитний індекс (`status` ASC, `queue` ASC) без `updatedAt`, бо композитний індекс на фільтрованих властивостях уже обслуговує й сортування"
+        text_en: "Add a composite index (`status` ASC, `queue` ASC) without `updatedAt`, because a composite index on the filtered properties also serves the sorting"
+      - text: "Додати окремі індекси діапазону на `/status/?`, `/queue/?` і `/updatedAt/?`, бо без них запит читає всі елементи контейнера"
+        text_en: "Add separate range indexes on `/status/?`, `/queue/?` and `/updatedAt/?`, because without them the query reads all the items of the container"
+    explanation: >
+      Для фільтра за рівністю на двох властивостях плюс сортування за третьою композитний індекс має починатися з властивостей рівності, а `updatedAt` іде останньою, і ті самі властивості мають стояти першими в ORDER BY. Інший порядок композитний індекс не використає, індекс без `updatedAt` не покриває сортування, а окремі індекси діапазону вже є в типовій політиці, тож нічого не змінять.
+    explanation_en: >
+      For an equality filter on two properties plus sorting on a third, the composite index must start with the equality properties, with `updatedAt` last, and the same properties must come first in ORDER BY. A different order will not be used by the composite index, an index without `updatedAt` does not cover the sorting, and separate range indexes already exist in the default policy, so they change nothing.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/index-policy
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/index-overview
+  - id: cosmosdb-030
+    level: senior
+    type: single
+    text: "Контейнер із TTL має прийняти разовий імпорт 200 мільйонів елементів. Читають їх лише точковим читанням за `id` і ключем партиції, жодних запитів за властивостями немає, TTL має далі працювати. Поточну конфігурацію наведено нижче. Яка політика індексації мінімізує вартість записів?"
+    text_en: "A container with TTL has to take a one-time import of 200 million items. They are read only by point reads with `id` and the partition key, there are no queries on properties, and TTL must keep working. The current configuration is below. Which indexing policy minimizes the write cost?"
+    code:
+      lang: json
+      source: |
+        {
+          "defaultTtl": 2592000,
+          "indexingPolicy": {
+            "indexingMode": "consistent",
+            "automatic": true,
+            "includedPaths": [ { "path": "/*" } ],
+            "excludedPaths": [ { "path": "/\"_etag\"/?" } ]
+          }
+        }
+    options:
+      - text: "Режим `consistent` без includedPaths і з єдиним excludedPath `/*`: `id` і `_ts` індексуються завжди, тож TTL і точкові читання працюють"
+        text_en: "Mode `consistent` with no includedPaths and a single excludedPath `/*`: `id` and `_ts` are always indexed, so TTL and point reads keep working"
+        correct: true
+      - text: "Режим `none`, бо без індексації запис найдешевший, а TTL видаляє елементи за системною властивістю `_ts`, і не потребує індексу"
+        text_en: "Mode `none`, because writes are cheapest without indexing, and TTL deletes items by the system property `_ts` and needs no index"
+      - text: "Політика без includedPaths і без excludedPaths: порожня політика означає, що жодна властивість не індексується"
+        text_en: "A policy with neither includedPaths nor excludedPaths: an empty policy means that no property is indexed"
+      - text: "Лишити `/*` у includedPaths, бо TTL працює лише для проіндексованих властивостей, а виключення `/*` вимкне його"
+        text_en: "Keep `/*` in includedPaths, because TTL works only for indexed properties, and excluding `/*` will switch it off"
+    explanation: >
+      TTL вимагає індексації, тому режим `none` у контейнері з TTL неможливий. Для випадку, коли жодна властивість не потрібна в індексі, а TTL потрібен, документація радить режим `consistent`, без includedPaths і з `/*` у excludedPaths: системні `id` та `_ts` індексуються завжди. Політика обов'язково містить корінь `/*` як включений або виключений, а залишати `/*` включеним дорожче для кожного запису.
+    explanation_en: >
+      TTL requires indexing, so mode `none` is impossible on a container with TTL. For the case where no property needs to be indexed but TTL is needed, the documentation advises mode `consistent`, no includedPaths and `/*` in excludedPaths: the system `id` and `_ts` are always indexed. A policy must contain the root `/*` as either included or excluded, and keeping `/*` included costs more on every write.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/index-policy
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/time-to-live
+  - id: cosmosdb-031
+    level: senior
+    type: single
+    text: "Збережена процедура нижче має видалити всі елементи однієї логічної партиції; їх близько 40 000. Виклик завершується помилкою перевищення часу виконання, і після нього в партиції не видалено жодного елемента. Що змінити, щоб процедура видаляла все?"
+    text_en: "The stored procedure below is meant to delete all items of one logical partition; there are about 40,000 of them. The call ends with an execution time-out error, and afterwards not a single item in the partition has been deleted. What should change so that the procedure deletes everything?"
+    code:
+      lang: javascript
+      source: |
+        function purge() {
+          var coll = getContext().getCollection();
+          coll.queryDocuments(coll.getSelfLink(), "SELECT * FROM c", {},
+            function (err, docs) {
+              if (err) throw err;
+              docs.forEach(function (d) {
+                coll.deleteDocument(d._self, {}, function (e) { if (e) throw e; });
+              });
+              getContext().getResponse().setBody(docs.length);
+            });
+        }
+    options:
+      - text: "Перевіряти булеве значення, яке повертає кожна операція, зупинятися, коли воно `false`, повертати кількість видалених, а клієнт викликає процедуру повторно"
+        text_en: "Check the boolean returned by each operation, stop when it is `false`, return the number deleted, and have the client call the procedure again"
+        correct: true
+      - text: "Обернути `deleteDocument` у `try/catch` і ігнорувати виняток, бо транзакція зафіксує вже видалені елементи й після таймауту"
+        text_en: "Wrap `deleteDocument` in `try/catch` and ignore the exception, because the transaction will commit the already deleted items even after the time-out"
+      - text: "Збільшити ліміт часу збереженої процедури у властивостях контейнера до потрібної кількості хвилин, бо 40 000 видалень цілком можливі"
+        text_en: "Raise the stored procedure time limit in the container properties to the needed number of minutes, because 40,000 deletes are well within reach"
+      - text: "Викликати процедуру без ключа партиції, бо тоді вона виконується паралельно на всіх партиціях і вкладається в ліміт часу"
+        text_en: "Call the procedure without a partition key, because then it runs in parallel on all partitions and fits within the time limit"
+    explanation: >
+      Збережена процедура виконується в одній транзакції з обмеженням часу близько п'яти секунд, а за перевищення вся транзакція відкочується, тому нічого не видалено. Операції повертають `false`, коли процедуру пора завершувати, і код має повернути прогрес та дати клієнтові перезапустити виклик. Виняток відкотить усе, ліміт не налаштовується, а процедура завжди прив'язана до одного ключа партиції.
+    explanation_en: >
+      A stored procedure runs in one transaction with a time limit of about five seconds, and on exceeding it the whole transaction is rolled back, hence nothing is deleted. Operations return `false` when the procedure should wrap up, and the code must return its progress and let the client re-invoke it. An exception would roll back everything, the limit is not configurable, and a procedure is always tied to a single partition key.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/stored-procedures-triggers-udfs
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/how-to-write-stored-procedures-triggers-udfs
+  - id: cosmosdb-032
+    level: senior
+    type: multiple
+    text: "Команда підключила dedicated gateway з integrated cache, щоб розвантажити повторні читання одних і тих самих елементів, але споживання RU майже не змінилося. Конфігурацію наведено нижче. Які твердження правильні? Оберіть усі правильні твердження."
+    text_en: "The team attached a dedicated gateway with an integrated cache to offload repeated reads of the same items, but RU consumption barely changed. The configuration is below. Which statements are correct? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "account": {
+            "defaultConsistencyLevel": "BoundedStaleness",
+            "dedicatedGateway": { "nodes": 2 }
+          },
+          "client": {
+            "endpoint": "https://shop.documents.azure.com:443/",
+            "connectionMode": "Direct"
+          },
+          "readOptions": { "maxIntegratedCacheStaleness": "PT10M" }
+        }
+    options:
+      - text: Читання з рівнем Bounded Staleness (як і Strong чи Consistent Prefix) обходять integrated cache; кешуються лише читання з Session або Eventual
+        text_en: Reads with Bounded Staleness (like Strong or Consistent Prefix) bypass the integrated cache; only reads with Session or Eventual are cached
+        correct: true
+      - text: Клієнт у режимі Direct або зі звичайною адресою акаунта не проходить через dedicated gateway, тож кеш не задіяно, навіть якщо gateway розгорнуто
+        text_en: A client in Direct mode or using the regular account address does not go through the dedicated gateway, so the cache is not used even if the gateway is deployed
+        correct: true
+      - text: Читання, що влучило в integrated cache, не споживає RU, тоді як кожне перше читання або промах іде в бекенд і коштує як звичайно
+        text_en: A read that hits the integrated cache consumes no RU, whereas every first read or miss goes to the backend and costs as usual
+        correct: true
+      - text: Збільшення `maxIntegratedCacheStaleness` змушує кеш обслуговувати й читання з Bounded Staleness, бо допустиму застарілість задано явно
+        text_en: Increasing `maxIntegratedCacheStaleness` makes the cache serve Bounded Staleness reads too, because the acceptable staleness is set explicitly
+      - text: Обидва вузли gateway мають спільний кеш, тож влучання не залежить від того, на який вузол потрапив запит
+        text_en: Both gateway nodes share one cache, so a hit does not depend on which node the request lands on
+    explanation: >
+      Кеш працює лише для запитів, що йдуть через адресу dedicated gateway в режимі Gateway з узгодженістю Session чи Eventual, і тільки влучання коштує 0 RU. Тут дві перешкоди одразу: Direct зі звичайною адресою та Bounded Staleness. Параметр застарілості лише задає, як довго запис живе в кеші, а кожен вузол має власний незалежний кеш.
+    explanation_en: >
+      The cache works only for requests that go through the dedicated gateway address in Gateway mode with Session or Eventual consistency, and only a hit costs 0 RU. There are two obstacles here at once: Direct with the regular address, and Bounded Staleness. The staleness parameter only sets how long an entry lives in the cache, and each node has its own independent cache.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/integrated-cache
+  - id: cosmosdb-033
+    level: senior
+    type: single
+    text: "База даних зі shared throughput 10 000 RU/s містить 14 контейнерів. Контейнер `events` сильно зріс, тож throughput бази підняли до 120 000 RU/s. Невдовзі дрібні контейнери `users` і `settings` почали отримувати 429, хоча споживають мізерно. Що робити?"
+    text_en: "A database with shared throughput of 10,000 RU/s holds 14 containers. The `events` container grew a lot, so the database throughput was raised to 120,000 RU/s. Soon the small `users` and `settings` containers started getting 429 although they consume very little. What should you do?"
+    options:
+      - text: "Створити для `events` новий контейнер із власним (dedicated) throughput, перенести в нього дані, а throughput бази залишити для дрібних контейнерів"
+        text_en: "Create a new container for `events` with its own (dedicated) throughput, move the data into it, and keep the database throughput for the small containers"
+        correct: true
+      - text: "Увімкнути dedicated throughput для наявного контейнера `events` у його налаштуваннях і повернути throughput бази до 10 000 RU/s"
+        text_en: "Enable dedicated throughput for the existing `events` container in its settings and bring the database throughput back to 10,000 RU/s"
+      - text: "Піднімати throughput бази далі, бо більший пул RU/s розподіляється між контейнерами пропорційно, і дрібним дістанеться більше"
+        text_en: "Keep raising the database throughput, because a bigger RU/s pool is divided among containers proportionally and the small ones will get more"
+      - text: "Увімкнути autoscale для бази, бо автомасштабування гарантує кожному контейнеру мінімальну частку RU/s"
+        text_en: "Enable autoscale for the database, because autoscale guarantees each container a minimum share of RU/s"
+    explanation: >
+      Контейнери спільної бази ділять фізичні партиції, і зростання throughput під великий контейнер може перерозподілити дрібні й розтягнути їх на забагато партицій, через що вони отримують 429. Гарантії RU/s на окремий контейнер у такій базі немає, autoscale її не дає, а перетворити контейнер зі спільним throughput на dedicated на місці не можна, тому дані переносять у новий контейнер.
+    explanation_en: >
+      Containers of a shared database share physical partitions, and raising throughput for a big container can repartition the small ones and spread them over too many partitions, which gets them 429. There is no per-container RU/s guarantee in such a database, autoscale does not add one, and a shared-throughput container cannot be converted to dedicated in place, so the data is moved to a new container.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/set-throughput
+  - id: cosmosdb-034
+    level: senior
+    type: multiple
+    text: "Контейнер із постійним навантаженням має політику індексації нижче. Команда хоче замінити окремий індекс `/updatedAt/?` композитним (`status` ASC, `updatedAt` DESC) і прибрати кілька зайвих шляхів. Що правильно під час такої зміни? Оберіть усі правильні твердження."
+    text_en: "A container under constant load has the indexing policy below. The team wants to replace the separate `/updatedAt/?` index with a composite one (`status` ASC, `updatedAt` DESC) and remove a few unneeded paths. What is correct during such a change? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "indexingMode": "consistent",
+          "includedPaths": [
+            { "path": "/status/?" },
+            { "path": "/updatedAt/?" },
+            { "path": "/queue/?" },
+            { "path": "/owner/?" },
+            { "path": "/legacyFlags/?" }
+          ],
+          "excludedPaths": [ { "path": "/*" } ]
+        }
+    options:
+      - text: "Спершу додати композитний індекс і дочекатися трансформації, потім прибрати старий шлях: після видалення запити відразу йдуть повним скануванням"
+        text_en: "First add the composite index and wait for the transformation, then remove the old path: after removal queries immediately fall back to a full scan"
+        correct: true
+      - text: Кілька видалень шляхів зробити однією зміною політики, тоді запити лишаються послідовними й повними весь час трансформації
+        text_en: Several path removals should be made in a single policy change, so queries stay consistent and complete throughout the transformation
+        correct: true
+      - text: Трансформація йде онлайн на наявних RU із нижчим пріоритетом, ніж у запитів і CRUD, тож доступність записів не страждає
+        text_en: The transformation runs online on the existing RUs at a lower priority than queries and CRUD, so write availability does not suffer
+        correct: true
+      - text: Видалення шляху теж виконується асинхронно, тож запити користуються старим індексом, доки трансформація не завершиться
+        text_en: Removing a path is also asynchronous, so queries keep using the old index until the transformation finishes
+      - text: Зміна політики створює копію індексу в окремому сховищі, тому на час переходу записи в контейнер блокуються
+        text_en: A policy change creates a copy of the index in separate storage, so writes to the container are blocked for the duration of the transition
+    explanation: >
+      Додавання шляху потребує фонової трансформації, а видалення діє негайно, тому нове треба додавати й чекати, а старе прибирати потім. Групування видалень в одну зміну зберігає повні результати запитів. Трансформація виконується на місці, не блокує записи й споживає RU з нижчим пріоритетом, а не копіює індекс і не відкладає видалення.
+    explanation_en: >
+      Adding a path needs a background transformation while removing takes effect immediately, so add the new one and wait, then remove the old one. Grouping removals into one change keeps query results complete. The transformation runs in place, does not block writes and consumes RUs at a lower priority, rather than copying the index or delaying removal.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/index-policy
+  - id: cosmosdb-035
+    level: senior
+    type: single
+    text: "IoT-контейнер на 120 000 RU/s інтенсивно приймає записи; запити — за `deviceId` і часом. Ключ задано нижче: `region` має п'ять значень, пристроїв мільйони. У піку записи тротляться, хоча загалом споживано менше половини RU/s. Що змінити?"
+    text_en: "An IoT container with 120,000 RU/s takes heavy writes; queries are by `deviceId` and time. The key is defined below: `region` has five values, there are millions of devices. At peak, writes are throttled although less than half of the RU/s overall is consumed. What should change?"
+    code:
+      lang: json
+      source: |
+        {
+          "partitionKey": {
+            "paths": [ "/region", "/deviceId" ],
+            "kind": "MultiHash",
+            "version": 2
+          }
+        }
+    options:
+      - text: "У новому контейнері зробити першим рівнем `/deviceId`, а другим `/region`: усі елементи пристрою збираються разом, а мільйони значень рознесуть записи"
+        text_en: "In a new container make `/deviceId` the first level and `/region` the second: all items of a device are collocated, and millions of values spread the writes"
+        correct: true
+      - text: "Підняти RU/s до 240 000, бо тоді кожна з навантажених партицій отримає вдвічі більший ліміт пропускної здатності й тротлінг зникне"
+        text_en: "Raise RU/s to 240,000, because each of the loaded partitions will then get twice the throughput limit and the throttling will disappear"
+      - text: "Увімкнути autoscale, бо тоді п'ять навантажених партицій зможуть позичати RU/s із семи вільних партицій контейнера"
+        text_en: "Enable autoscale, because then the five loaded partitions will be able to borrow RU/s from the seven free partitions of the container"
+      - text: "Увімкнути bulk mode в SDK, бо пакетне виконання записів розподіляє їх між усіма фізичними партиціями контейнера порівну"
+        text_en: "Enable bulk mode in the SDK, because executing writes in batches distributes them over all physical partitions of the container evenly"
+    explanation: >
+      Ієрархічний ключ прагне збирати всі елементи з однаковим першим рівнем в одній фізичній партиції, тож п'ять значень першого рівня тримають записи на кількох партиціях, решта простоюють, а ліміт однієї фізичної партиції лишається 10 000 RU/s. Ключ наявного контейнера на місці не змінити, тому потрібен новий контейнер із високою кардинальністю першого рівня. Більше RU/s, autoscale і bulk mode не змінюють, на яку партицію потрапляє запис.
+    explanation_en: >
+      A hierarchical key aims to collocate all items with the same first level on one physical partition, so five first-level values keep writes on a few partitions while the rest idle, and the limit of one physical partition stays 10,000 RU/s. The key of an existing container cannot be changed in place, so a new container with a high-cardinality first level is needed. More RU/s, autoscale and bulk mode do not change which partition a write lands on.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/hierarchical-partition-keys
+  - id: cosmosdb-036
+    level: senior
+    type: single
+    text: "Акаунт Cosmos DB for NoSQL має три регіони з одним регіоном запису й рівнем узгодженості Strong. Через мережеву проблему один із двох регіонів читання перестав вчасно підтверджувати реплікацію. Що відбувається із записами й цим регіоном?"
+    text_en: "A Cosmos DB for NoSQL account has three regions with a single write region and the Strong consistency level. Because of a network problem one of the two read regions stopped acknowledging replication on time. What happens to the writes and to this region?"
+    options:
+      - text: "Записи тривають, бо регіон тимчасово виводять із кворуму (dynamic quorum), Strong зберігається; виведений регіон не обслуговує читання, доки не наздожене"
+        text_en: "Writes continue because the region is temporarily removed from the quorum (dynamic quorum) and Strong is preserved; the removed region serves no reads until it catches up"
+        correct: true
+      - text: "Записи зупиняються до завершення примусового перемикання, бо Strong завжди вимагає підтвердження від усіх регіонів акаунта без винятків"
+        text_en: "Writes stop until a forced failover completes, because Strong always requires acknowledgement from every region of the account without exceptions"
+      - text: "Записи тривають, але акаунт автоматично знижується до Bounded Staleness, доки регіон не відновиться, а потім повертається до Strong"
+        text_en: "Writes continue, but the account automatically drops to Bounded Staleness until the region recovers and then returns to Strong"
+      - text: "Записи тривають, а виведений із кворуму регіон і далі обслуговує читання з гарантією Strong, бо його дані ще актуальні"
+        text_en: "Writes continue, and the region removed from the quorum keeps serving reads with the Strong guarantee, because its data is still current"
+    explanation: >
+      За Strong запис підтверджено, коли його підтвердили всі регіони, але в акаунті з трьома чи більше регіонами dynamic quorum дозволяє вивести з кворуму той, що не відповідає (у трьох регіонах не більше одного), тож записи тривають без втрати Strong. Виведений регіон не може обслуговувати читання, доки його не додадуть назад, коли він наздожене. Рівень узгодженості акаунт сам не знижує.
+    explanation_en: >
+      Under Strong a write is committed when all regions acknowledge it, but in an account with three or more regions dynamic quorum lets the system remove a non-responding region from the quorum (at most one in a three-region account), so writes continue without losing Strong. The removed region cannot serve reads until it is added back after it catches up. The account does not lower the consistency level on its own.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels

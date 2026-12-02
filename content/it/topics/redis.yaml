@@ -617,3 +617,337 @@ questions:
     sources:
       - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#key-distribution-model
       - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#scaling-reads-using-replica-nodes
+  - id: redis-025
+    level: senior
+    type: multiple
+    text: У Redis 8 один master і одна асинхронна replica, на master задано налаштування нижче. Мережа відрізає master разом із частиною клієнтів від replica та від Sentinel, більшість Sentinel обирає replica новим master. Які твердження правильні?
+    text_en: In Redis 8 there is one master and one asynchronous replica, and the master has the settings below. The network cuts the master together with some clients off from the replica and from Sentinel, and the Sentinel majority promotes the replica. Which statements are correct?
+    code:
+      lang: text
+      source: |
+        # redis.conf on the old master
+        min-replicas-to-write 1
+        min-replicas-max-lag 10
+    options:
+      - text: Коли жодна replica не підтверджує зв'язок упродовж 10 секунд, старий master відповідає на записи помилкою `NOREPLICAS`
+        text_en: Once no replica has confirmed contact for 10 seconds, the old master answers writes with a `NOREPLICAS` error
+        correct: true
+      - text: Записи, які клієнти встигли надіслати старому master до цієї відмови, можуть бути втрачені
+        text_en: Writes that clients managed to send to the old master before that refusal can be lost
+        correct: true
+      - text: Налаштування лише обмежує вікно втрат у часі й не робить кожен запис підтвердженим replica
+        text_en: The setting only bounds the loss window in time and does not make every write acknowledged by a replica
+        correct: true
+      - text: Старий master перестає приймати записи в ту ж мить, коли пропав зв'язок, тож розбіжних даних немає
+        text_en: The old master stops accepting writes the very moment contact is lost, so there is no divergent data
+      - text: Після відновлення мережі старий master зливає свої нові записи з даними нового master за часовими мітками
+        text_en: After the network heals, the old master merges its new writes into the new master's data using timestamps
+    explanation: >
+      Master перевіряє кількість «живих» replica з лагом не більше `min-replicas-max-lag` під час кожного запису, тому ще до 10 с він записи приймає, і саме вони після failover зникнуть: старий master стає replica й повністю синхронізується з новим, без злиття. Налаштування обмежує вікно втрат, а не гарантує відсутність втрат.
+    explanation_en: >
+      The master checks the number of good replicas with lag at most `min-replicas-max-lag` on every write, so for up to 10 s it still accepts writes, and those are what disappear after failover: the old master becomes a replica and fully resynchronizes with the new one, without any merge. The setting bounds the loss window rather than guaranteeing no loss.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/replication/#allow-writes-only-with-n-attached-replicas
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  - id: redis-026
+    level: senior
+    type: single
+    text: "У Redis 8 master M має дві replica, R1 і R2, які встигають за ним, зі стандартним backlog. M аварійно зупинився, Sentinel підвищив R1 до master і перемкнув R2 на R1. Нижче стан R2 до перемикання та `INFO replication` на R1 після підвищення; R2 не отримала більше даних, ніж R1. Що станеться, коли R2 підключиться до R1?"
+    text_en: "In Redis 8 master M has two replicas, R1 and R2, that keep up with it, with a default backlog. M crashed, Sentinel promoted R1 to master and pointed R2 at R1. Below are R2's state before the switch and `INFO replication` on R1 after the promotion; R2 has not received more data than R1. What happens when R2 connects to R1?"
+    code:
+      lang: text
+      source: |
+        # R2 before the switch
+        master_replid:f9b71bb8427de1a72c16a3cbd027c374a4c59e8b
+        master_repl_offset:1450
+
+        # R1 after the promotion
+        role:master
+        master_replid:fee5a9b6c1989bd1451eede200a11ce501e8e107
+        master_repl_offset:1487
+        repl_backlog_active:1
+    options:
+      - text: "Часткова ресинхронізація: R1 пам'ятає ID старого master як другий replication ID, тож приймає `PSYNC` від R2 і докидає лише відсутню частину потоку з backlog"
+        text_en: "A partial resynchronization: R1 remembers the old master's ID as its secondary replication ID, so it accepts R2's `PSYNC` and sends only the missing part of the stream from its backlog"
+        correct: true
+      - text: "Повна синхронізація, бо `PSYNC` від R2 несе ID старого master, а R1 після підвищення отримала новий ID і не впізнає чужу історію даних, тож усі дані копіюються наново з RDB"
+        text_en: "A full synchronization, because R2's `PSYNC` carries the old master's ID while R1 got a new ID after the promotion and does not recognize that data history, so all the data is copied again from an RDB file"
+      - text: "Повна синхронізація, бо часткова працює лише після перезапуску самої replica, а не після зміни master, до якого вона підключена"
+        text_en: "A full synchronization, because a partial one works only after the replica itself restarts, not after the master it is attached to changes"
+      - text: "R2 пропустить обмін даними й одразу працюватиме з R1, бо після підвищення їхні значення `master_repl_offset` збігаються з точністю до байта"
+        text_en: "R2 skips any data exchange and works with R1 right away, because after the promotion their `master_repl_offset` values match to the byte"
+    explanation: >
+      Підвищена replica зберігає ID попереднього master як другий replication ID і лише потім обирає новий основний. Коли R2 просить `PSYNC` зі старим ID й offset не далі за момент підвищення, R1 зіставляє його з другим ID, тож повна синхронізація не потрібна, якщо потрібні дані ще в backlog. Новий основний ID потрібен, щоб старий master, який міг лишитися працювати в розділеній мережі, не видавав себе за ту саму історію.
+    explanation_en: >
+      A promoted replica keeps the previous master's ID as its secondary replication ID and only then picks a new main one. When R2 asks for `PSYNC` with the old ID and an offset not beyond the moment of the promotion, R1 matches it against the secondary ID, so no full synchronization is needed as long as the required data is still in the backlog. The new main ID exists so that the old master, which may still be running on the other side of a partition, cannot pass itself off as the same history.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/replication/#replication-id-explained
+  - id: redis-027
+    level: senior
+    type: multiple
+    text: "Redis Cluster перебалансовують: слот ключів із hash tag `{t}` переїжджає з вузла A на вузол B. Ключ `{t}:a` ще лежить на A, ключ `{t}:b` уже перенесено на B, а ключа `{t}:c` не існує ніде. Які твердження про відповіді вузла A правильні?"
+    text_en: "A Redis Cluster is being rebalanced: the slot of keys with the hash tag `{t}` is moving from node A to node B. Key `{t}:a` is still on A, key `{t}:b` has already been moved to B, and key `{t}:c` does not exist anywhere. Which statements about node A's replies are correct?"
+    options:
+      - text: "`GET {t}:a` виконує сам A, бо ключ ще лежить у нього, і клієнт отримує значення без перенаправлення"
+        text_en: "`GET {t}:a` is served by A itself, because the key is still there, and the client gets the value without any redirection"
+        correct: true
+      - text: "`GET {t}:b` дає `ASK` на B: клієнт має надіслати на B команду `ASKING`, а потім сам запит"
+        text_en: "`GET {t}:b` returns `ASK` pointing to B: the client has to send `ASKING` to B first and then the query itself"
+        correct: true
+      - text: "`MGET {t}:a {t}:b` дає `TRYAGAIN`, бо ключі слота розділені між двома вузлами й команда не може виконатися атомарно"
+        text_en: "`MGET {t}:a {t}:b` returns `TRYAGAIN`, because the slot's keys are split between two nodes and the command cannot run atomically"
+        correct: true
+      - text: "`SET {t}:c 1` створить ключ на A, а міграція згодом перенесе його на B разом із рештою ключів слота"
+        text_en: "`SET {t}:c 1` creates the key on A, and the migration later moves it to B together with the rest of the slot's keys"
+      - text: "`MGET {t}:a {t}:b` поверне обидва значення, бо A керує слотом, доки міграцію не завершено повністю"
+        text_en: "`MGET {t}:a {t}:b` returns both values, because A manages the slot until the migration is completely finished"
+    explanation: >
+      Під час міграції вузол-джерело сам обслуговує команди на ключі, які ще лежать у нього, а на відсутні відповідає `ASK`. Нові ключі слота він не створює: їх створює вузол-призначення. Багатоключова команда, чиї ключі розділені між двома вузлами, не може виконатися атомарно ні на одному, тому відповідь `TRYAGAIN` означає повторити пізніше.
+    explanation_en: >
+      During a migration the source node serves commands on the keys it still holds and answers `ASK` for missing ones. It does not create new keys of the slot: the destination node creates them. A multi-key command whose keys are split between two nodes cannot run atomically on either, so the `TRYAGAIN` reply means retry later.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#redirection-and-resharding
+  - id: redis-028
+    level: senior
+    type: single
+    text: Споживач групи читає стрім, але не підтверджує повідомлення, а виробник обрізає стрім за довжиною. Що отримає інший споживач, коли викличе `XAUTOCLAIM` після обрізання?
+    text_en: A consumer group reads a stream without acknowledging, while the producer trims the stream by length. What does another consumer get when it calls `XAUTOCLAIM` after the trim?
+    code:
+      lang: text
+      source: |
+        XADD s 1-1 f v
+        XADD s 2-1 f v
+        XGROUP CREATE s g 0
+        XREADGROUP GROUP g c1 COUNT 2 STREAMS s >
+        XTRIM s MAXLEN 0
+        XAUTOCLAIM s g c2 0 0
+    options:
+      - text: Нічого не отримає, а записи видаляються з PEL, і їхні ID повертаються як видалені, тож повідомлення втрачені
+        text_en: Nothing; the entries are removed from the PEL and their IDs are returned as deleted, so the messages are lost
+        correct: true
+      - text: Обидва повідомлення з тілом, бо PEL зберігає власну копію даних кожного доставленого запису
+        text_en: Both messages with their bodies, because the PEL keeps its own copy of the data of every delivered entry
+      - text: Помилку, бо `XTRIM` відхиляє обрізання, доки в PEL є непідтверджені повідомлення групи
+        text_en: An error, because `XTRIM` refuses to trim while the group's PEL holds unacknowledged messages
+      - text: Тільки ID без тіла, які споживач зможе прочитати повторно командою `XRANGE`
+        text_en: Only the IDs without bodies, which the consumer can then read again with `XRANGE`
+    explanation: >
+      `XTRIM` не зважає на групи споживачів: PEL зберігає лише ID, а тіло лежить у самому стрімі. Коли `XAUTOCLAIM` натрапляє на ID, якого вже немає в стрімі, він не передає його споживачу, прибирає з PEL і повертає третім елементом відповіді. Тому довжину стріму треба обирати з урахуванням відставання повільних груп.
+    explanation_en: >
+      `XTRIM` ignores consumer groups: the PEL stores only IDs and the body lives in the stream itself. When `XAUTOCLAIM` meets an ID that no longer exists in the stream, it does not hand it to a consumer, removes it from the PEL and returns it as the third element of the reply. So the stream length has to account for the lag of slow groups.
+    sources:
+      - https://redis.io/docs/latest/commands/xautoclaim/
+      - https://redis.io/docs/latest/commands/xtrim/
+  - id: redis-029
+    level: senior
+    type: single
+    text: Redis 8 з jemalloc працює на хості з 16 ГБ без свопу. Адміністратор бачить показники нижче, але витіснення ключів не починається, а хост наближається до OOM killer. Що правильно?
+    text_en: Redis 8 with jemalloc runs on a 16 GB host without swap. The administrator sees the metrics below, yet no keys are evicted, while the host approaches the OOM killer. What is correct?
+    code:
+      lang: text
+      source: |
+        # maxmemory 8gb, maxmemory-policy allkeys-lru
+        used_memory_human:7.80G
+        used_memory_rss_human:13.40G
+        mem_fragmentation_ratio:1.72
+        allocator_frag_ratio:1.52
+    options:
+      - text: "`maxmemory` стосується `used_memory`, розрив до RSS — фрагментація; потрібні `activedefrag` і запас пам'яті на хості"
+        text_en: "`maxmemory` applies to `used_memory`; the RSS gap is fragmentation, so enable `activedefrag` and keep host headroom"
+        correct: true
+      - text: Значення `mem_fragmentation_ratio` понад 1,5 означає, що Redis свопить пам'ять, тож треба додати RAM
+        text_en: A `mem_fragmentation_ratio` above 1.5 means Redis is swapping memory, so more RAM must be added
+      - text: Ліміт `maxmemory` рахується за RSS, тому витіснення вже мало початися, а його відсутність є помилкою політики
+        text_en: The `maxmemory` limit is counted by RSS, so eviction should already have started and its absence is a policy bug
+      - text: Фрагментацію лікує лише перезапуск, бо `activedefrag` не працює з jemalloc у продакшні
+        text_en: Only a restart cures fragmentation because `activedefrag` does not work with jemalloc in production
+    explanation: >
+      `maxmemory` стосується `used_memory`, тобто даних, які Redis виділив, а не резидентної пам'яті процесу. Високий `allocator_frag_ratio` показує справжню фрагментацію, яку jemalloc може зменшувати активною дефрагментацією без перезапуску. Значення `mem_fragmentation_ratio` менше 1 натякало б на своп, а не більше.
+    explanation_en: >
+      `maxmemory` applies to `used_memory`, that is the data Redis allocated, not to the resident memory of the process. A high `allocator_frag_ratio` shows real fragmentation, which jemalloc can reduce through active defragmentation without a restart. A `mem_fragmentation_ratio` below 1 would hint at swapping, not above.
+    sources:
+      - https://redis.io/docs/latest/commands/info/
+      - https://redis.io/docs/latest/develop/reference/eviction/
+  - id: redis-030
+    level: senior
+    type: multiple
+    text: У Redis 8 задано `maxmemory 4gb` з політикою `allkeys-lru`, до master підключено кілька replica, а записи часто ідуть пачками. Які твердження про облік пам'яті правильні?
+    text_en: In Redis 8 `maxmemory 4gb` is set with the `allkeys-lru` policy, several replicas are attached to the master, and writes often arrive in bursts. Which statements about memory accounting are correct?
+    options:
+      - text: Буфери, у яких чекають записи для replica та AOF, не входять до суми, яку порівнюють із `maxmemory`
+        text_en: The buffers holding writes waiting for replicas and the AOF are not part of the total compared with `maxmemory`
+        correct: true
+      - text: Витіснення саме породжує команди `DEL` для replica, тож їх облік у ліміті міг би запускати каскад витіснень
+        text_en: Eviction itself produces `DEL` commands for replicas, so counting them in the limit could cascade evictions
+        correct: true
+      - text: Процес Redis може займати на хості більше 4 ГБ, тому `maxmemory` треба ставити з запасом нижче за наявну RAM
+        text_en: The process can occupy over 4 GB on the host, so set `maxmemory` with headroom below available RAM
+        correct: true
+      - text: Redis зменшує `maxmemory` на розмір буферів replica, тому ліміт для даних завжди менший за 4 ГБ
+        text_en: Redis lowers `maxmemory` by the size of the replica buffers, so the limit for data is always below 4 GB
+      - text: Коли буфери replica ростуть, Redis автоматично витісняє ключі, щоб звільнити для них місце, навіть коли дані під лімітом
+        text_en: When replica buffers grow, Redis automatically evicts keys to free room for them, even if data is under the limit
+    explanation: >
+      Документація прямо виключає буфери реплікації та AOF із суми для `maxmemory`, бо витіснення генерує оновлення, що самі потрапляють у ці буфери. Тому реальне споживання процесу вище за ліміт, а запас на хості (разом із фрагментацією й fork) обов'язковий. Ліміт при цьому не змінюється й не завдає витіснень через буфери.
+    explanation_en: >
+      The documentation explicitly excludes replication and AOF buffers from the total used for `maxmemory`, because evictions generate updates that land in those very buffers. So real process usage exceeds the limit, and headroom on the host (along with fragmentation and fork) is required. The limit itself does not change and buffers do not cause evictions.
+    sources:
+      - https://redis.io/docs/latest/develop/reference/eviction/
+  - id: redis-031
+    level: senior
+    type: single
+    text: Скрипт нижче виконується на master Redis 8 командою `EVAL` (з `appendonly yes` і однією replica). Що буде в ключі `ts` на replica й після відновлення master з AOF?
+    text_en: The script below runs on a Redis 8 master via `EVAL` (with `appendonly yes` and one replica). What will key `ts` hold on the replica and after the master is restored from the AOF?
+    code:
+      lang: lua
+      source: |
+        -- EVAL on the master
+        local t = redis.call('TIME')
+        redis.call('SET', 'ts', t[1] .. '.' .. t[2])
+        return 1
+    options:
+      - text: Те саме значення, що обчислив master, бо реплікуються й пишуться в AOF записи скрипта, а не його код
+        text_en: The same value the master computed, because the script's writes, not its code, are replicated and logged to the AOF
+        correct: true
+      - text: Власні значення часу, бо replica і відновлений master виконають скрипт знову й візьмуть свій власний `TIME`
+        text_en: Their own time values, because the replica and the restored master will run the script again and read their own `TIME`
+      - text: Нічого, бо Redis відхиляє недетермінований скрипт із `TIME` і не передає його записи далі
+        text_en: Nothing, because Redis rejects a non-deterministic script using `TIME` and does not propagate its writes
+      - text: Старе значення, бо записи зі скрипта потрапляють у replica та AOF лише після окремого `EXEC`
+        text_en: The old value, because writes from a script reach replicas and the AOF only after a separate `EXEC`
+    explanation: >
+      Redis реплікує ефекти скрипта: на replica й в AOF потрапляють самі команди запису з уже обчисленими аргументами (тут `SET ts <value>`), загорнуті в транзакцію. Тому недетермінованість `TIME` чи випадкових чисел не розводить дані. Відтворення коду скрипта дало б різні значення, але Redis так не робить.
+    explanation_en: >
+      Redis replicates the effects of a script: the replica and the AOF receive the write commands themselves with arguments already computed (here `SET ts <value>`), wrapped in a transaction. So non-determinism of `TIME` or random numbers does not make the datasets diverge. Replaying the script source would give different values, but Redis does not do that.
+    sources:
+      - https://redis.io/docs/latest/develop/programmability/eval-intro/#script-replication
+  - id: redis-032
+    level: senior
+    type: single
+    text: "Redis 8 Cluster із шести master обслуговує чат: тисячі каналів, до 100 тисяч повідомлень за секунду через `PUBLISH`, підписники (`SUBSCRIBE`) розкидані по всіх вузлах. Навантаження на шину кластера й CPU росте на кожному вузлі, а додавання нових shard не допомагає. Що правильно?"
+    text_en: "A six-master Redis 8 Cluster serves a chat: thousands of channels, up to 100 thousand messages per second via `PUBLISH`, with subscribers (`SUBSCRIBE`) spread across all nodes. Load on the cluster bus and CPU grows on every node, and adding shards does not help. What is correct?"
+    options:
+      - text: "Перейти на sharded Pub/Sub (`SPUBLISH`, `SSUBSCRIBE`): повідомлення лишається в shard слота каналу, а клієнти підписуються на вузли цього shard"
+        text_en: "Switch to sharded Pub/Sub (`SPUBLISH`, `SSUBSCRIBE`): a message stays within the shard of the channel's slot, and clients subscribe to nodes of that shard"
+        correct: true
+      - text: "Підписати всіх клієнтів на один вузол: тоді `PUBLISH` перестане розсилати повідомлення на інші вузли кластера й навантаження спаде"
+        text_en: "Subscribe all clients to a single node: then `PUBLISH` stops sending messages to the other nodes of the cluster and the load drops"
+      - text: "Додати до назв каналів hash tag: канали з однаковим тегом потрапляють в один слот, і звичайний `PUBLISH` поширюється лише в shard цього слота, а не по всьому кластеру"
+        text_en: "Add a hash tag to the channel names: channels with the same tag land in one slot, and a plain `PUBLISH` propagates only within the shard of that slot, not across the whole cluster"
+      - text: "Збільшити `cluster-node-timeout`, щоб шина кластера рідше пересилала повідомлення між вузлами й вузли менше навантажувались"
+        text_en: "Raise `cluster-node-timeout` so that the cluster bus forwards messages between nodes less often and nodes get less loaded"
+    explanation: >
+      Звичайний `PUBLISH` у Cluster розсилається на всі вузли незалежно від того, де підписники, тож додаткові shard лише збільшують шинний трафік. У sharded Pub/Sub канал відображається на слот так само, як ключ, повідомлення пересилається тільки вузлам його shard (master і replica), і навантаження масштабується додаванням shard. Ціна: клієнт мусить підписуватися на вузол цього shard, а один `SSUBSCRIBE` приймає лише канали одного слота.
+    explanation_en: >
+      A plain `PUBLISH` in a Cluster is broadcast to all nodes regardless of where the subscribers are, so extra shards only add bus traffic. In sharded Pub/Sub a channel maps to a slot just like a key, the message is forwarded only to the nodes of its shard (master and replicas), and the load scales by adding shards. The price: a client has to subscribe on a node of that shard, and a single `SSUBSCRIBE` accepts only channels of one slot.
+    sources:
+      - https://redis.io/docs/latest/develop/pubsub/#sharded-pubsub
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#publishsubscribe
+  - id: redis-033
+    level: senior
+    type: single
+    text: Задача бере замок через `SET lock:job NX PX 10000`, а потім пише в зовнішнє сховище. Процес A зупиняється на 15 с (пауза збирача сміття), замок спливає, процес B бере його й пише, потім прокидається A і теж пише. Що справді захищає сховище?
+    text_en: A job takes a lock via `SET lock:job NX PX 10000` and then writes to an external store. Process A freezes for 15 s (a garbage-collector pause), the lock expires, process B takes it and writes, then A wakes up and writes too. What actually protects the store?
+    options:
+      - text: Монотонний fencing token, виданий із замком, який сховище перевіряє й відхиляє запис із меншим значенням
+        text_en: A monotonic fencing token issued with the lock, which the store checks and rejects a write carrying a smaller value
+        correct: true
+      - text: Перевірка `GET lock:job` на належність замка поточному процесові безпосередньо перед записом у сховище
+        text_en: A `GET lock:job` check that the current process owns the lock, made immediately before the write to the store
+      - text: Замок на п'яти незалежних інстансах Redis (Redlock), бо більшість голосів виключає два власники
+        text_en: A lock across five independent Redis instances (Redlock), since a majority of votes rules out two owners
+      - text: Збільшення TTL замка до 10 хвилин, щоб пауза процесу не могла вичерпати час замка
+        text_en: Raising the lock TTL to 10 minutes so that a process pause cannot exhaust the lock lifetime
+    explanation: >
+      Між перевіркою замка й записом процес знову може зупинитися, тож `GET` лише переносить гонку. Redlock чи довший TTL не обмежують тривалість паузи, а замок за TTL не живе, поки процес працює. Документація радить fencing token: сховище саме відкидає записи зі застарілим токеном.
+    explanation_en: >
+      Between the check and the write the process can pause again, so `GET` merely moves the race. Redlock or a longer TTL does not bound the duration of a pause, and a TTL-based lock is not retained while the process is alive. The documentation recommends fencing tokens: the store itself rejects writes with a stale token.
+    sources:
+      - https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+  - id: redis-034
+    level: senior
+    type: single
+    text: Група `workers` читає стрім `orders`, а список PEL не зменшується. Воркери кожні кілька хвилин падають, а `XAUTOCLAIM` віддає те саме повідомлення наступному. Який підхід описує документація Redis?
+    text_en: The `workers` group reads the `orders` stream and its PEL does not shrink. Workers crash every few minutes, and `XAUTOCLAIM` hands the same message to the next one. Which approach does the Redis documentation describe?
+    code:
+      lang: text
+      source: |
+        127.0.0.1:6379> XPENDING orders workers - + 10
+        1) 1) "1733100000000-0"
+           2) "worker-3"
+           3) (integer) 120000
+           4) (integer) 47
+    options:
+      - text: Після порога лічильника доставок з `XPENDING` перенести повідомлення в окремий стрім і підтвердити оригінал
+        text_en: After a threshold on the `XPENDING` delivery counter, move the message to another stream and ack the original
+        correct: true
+      - text: Збільшити `min-idle-time` в `XAUTOCLAIM`, щоб воркери рідше підхоплювали це повідомлення й швидше відновлювалися
+        text_en: Raise `min-idle-time` in `XAUTOCLAIM` so that workers pick this message up less often and recover faster
+      - text: Видалити consumer group і створити її знову, щоб PEL очистився від усіх повідомлень
+        text_en: Delete the consumer group and create it again so that the PEL is cleared of all messages
+      - text: Залишити як є, бо Redis сам перенесе повідомлення в dead-letter стрім після ліміту доставок
+        text_en: Leave it as is, because Redis itself moves the message to a dead-letter stream after a delivery limit
+    explanation: >
+      Redis не має вбудованої черги відкинутих повідомлень, але рахує доставки кожного запису в PEL: четверте поле виводу `XPENDING` (тут 47). Документація пропонує вибрати поріг і після нього класти повідомлення в інший стрім та сповіщати адміністратора. Довший `min-idle-time` лише відтермінує цикл, а перестворення групи втратить стан усіх споживачів.
+    explanation_en: >
+      Redis has no built-in dead-letter queue, but it counts the deliveries of every PEL entry: the fourth field of the `XPENDING` output (here 47). The documentation suggests choosing a threshold and past it putting the message into another stream and notifying an administrator. A longer `min-idle-time` only postpones the loop, and recreating the group loses the state of all consumers.
+    sources:
+      - https://redis.io/docs/latest/develop/data-types/streams/#claiming-and-the-delivery-counter
+      - https://redis.io/docs/latest/commands/xpending/
+  - id: redis-035
+    level: senior
+    type: multiple
+    text: Сервіс завантажує в Redis 8 мільйон ключів одним pipeline, а потім читає відповіді; Redis працює з `maxmemory`, налаштуваннями клієнтів за замовчуванням і без `maxmemory-clients`. Які твердження правильні?
+    text_en: A service loads a million keys into Redis 8 with a single pipeline and only then reads the replies; Redis runs with `maxmemory`, default client settings and without `maxmemory-clients`. Which statements are correct?
+    options:
+      - text: Доки клієнт не прочитав відповіді, сервер тримає їх у пам'яті буфера виводу цього з'єднання
+        text_en: Until the client reads the replies, the server keeps them in the output buffer memory of that connection
+        correct: true
+      - text: Звичайних клієнтів за замовчуванням не відключають за розмір буфера виводу, тож він може рости до вичерпання RAM
+        text_en: Normal clients are not disconnected by default for output buffer size, so it can grow until RAM runs out
+        correct: true
+      - text: Пакети приблизно по 10 тисяч команд із читанням відповідей майже не сповільнюють завантаження, але обмежують пам'ять
+        text_en: Batches of roughly 10 thousand commands with replies read in between hardly slow the load but bound the memory
+        correct: true
+      - text: Pipeline виконується як транзакція, тому відповіді віддаються разом лише після успішного завершення всіх команд
+        text_en: A pipeline runs as a transaction, so replies are returned together only after every command succeeds
+      - text: Redis обмежує буфер виводу звичайного клієнта 256 МБ, а далі переходить у режим, що відкидає відповіді
+        text_en: Redis caps a normal client's output buffer at 256 MB and beyond that switches to a mode that drops replies
+    explanation: >
+      Pipelining лише групує команди в мережі, без атомарності, і сервер змушений ставити відповіді в чергу. Для звичайних клієнтів ліміт буфера виводу за замовчуванням нульовий (обмеження 256 МБ стосується replica), тому ризикують сервером. Документація радить пакети близько 10 тисяч команд.
+    explanation_en: >
+      Pipelining only groups commands on the network without atomicity, and the server is forced to queue the replies. For normal clients the default output buffer limit is zero (the 256 MB figure applies to replicas), so the server is what is at risk. The documentation recommends batches of about 10 thousand commands.
+    sources:
+      - https://redis.io/docs/latest/develop/using-commands/pipelining/
+      - https://redis.io/docs/latest/develop/reference/clients/#output-buffer-limits
+  - id: redis-036
+    level: senior
+    type: single
+    text: "У Redis 8 клієнти читають із replica R, а master M на кілька хвилин завис. Ключі встановлено з `EX 2`, і їхній термін давно минув. Нижче вивід на R. Що він означає і що буде з цими ключами, коли Sentinel підвищить R до master?"
+    text_en: "In Redis 8 clients read from replica R while master M froze for several minutes. The keys were set with `EX 2` and their time is long up. Below is the output on R. What does it mean and what happens to these keys when Sentinel promotes R to master?"
+    code:
+      lang: text
+      source: |
+        # on replica R, master M is frozen; the keys were set with EX 2
+        127.0.0.1:6380> GET session:1
+        (nil)
+        127.0.0.1:6380> DBSIZE
+        (integer) 3000000
+        127.0.0.1:6380> INFO keyspace
+        db0:keys=3000000,expires=3000000,avg_ttl=0
+    options:
+      - text: "R приховує логічно прострочені ключі від читання, але сама не видаляє їх: вони лишаються в `DBSIZE` і пам'яті, доки R не стане master"
+        text_en: "R hides logically expired keys from reads but does not delete them: they stay in `DBSIZE` and memory until R becomes a master"
+        correct: true
+      - text: "R видаляє прострочені ключі за власним годинником, а `DBSIZE` й `INFO keyspace` показують лише застарілу статистику, яку оновить master"
+        text_en: "R deletes expired keys by its own clock, and `DBSIZE` and `INFO keyspace` merely show stale statistics that the master will refresh"
+      - text: "Ключі лишаться в R назавжди: їх видаляє лише `DEL` від master, а після підвищення R такі `DEL` уже ніхто не надішле"
+        text_en: "The keys stay in R forever: only a `DEL` from the master removes them, and after R's promotion nobody will send such a `DEL` any more"
+      - text: "`(nil)` з'явився лише тому, що R відхиляє читання, доки зв'язок із master не відновиться, тому дані на R насправді актуальні"
+        text_en: "`(nil)` appeared only because R rejects reads until the link to the master is restored, so the data on R is actually up to date"
+    explanation: >
+      Replica не видаляє ключі сама: вона чекає на `DEL` від master. Через це прострочені ключі можуть лишатися в пам'яті, і лише для читань replica за власним годинником повідомляє, що ключа немає. Вони враховуються в `DBSIZE` і `INFO keyspace`. Підвищена до master replica починає видаляти прострочені ключі самостійно.
+    explanation_en: >
+      A replica does not delete keys itself: it waits for a `DEL` from the master. So expired keys may stay in memory, and only for reads does the replica use its own clock to report that the key does not exist. They are still counted in `DBSIZE` and `INFO keyspace`. A replica promoted to master starts deleting expired keys on its own.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/replication/#how-redis-replication-deals-with-expires-on-keys

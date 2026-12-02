@@ -566,3 +566,332 @@ questions:
     explanation_en: "Zone ranges can only use shard key fields (a prefix for a compound key), so `region` has to lead the key. Read preference tags affect reads only, and a hash neither preserves value order nor maps to a zone."
     sources:
       - https://www.mongodb.com/docs/manual/core/zone-sharding/
+  - id: mongodb-025
+    level: senior
+    type: single
+    text: "Колекція `orders` містить документ `{ _id: 1, items: [ { sku: \"a\", qty: 1 }, { sku: \"b\", qty: 9 } ] }` та індекс `{ \"items.sku\": 1, \"items.qty\": 1 }` (MongoDB 9.0). Що правильно про ці два запити?"
+    text_en: "The `orders` collection holds `{ _id: 1, items: [ { sku: \"a\", qty: 1 }, { sku: \"b\", qty: 9 } ] }` and the index `{ \"items.sku\": 1, \"items.qty\": 1 }` (MongoDB 9.0). Which statement about these two queries is correct?"
+    code:
+      lang: javascript
+      source: |
+        // Q1
+        db.orders.find({ "items.sku": "a", "items.qty": { $gte: 5 } })
+
+        // Q2
+        db.orders.find({ items: { $elemMatch: { sku: "a", qty: { $gte: 5 } } } })
+    options:
+      - text: "Q1 поверне документ (умови виконують різні елементи), межі `items.qty` лишаться `[MinKey, MaxKey]`; Q2 його не поверне, і межі обох полів об'єднаються"
+        text_en: "Q1 returns the document because the conditions may match different elements, and the bounds on `items.qty` stay `[MinKey, MaxKey]`; Q2 does not return it, and the bounds of both fields are combined"
+        correct: true
+      - text: "Обидва запити поверне документ, бо в масиві є і `sku: \"a\"`, і елемент із `qty ≥ 5`; `$elemMatch` лише змінює порядок перевірки умов"
+        text_en: "Both queries return the document because the array has both `sku: \"a\"` and an element with `qty ≥ 5`; `$elemMatch` only changes the order the conditions are checked in"
+      - text: "Жоден запит не поверне документ: Q1 так само вимагає, щоб `sku: \"a\"` і `qty ≥ 5` належали одному елементу масиву"
+        text_en: "Neither query returns the document: Q1 likewise requires `sku: \"a\"` and `qty ≥ 5` to belong to the same array element"
+      - text: "Q1 не зможе скористатися індексом і виконає `COLLSCAN`, бо multikey-індекс допускає лише одне поле з масиву"
+        text_en: "Q1 cannot use the index and runs a `COLLSCAN`, because a multikey index allows only one field from an array"
+    explanation: "Без `$elemMatch` кожна умова незалежно шукає свій елемент: `a` має `qty` 1, а `b` — 9, тож Q1 збігається, і для `items.qty` індекс не може звузити межі. `$elemMatch` вимагає один елемент для обох умов і дозволяє об'єднати межі. Складений multikey-індекс на полях одного масиву допустимий."
+    explanation_en: "Without `$elemMatch` each condition looks for its own element: `a` has `qty` 1 and `b` has 9, so Q1 matches and the index cannot narrow the bounds on `items.qty`. `$elemMatch` requires one element for both conditions and lets the bounds be combined. A compound multikey index on fields of one array is allowed."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/multikey-index-bounds/#compound-bounds-of-multiple-fields-from-the-same-array
+  - id: mongodb-026
+    level: senior
+    type: single
+    text: "Replica set із primary, secondary й arbiter (MongoDB 9.0); secondary вимкнено на обслуговування. Виклик нижче через 5 секунд завершується помилкою write concern. Що відомо про документ `o-17`?"
+    text_en: "A replica set with a primary, a secondary and an arbiter (MongoDB 9.0); the secondary is down for maintenance. The call below ends with a write concern error after 5 seconds. What is known about the document `o-17`?"
+    code:
+      lang: javascript
+      source: |
+        db.orders.insertOne(
+          { _id: "o-17", total: 40 },
+          { writeConcern: { w: "majority", wtimeout: 5000 } }
+        )
+        // MongoServerError: waiting for replication timed out (WriteConcernTimeout)
+    options:
+      - text: "Вставку застосовано на primary, і вона не скасована: `wtimeout` лише обмежує очікування підтвердження, тож повтор із тим самим `_id` дасть duplicate key"
+        text_en: "The insert is applied on the primary and not undone: `wtimeout` only limits the wait for acknowledgment, so a retry with the same `_id` gives a duplicate key error"
+        correct: true
+      - text: "Вставку скасовано: після `wtimeout` primary сам відкочує запис, який не підтвердила більшість, тож безпечно повторити виклик"
+        text_en: "The insert is cancelled: after `wtimeout` the primary rolls back a write that the majority has not acknowledged, so repeating the call is safe"
+      - text: "Вставка стоїть у черзі й виконається, коли secondary повернеться; на primary документа поки немає, бо запис потрапляє в oplog лише після підтвердження більшості"
+        text_en: "The insert waits in a queue and runs when the secondary returns; the primary does not hold the document yet, because a write reaches the oplog only after the majority acknowledges it"
+      - text: "Драйвер уже повторив вставку через retryable writes, тому помилка означає лише збій підтвердження, а документ збережений двічі під різними `_id`"
+        text_en: "The driver already retried the insert through retryable writes, so the error only reflects a failed acknowledgment, and the document is stored twice under different `_id` values"
+    explanation: "Write concern описує лише підтвердження, а не відкат: запис на primary уже зроблено, `wtimeout` перериває очікування, а документ далі або реплікується, або може зникнути при failover. Тому повтор вставки з тим самим `_id` дасть duplicate key, і обробка помилки має бути ідемпотентною."
+    explanation_en: "Write concern only describes acknowledgment, not rollback: the write is already applied on the primary, `wtimeout` just ends the wait, and the document then either replicates or can be lost at a failover. So repeating the insert with the same `_id` gives a duplicate key error, and the error handling has to be idempotent."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/write-concern/#wtimeout
+  - id: mongodb-027
+    level: senior
+    type: single
+    text: "Сервіс розподіленого замка зберігає документ `{ _id: \"leader\", owner: \"node-3\" }` у replica set із трьох вузлів з даними. Під час мережевого розділу старий primary ще не пішов у відставку, а новий primary з іншого боку вже записав `owner: \"node-5\"` з `w: majority`. Яке читання власника не поверне застарілого `node-3`?"
+    text_en: "A distributed-lock service stores `{ _id: \"leader\", owner: \"node-3\" }` in a replica set of three data-bearing nodes. During a network partition the old primary has not stepped down yet, while the new primary on the other side has already written `owner: \"node-5\"` with `w: majority`. Which read of the owner never returns the stale `node-3`?"
+    options:
+      - text: "Читання на primary з read concern `linearizable`, фільтром за `_id` і `maxTimeMS`: без доступу до більшості воно завершиться помилкою, а не старим значенням"
+        text_en: "A read on the primary with read concern `linearizable`, a filter on `_id` and `maxTimeMS`: without access to the majority it ends with an error rather than the old value"
+        correct: true
+      - text: "Читання на primary з read concern `majority`: воно повертає лише підтверджені більшістю дані, тож старий primary не віддасть значення, яке вже замінили"
+        text_en: "A read on the primary with read concern `majority`: it returns only majority-committed data, so the old primary will not return a value that has already been replaced"
+      - text: "Читання з read concern `local` і read preference `primaryPreferred`: драйвер вибере вузол, який бачить найсвіжіше значення `owner`"
+        text_en: "A read with read concern `local` and read preference `primaryPreferred`: the driver picks the node that sees the freshest `owner` value"
+      - text: "Читання з read concern `linearizable` усередині каузально узгодженої сесії: сесія гарантує порядок, а `linearizable` додає перевірку більшістю"
+        text_en: "A read with read concern `linearizable` inside a causally consistent session: the session guarantees ordering and `linearizable` adds the majority check"
+    explanation: "`majority` дає останній знімок, підтверджений більшістю, який знає цей вузол, тож ізольований старий primary ще віддасть `node-3`. `linearizable` змушує primary підтвердити своє лідерство записом із більшістю, тому без більшості стоїть до `maxTimeMS`. Він не працює в каузально узгоджених сесіях і транзакціях, а гарантія стосується фільтра, що вибирає один документ."
+    explanation_en: "`majority` returns the latest majority-committed snapshot this node knows, so the isolated old primary can still return `node-3`. `linearizable` makes the primary confirm its leadership with a majority write, so without a majority it waits until `maxTimeMS`. It is unavailable in causally consistent sessions and transactions, and the guarantee applies to a filter that selects a single document."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/read-concern-linearizable/
+      - https://www.mongodb.com/docs/manual/reference/read-concern/
+  - id: mongodb-028
+    level: senior
+    type: single
+    text: "У графіку чергувань має лишатися хоча б один лікар з `onCall: true`; у колекції `doc` обидва документи, `alice` і `bob`, мають `onCall: true`. Два сеанси на replica set (MongoDB 9.0) виконують код нижче одночасно. Що буде після двох комітів?"
+    text_en: "A duty roster must always keep at least one doctor with `onCall: true`; in the `doc` collection both documents, `alice` and `bob`, have `onCall: true`. Two sessions on a replica set (MongoDB 9.0) run the code below at the same time. What happens after both commits?"
+    code:
+      lang: javascript
+      source: |
+        const opts = { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } }
+        s1.startTransaction(opts)
+        s2.startTransaction(opts)
+
+        if (c1.countDocuments({ onCall: true }) > 1)
+          c1.updateOne({ _id: "alice" }, { $set: { onCall: false } })
+        if (c2.countDocuments({ onCall: true }) > 1)
+          c2.updateOne({ _id: "bob" }, { $set: { onCall: false } })
+
+        s1.commitTransaction()
+        s2.commitTransaction()
+    options:
+      - text: "Обидва коміти вдаються, і `onCall: true` не лишається ні в кого: конфлікт записів виникає лише за зміни того самого документа, а прочитане не відстежується"
+        text_en: "Both commits succeed and nobody keeps `onCall: true`: a write conflict arises only when the same document is modified, and reads are not tracked"
+        correct: true
+      - text: "Другий `commitTransaction` падає з `WriteConflict`, бо snapshot-ізоляція перевіряє, чи змінилося те, що прочитав `countDocuments`"
+        text_en: "The second `commitTransaction` fails with `WriteConflict`, because snapshot isolation checks whether what `countDocuments` read has changed"
+      - text: "Другий `updateOne` чекає на блокування, доки перший сеанс не закоммітиться, а потім бачить зміну `alice`, тому умова `> 1` не виконується"
+        text_en: "The second `updateOne` waits for a lock until the first session commits, then sees the change to `alice`, so the `> 1` condition is no longer met"
+      - text: "Обидва коміти вдаються, але комбінація `snapshot` і `w: majority` робить виконання серіалізованим, тож лікар лишається рівно один"
+        text_en: "Both commits succeed, but the combination of `snapshot` and `w: majority` makes execution serializable, so exactly one doctor remains"
+    explanation: "Це write skew: транзакції читають однаковий знімок, а пишуть різні документи, тож конфлікту записів немає. Захистити інваріант можна, якщо обидві транзакції змінюють спільний документ (наприклад, лічильник), тоді одна отримає `WriteConflict`."
+    explanation_en: "This is write skew: both transactions read the same snapshot and write different documents, so there is no write conflict. The invariant can be protected if both transactions modify a shared document (for example a counter), and then one of them gets a `WriteConflict`."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/transactions-production-consideration/#in-progress-transactions-and-write-conflicts
+      - https://www.mongodb.com/company/blog/engineering/formal-methods-beyond-correctness-isolation-permissiveness-distributed-transactions
+  - id: mongodb-029
+    level: senior
+    type: multiple
+    text: "Колекція `orders` шардована за `{ customerId: 1, orderId: 1 }` на 8 шардах, а на `orderId` є ще й окремий індекс. Служба підтримки шукає замовлення за `orderId`, і латентність росте з кожним новим шардом. Які твердження про маршрутизацію `mongos` для запитів нижче правильні?"
+    text_en: "The `orders` collection is sharded by `{ customerId: 1, orderId: 1 }` across 8 shards, and `orderId` also has its own separate index. Support looks orders up by `orderId`, and latency grows with every new shard. Which statements about `mongos` routing for the queries below are correct?"
+    code:
+      lang: javascript
+      source: |
+        db.orders.find({ customerId: 7 })                                  // (a)
+        db.orders.find({ customerId: 7, orderId: 207 })                    // (b)
+        db.orders.find({ orderId: 207 }).limit(1)                          // (c)
+        db.orders.find({ orderId: 207, customerId: { $exists: true } })    // (d)
+    options:
+      - text: "(a) іде лише на шарди, що володіють діапазоном `customerId: 7`, бо `customerId` є префіксом ключа шардування"
+        text_en: "(a) goes only to the shards that own the range of `customerId: 7`, because `customerId` is a prefix of the shard key"
+        correct: true
+      - text: "(b) містить повний ключ шардування, тому `mongos` цілиться в один шард"
+        text_en: "(b) contains the full shard key, so `mongos` targets a single shard"
+        correct: true
+      - text: "(c) іде на всі шарди попри `limit(1)`, а індекс за `orderId` пришвидшує пошук усередині шарда, але не маршрутизацію"
+        text_en: "(c) goes to all shards despite `limit(1)`, and the `orderId` index speeds up the search inside a shard but not the routing"
+        correct: true
+      - text: "(d) цілиться в один шард, бо поле `customerId` згадано у фільтрі, хоч і без конкретного значення"
+        text_en: "(d) targets a single shard, because the `customerId` field is mentioned in the filter, even without a specific value"
+      - text: "Окремий індекс за `orderId` дозволяє `mongos` спрямувати (c) на один шард, тож проблема лише в застарілій статистиці"
+        text_en: "The separate `orderId` index lets `mongos` route (c) to a single shard, so the problem is only stale statistics"
+    explanation: >
+      `mongos` цілиться лише за повним ключем шардування або його префіксом: `orderId` — другий компонент, тож (c) і (d) розсилаються на всі шарди, а `limit(1)` розсилання не зупиняє. Окремий індекс прискорює пошук усередині шарда, але маршрутизацію не змінює. `$exists` не є рівністю, тому `customerId` у (d) набір шардів не звужує.
+    explanation_en: >
+      `mongos` targets only by the full shard key or its prefix: `orderId` is the second component, so (c) and (d) are broadcast to all shards, and `limit(1)` does not stop the broadcast. A separate index speeds up the search inside a shard but does not change the routing. `$exists` is not an equality, so `customerId` in (d) does not narrow the set of shards.
+    sources:
+      - https://www.mongodb.com/docs/manual/core/sharded-cluster-query-router/#broadcast-operations
+  - id: mongodb-030
+    level: senior
+    type: single
+    text: "Колекція `events` шардована за `{ country: 1 }`, і 70 % документів мають `country: \"UA\"`. Чанк із цим значенням позначено як `jumbo`, а `shardA` переповнений. Яка дія усуває причину без перерозподілу всіх даних одразу?"
+    text_en: "The `events` collection is sharded by `{ country: 1 }`, and 70% of documents have `country: \"UA\"`. The chunk with that value is flagged `jumbo` and `shardA` is overfull. Which action removes the cause without redistributing all the data at once?"
+    code:
+      lang: javascript
+      source: |
+        db.getSiblingDB("config").chunks.find({ jumbo: true })
+        // { min: { country: "UA" }, max: { country: "UB" }, shard: "shardA", jumbo: true, ... }
+    options:
+      - text: "`refineCollectionShardKey` до `{ country: 1, _id: 1 }`: суфікс збільшує кардинальність, чанк знову можна ділити, а дані одразу не переміщуються"
+        text_en: "`refineCollectionShardKey` to `{ country: 1, _id: 1 }`: the suffix raises cardinality, so the chunk can be split again; no data moves at once"
+        correct: true
+      - text: "`clearJumboFlag` для цього чанка: прапор блокує балансувальник, тож після його зняття чанк мігрує на наступному раунді"
+        text_en: "`clearJumboFlag` on that chunk: the flag blocks the balancer, so once it is cleared the chunk migrates in the next round"
+      - text: "Збільшити `chunkSize` до 1 ГБ: тоді чанк стане меншим за ліміт і його можна буде поділити навпіл"
+        text_en: "Raise `chunkSize` to 1 GB: the chunk then falls under the limit and can be split in half"
+      - text: "`moveChunk` з `forceJumbo: true` на `shardB`: після міграції чанк автоматично розділиться навпіл, і навантаження вирівняється"
+        text_en: "`moveChunk` with `forceJumbo: true` to `shardB`: after the migration the chunk splits in half automatically and the load evens out"
+    explanation: "Чанк, де всі документи мають однакове значення ключа, не можна поділити: у нього немає внутрішніх меж. `refineCollectionShardKey` додає суфікс до ключа, тож значення в чанку стають різними. Скидання прапора чи примусова міграція лише переміщують або приховують неподільний чанк."
+    explanation_en: "A chunk whose documents all share one key value cannot be split, because it has no internal boundaries. `refineCollectionShardKey` adds a suffix to the key so the values in the chunk become distinct. Clearing the flag or forcing a migration merely hides or moves the indivisible chunk."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/sharding-refine-a-shard-key/
+      - https://www.mongodb.com/docs/manual/reference/command/refineCollectionShardKey/
+  - id: mongodb-031
+    level: senior
+    type: multiple
+    text: "Change stream відкрито на колекції `orders`; скрипт розгортання видаляє її та створює знову (MongoDB 9.0). Які твердження правильні?"
+    text_en: "A change stream is open on the `orders` collection; a deployment script drops it and creates it again (MongoDB 9.0). Which statements are correct?"
+    options:
+      - text: "Потік віддасть подію `drop`, потім подію `invalidate` і після неї закриється сам"
+        text_en: "The stream delivers a `drop` event, then an `invalidate` event, and closes itself right after"
+        correct: true
+      - text: "Відкрити потік заново через `resumeAfter` із токеном події `invalidate` не вдасться: сервер поверне помилку"
+        text_en: "Reopening the stream through `resumeAfter` with the `invalidate` event token fails: the server returns an error"
+        correct: true
+      - text: "`startAfter` із токеном події `invalidate` відкриє новий потік і продовжить доставку подій"
+        text_en: "`startAfter` with the `invalidate` event token opens a new stream and keeps delivering events"
+        correct: true
+      - text: "Потік на всю базу (`db.watch()`) теж закриється подією `invalidate` після видалення колекції"
+        text_en: "A database-wide stream (`db.watch()`) also closes with an `invalidate` event after one collection is dropped"
+      - text: "Старий потік після повторного створення колекції далі отримує вставки в нову без дій застосунку"
+        text_en: "After the collection is recreated, the old stream keeps receiving inserts into the new one with no application action"
+    explanation: "Видалення чи перейменування колекції, на якій відкрито потік, завершується `invalidate` і закриттям. `resumeAfter` після нього заборонено, а `startAfter` створює новий потік. Потік рівня бази лишається відкритим, бо видалення однієї колекції не знищує самої бази."
+    explanation_en: "Dropping or renaming the watched collection ends with `invalidate` and the stream closes. `resumeAfter` is not allowed after it, while `startAfter` creates a new stream. A database-level stream stays open, because dropping one collection does not destroy the database itself."
+    sources:
+      - https://www.mongodb.com/docs/manual/changestreams/#resume-a-change-stream
+      - https://www.mongodb.com/docs/manual/reference/change-events/invalidate/
+  - id: mongodb-032
+    level: senior
+    type: multiple
+    text: "Replica set складається з primary, secondary й arbiter (MongoDB 9.0). Secondary вимкнули на обслуговування. Які твердження правильні?"
+    text_en: "A replica set consists of a primary, a secondary and an arbiter (MongoDB 9.0). The secondary is shut down for maintenance. Which statements are correct?"
+    options:
+      - text: "Запис із `w: \"majority\"` не підтвердиться: без `wtimeout` він чекатиме, поки secondary не повернеться"
+        text_en: "A write with `w: \"majority\"` is not acknowledged: without `wtimeout` it waits until the secondary returns"
+        correct: true
+      - text: "Записи з `w: 1` проходять, але читання з read concern `majority` не бачить їх, доки secondary не повернеться"
+        text_en: "Writes with `w: 1` succeed, but reads with read concern `majority` do not see them until the secondary returns"
+        correct: true
+      - text: "Primary лишається primary, бо більшість голосів (primary й arbiter) збереглася"
+        text_en: "The primary stays primary, because the majority of votes (primary and arbiter) is intact"
+        correct: true
+      - text: "Arbiter підтверджує запис, тож `w: \"majority\"` завершується підтвердженням primary й arbiter"
+        text_en: "The arbiter acknowledges the write, so `w: \"majority\"` completes with acknowledgment from the primary and the arbiter"
+      - text: "Додавання другого arbiter відновить роботу `w: \"majority\"`, бо більшість стане три з чотирьох"
+        text_en: "Adding a second arbiter restores `w: \"majority\"`, because the majority becomes three of four"
+    explanation: "Arbiter голосує на виборах, але даних не зберігає й записів не підтверджує, тому `w: majority` вимагає підтвердження від secondary. Точка підтвердження більшістю не рухається, і читання `majority` застрягає на старому знімку. Кілька arbiter підривають надійність `majority`."
+    explanation_en: "An arbiter votes in elections but holds no data and acknowledges no writes, so `w: majority` needs the secondary's acknowledgment. The majority commit point does not advance, and `majority` reads stay on an old snapshot. Multiple arbiters undermine the reliability of `majority`."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/replica-set-arbiter/
+      - https://www.mongodb.com/docs/manual/reference/read-concern-majority/
+  - id: mongodb-033
+    level: senior
+    type: single
+    text: "Replica set із primary, secondary й arbiter (MongoDB 9.0); secondary вимкнено на добу. На primary запускають `createIndex` на великій колекції з типовими налаштуваннями. Що відбувається?"
+    text_en: "A replica set with a primary, a secondary and an arbiter (MongoDB 9.0); the secondary has been down for a day. On the primary, `createIndex` is started on a large collection with default settings. What happens?"
+    code:
+      lang: javascript
+      source: |
+        db.events.createIndex({ createdAt: 1 })
+        // the call does not return; db.currentOp() shows it still running
+    options:
+      - text: "Побудова на primary йде, але фіксація чекає на всі data-bearing вузли з голосом (`votingMembers`); arbiter індексу не будує, тож виклик висне, запити індекс не використовують"
+        text_en: "The build on the primary runs, but the commit waits for all data-bearing voting nodes (`votingMembers`); an arbiter builds no index, so the call hangs and queries do not use the index"
+        correct: true
+      - text: "Primary завершує побудову сам, бо arbiter входить у кворум, і індекс одразу доступний запитам; secondary добудує його після повернення в мережу"
+        text_en: "The primary finishes the build on its own because the arbiter counts toward the quorum, and the index is available to queries right away; the secondary builds it after it returns"
+      - text: "`createIndex` одразу повертає помилку, бо для запису в системний каталог не вдається забезпечити `w: majority`"
+        text_en: "`createIndex` fails at once, because `w: majority` cannot be satisfied for the write to the system catalog"
+      - text: "Індекс будується rolling-способом: primary чекає, поки secondary його добудує, але запити на primary використовують індекс уже в процесі побудови"
+        text_en: "The index is built in rolling fashion: the primary waits for the secondary to finish, but queries on the primary use the index already while it is being built"
+    explanation: "За типового `commitQuorum: votingMembers` primary фіксує побудову, лише коли всі data-bearing voting вузли готові до коміту, а arbiter їх не рахує. Якщо один із них недоступний, побудова зависає, і індекс не потрапляє в плани запитів. Вихід: повернути вузол або змінити кворум через `setIndexCommitQuorum`."
+    explanation_en: "With the default `commitQuorum: votingMembers`, the primary commits the build only when all data-bearing voting nodes are ready to commit, and the arbiter does not count. If one of them is unavailable, the build hangs and the index does not enter query plans. The way out is to bring the node back or change the quorum with `setIndexCommitQuorum`."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/command/createIndexes/
+      - https://www.mongodb.com/docs/manual/reference/command/setIndexCommitQuorum/
+  - id: mongodb-034
+    level: senior
+    type: single
+    text: "Нічна задача в одній транзакції оновлює близько трьох мільйонів документів на replica set (MongoDB 9.0, типові налаштування). Після тривалої роботи вона падає з помилкою нижче, а `withTransaction` повторює її знову й знову з тим самим результатом. Що правильно?"
+    text_en: "A nightly job updates about three million documents in a single transaction on a replica set (MongoDB 9.0, default settings). After running for a long time it fails with the error below, and `withTransaction` retries it again and again with the same result. What is correct?"
+    code:
+      lang: javascript
+      source: |
+        session.startTransaction({ readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } })
+        db.invoices.updateMany({ status: "open" }, { $set: { archived: true } }, { session })  // ~3M documents
+
+        // MongoServerError: Transaction with { txnNumber: 2 } has been aborted.
+        //   codeName: 'NoSuchTransaction', errorLabels: [ 'TransientTransactionError' ]
+    options:
+      - text: "Транзакція перевищила `transactionLifetimeLimitSeconds` і скасована цілком; повтор не допоможе, тож роботу розбивають на короткі ідемпотентні пакети"
+        text_en: "The transaction exceeded `transactionLifetimeLimitSeconds` and was aborted entirely; a retry will not help, so the work is split into short idempotent batches"
+        correct: true
+      - text: "Мітка `TransientTransactionError` означає, що всі операції вже виконано, тож достатньо повторити лише `commitTransaction`, а не всю транзакцію"
+        text_en: "The `TransientTransactionError` label means all operations have already run, so it is enough to retry only `commitTransaction` rather than the whole transaction"
+      - text: "Підняти `transactionLifetimeLimitSeconds` до години на всіх вузлах: довга транзакція не створює тиску на кеш WiredTiger, бо зміни лишаються в сесії"
+        text_en: "Raise `transactionLifetimeLimitSeconds` to an hour on all nodes: a long transaction creates no pressure on the WiredTiger cache, because the changes stay in the session"
+      - text: "Перейти на `readConcern: local`, бо саме `snapshot` обмежує транзакцію однією хвилиною, а з іншими рівнями ліміту тривалості немає"
+        text_en: "Switch to `readConcern: local`, because it is `snapshot` that limits a transaction to one minute, and other levels have no duration limit"
+    explanation: >
+      Транзакція довша за `transactionLifetimeLimitSeconds` (типово менш як хвилина) вважається простроченою й скасовується з усіма змінами. Мітка `TransientTransactionError` лише дозволяє повторити транзакцію, але та сама робота знову вийде за ліміт. Довга транзакція ще й тримає знімок і тисне на кеш WiredTiger, тому її розбивають на короткі пакети, які безпечно повторити.
+    explanation_en: >
+      A transaction longer than `transactionLifetimeLimitSeconds` (by default under a minute) is considered expired and is aborted with all its changes. The `TransientTransactionError` label only permits retrying the transaction, but the same work will exceed the limit again. A long transaction also holds a snapshot and pressures the WiredTiger cache, so it is split into short batches that are safe to retry.
+    sources:
+      - https://www.mongodb.com/docs/manual/core/transactions-production-consideration/#runtime-limit
+      - https://www.mongodb.com/docs/manual/core/transactions-production-consideration/#wiredtiger-cache
+  - id: mongodb-035
+    level: senior
+    type: multiple
+    text: "Колекція `users` шардована за `{ tenantId: 1 }` (MongoDB 9.0). Потрібно гарантувати унікальність `email` у межах тенанта. Які твердження про індекси (a), (b) і (c) нижче правильні?"
+    text_en: "The `users` collection is sharded by `{ tenantId: 1 }` (MongoDB 9.0). `email` must be unique within a tenant. Which statements about indexes (a), (b) and (c) below are correct?"
+    code:
+      lang: javascript
+      source: |
+        sh.shardCollection("app.users", { tenantId: 1 })
+
+        db.users.createIndex({ tenantId: 1, email: 1 }, { unique: true }) // (a)
+        db.users.createIndex({ email: 1 }, { unique: true })              // (b)
+        db.users.createIndex({ email: 1, tenantId: 1 }, { unique: true }) // (c)
+    options:
+      - text: "(a) створиться й забезпечить унікальність пари `tenantId` + `email` на всьому кластері"
+        text_en: "(a) is created and enforces uniqueness of the `tenantId` + `email` pair across the whole cluster"
+        correct: true
+      - text: "(b) буде відхилено, бо унікальний індекс шардованої колекції має починатися з ключа шардування"
+        text_en: "(b) is rejected, because a unique index on a sharded collection must start with the shard key"
+        correct: true
+      - text: "(c) теж буде відхилено: наявності `tenantId` серед полів замало, ключ шардування має бути префіксом індексу"
+        text_en: "(c) is rejected too: having `tenantId` among the fields is not enough, the shard key must be a prefix of the index"
+        correct: true
+      - text: "(b) створиться, але унікальність діятиме лише в межах кожного шарда окремо"
+        text_en: "(b) is created, but uniqueness will apply only within each shard separately"
+      - text: "Індекс `_id` гарантує унікальність `_id` на всьому кластері, навіть коли `_id` не входить до ключа шардування"
+        text_en: "The `_id` index guarantees `_id` uniqueness across the whole cluster even when `_id` is not part of the shard key"
+    explanation: "Кластер забезпечує унікальність між шардами лише для індексу, що збігається з ключем шардування або починається з нього. Тому (b) і (c) сервер відхиляє. Індекс `_id` без ключа шардування діє лише в межах шарда, тож застосунок має сам генерувати глобально унікальні `_id`."
+    explanation_en: "A cluster enforces uniqueness across shards only for an index equal to the shard key or starting with it. So the server rejects (b) and (c). An `_id` index without the shard key works only within a shard, so the application must generate globally unique `_id` values itself."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/index-unique/#sharded-clusters-and-unique-indexes
+      - https://www.mongodb.com/docs/manual/tutorial/maintain-uniqueness-in-sharded-clusters/
+  - id: mongodb-036
+    level: senior
+    type: single
+    text: "Replica set із primary і двома secondary (MongoDB 9.0, типові налаштування). Нічний масовий імпорт іде з `w: 1`, але його throughput на primary хвилями різко падає, хоча CPU й диск primary вільні, а обидві secondary відстають. Що відбувається?"
+    text_en: "A replica set with a primary and two secondaries (MongoDB 9.0, default settings). A nightly bulk import runs with `w: 1`, yet its throughput on the primary drops sharply in waves although the primary's CPU and disk are idle and both secondaries are lagging. What is happening?"
+    code:
+      lang: javascript
+      source: |
+        rs.printSecondaryReplicationInfo()
+        // source: mongo-2:27017
+        // { replLag: '36 secs (0.01 hrs) behind the primary ' }
+        // source: mongo-3:27017
+        // { replLag: '41 secs (0.01 hrs) behind the primary ' }
+    options:
+      - text: "Flow control: коли відставання точки majority-commit наближається до 10 с, primary видає обмежену кількість квитків на запис; шукати треба причину відставання secondary"
+        text_en: "Flow control: when the majority-commit lag approaches 10 s, the primary issues a limited number of write tickets per second; the cause to look for is the lagging secondaries"
+        correct: true
+      - text: "WiredTiger на primary упирається в ліміт брудного кешу й блокує записи; відставання secondary лише збіглося з цим за часом і причиною не є"
+        text_en: "WiredTiger on the primary hits its dirty cache limit and blocks writes; the secondaries' lag merely coincides in time and is not the cause"
+      - text: "Retryable writes повторюють кожен запис після короткого обриву з'єднання, і ці повтори з'їдають пропускну здатність primary, поки триває імпорт"
+        text_en: "Retryable writes repeat every write after a brief connection drop, and the retries eat the primary's throughput while the import runs"
+      - text: "Primary періодично робить checkpoint WiredTiger, і на час кожного checkpoint усі записи блокуються, а відставання secondary до цього непричетне"
+        text_en: "The primary periodically takes a WiredTiger checkpoint, and all writes are blocked for the duration of each checkpoint, while the secondaries' lag is unrelated to it"
+    explanation: >
+      За ввімкненого flow control primary сповільнює власні записи, щоб відставання за точкою majority-commit не перевищило `flowControlTargetLagSeconds` (типово 10 с). Лікувати треба причину відставання обох secondary, а не вимикати механізм: велике відставання створює тиск на кеш primary. Відставання бачить `rs.printSecondaryReplicationInfo()`, а запис `w: 1` на це відставання не чекає.
+    explanation_en: >
+      With flow control on, the primary slows its own writes so that the lag of the majority commit point stays under `flowControlTargetLagSeconds` (10 s by default). The fix is the cause of both secondaries' lag, not disabling the mechanism: large lag builds cache pressure on the primary. The lag is visible in `rs.printSecondaryReplicationInfo()`, and a `w: 1` write does not wait for it.
+    sources:
+      - https://www.mongodb.com/docs/manual/replication/#replication-lag-and-flow-control

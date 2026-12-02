@@ -599,3 +599,378 @@ questions:
     sources:
       - https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity
       - https://www.elastic.co/docs/solutions/search/full-text/how-full-text-works
+  - id: elasticsearch-025
+    level: senior
+    type: multiple
+    text: "Одноразово завантажуєте в новий індекс 500 млн документів із реляційної БД (її можна перечитати), після чого індекс піде під пошук. Для завантаження налаштування такі, як нижче. Які твердження правильні (Elasticsearch 9.5)?"
+    text_en: "You load 500 million documents from a relational database (which can be re-read) into a new index once, and only then open the index to search. The settings for the load are shown below. Which statements are correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT products-v2
+        {
+          "settings": {
+            "number_of_shards": 6,
+            "number_of_replicas": 0,
+            "refresh_interval": "-1"
+          }
+        }
+    options:
+      - text: "Поки `refresh_interval` дорівнює `-1`, нові документи не видно пошуку, доки не станеться refresh: ручний або після повернення інтервалу"
+        text_en: "While `refresh_interval` is `-1`, new documents are invisible to search until a refresh happens, either manual or after the interval is restored"
+        correct: true
+      - text: "Нуль реплік прискорює завантаження, але втрата вузла посеред нього може знищити вже підтверджені записи; тут це прийнятно, бо джерело можна перечитати"
+        text_en: "Zero replicas speed up the load, but losing a node midway can destroy already acknowledged writes; that is acceptable here because the source can be re-read"
+        correct: true
+      - text: "Після завантаження репліки додають зміною `number_of_replicas` на живому індексі, перестворювати індекс не треба"
+        text_en: "After the load, replicas are added by changing `number_of_replicas` on the live index; the index does not need to be recreated"
+        correct: true
+      - text: "Значення `-1` вимикає й запис у translog, тому підтверджені документи не переживуть перезапуску вузла до першого refresh"
+        text_en: "The value `-1` also disables writing to the translog, so acknowledged documents will not survive a node restart before the first refresh"
+      - text: "Кількість реплік після створення індексу змінити не можна, тому репліки для готового індексу доведеться будувати новим `_reindex`"
+        text_en: "The replica count cannot be changed after the index is created, so replicas for the finished index have to be built with a new `_reindex`"
+    explanation: >
+      Для початкового завантаження відключають автоматичний refresh і репліки: індексація не платить за створення сегментів і копіювання кожного документа, а документи стають видимими після refresh. `number_of_replicas` динамічний, тож репліки повертають без перестворення індексу. `refresh_interval` не пов'язаний з translog: запис у нього триває, і підтверджені операції переживають перезапуск.
+    explanation_en: >
+      For an initial load, automatic refresh and replicas are turned off: indexing pays neither for creating segments nor for copying each document, and documents become visible after a refresh. `number_of_replicas` is dynamic, so replicas are restored without recreating the index. `refresh_interval` has nothing to do with the translog: writes to it continue and acknowledged operations survive a restart.
+    sources:
+      - https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed
+  - id: elasticsearch-026
+    level: senior
+    type: multiple
+    text: "Один data-вузол заповнив диск понад flood-stage watermark (типово 95 %). На індексах, чиї шарди лежать на ньому, запис завершується помилкою нижче. Які твердження правильні (Elasticsearch 9.5)?"
+    text_en: "One data node has filled its disk beyond the flood-stage watermark (95% by default). Writes to indexes that have shards on it fail with the error below. Which statements are correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT orders/_doc/1001
+        { "item": "book" }
+
+        // HTTP 429
+        // cluster_block_exception: index [orders] blocked by:
+        //   [TOO_MANY_REQUESTS/12/disk usage exceeded flood-stage watermark,
+        //    index has read-only-allow-delete block]
+    options:
+      - text: "Пошук по заблокованих індексах і далі працює, а записати документ не вийде; звільнити місце можна, зокрема, видаливши цілий старий індекс"
+        text_en: "Search on the blocked indexes keeps working while writing a document fails; space can be freed, for example, by deleting a whole old index"
+        correct: true
+      - text: "Коли використання диска опуститься нижче high watermark, Elasticsearch сам зніме блок, ручне скидання налаштування не потрібне"
+        text_en: "When disk usage drops below the high watermark, Elasticsearch releases the block itself, so no manual reset of the setting is needed"
+        correct: true
+      - text: "Блок ставиться на кожен індекс, що має хоч один шард на цьому вузлі, тож індекси з реплікою на іншому вузлі теж стають недоступними для запису"
+        text_en: "The block is applied to every index with at least one shard on this node, so indexes whose other copy sits on another node also stop accepting writes"
+        correct: true
+      - text: "Блок лишається, доки адміністратор вручну не виставить `index.blocks.read_only_allow_delete` у `null`, навіть коли місця стало вдосталь"
+        text_en: "The block stays until an administrator manually sets `index.blocks.read_only_allow_delete` to `null`, even once there is plenty of space"
+      - text: "Блок діє лише на первинні шарди цього вузла, тож записи йдуть далі через репліки на інших вузлах, а клієнт просто бачить вищу затримку"
+        text_en: "The block applies only to primary shards on this node, so writes carry on through replicas on other nodes and the client merely sees higher latency"
+    explanation: >
+      Flood-stage watermark є крайнім заходом: на всі індекси з шардом на переповненому вузлі ставиться блок `read_only_allow_delete`, тому пошук працює, а запис і видалення документів відхиляються, дозволене лише видалення індексу. Блок знімається автоматично, щойно диск опуститься нижче high watermark. Блок ставиться на індекс, а не на окремі шарди, тож репліки на інших вузлах не допомагають.
+    explanation_en: >
+      The flood-stage watermark is a last resort: every index with a shard on the full node gets the `read_only_allow_delete` block, so search works while writes and document deletes are rejected, and only deleting an index is allowed. The block is released automatically once the disk falls below the high watermark. It is set on the index, not on individual shards, so replicas on other nodes do not help.
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings
+  - id: elasticsearch-027
+    level: senior
+    type: single
+    text: "Індекс має 2 первинні шарди, документи `a0` (`t: rare`) і `b0` (`t: rare filler`) лежать на різних шардах. На шарді `a0` слово `rare` є майже в кожному документі, на шарді `b0` — лише в `b0`. Запит нижче ставить `b0` вище за `a0`, хоча `a0` коротший. Що це і що змінить порядок (Elasticsearch 9.5)?"
+    text_en: "An index has 2 primary shards; documents `a0` (`t: rare`) and `b0` (`t: rare filler`) live on different shards. On the shard of `a0` the word `rare` appears in almost every document, while on the shard of `b0` it appears only in `b0`. The query below ranks `b0` above `a0`, although `a0` is shorter. What is this and what changes the order (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET articles/_search
+        { "query": { "match": { "t": "rare" } } }
+
+        // _score: b0 = 2.17, a0 = 0.09, a1 = 0.06 ...
+    options:
+      - text: "IDF рахується на кожному шарді окремо, тож те саме слово має різну вагу; `search_type=dfs_query_then_fetch` збирає глобальні частоти ціною додаткового раунду"
+        text_en: "IDF is computed per shard, so the same word gets a different weight; `search_type=dfs_query_then_fetch` gathers global statistics at the cost of an extra round trip"
+        correct: true
+      - text: "BM25 нормалізує довжину поля так, що довші поля завжди виграють у коротших, тому порядок вирівнює параметр `b: 0` у налаштуваннях similarity індексу"
+        text_en: "BM25 normalizes field length so that longer fields always beat shorter ones, so the order is evened out by `b: 0` in the index similarity settings"
+      - text: "Репліки двох шардів мають різні копії даних; параметр `preference=_local` змусить читати лише локальну узгоджену копію й тим вирівняє скори"
+        text_en: "The replicas of the two shards hold different copies of the data; the `preference=_local` parameter forces reading only the local consistent copy and so evens out the scores"
+      - text: "Скор рахується лише для перших `size` документів кожного шарда, тому зростання `size` до 100 дасть порядок за глобальною статистикою"
+        text_en: "The score is computed only for the top `size` documents of each shard, so raising `size` to 100 yields an order based on global statistics"
+    explanation: >
+      За замовчуванням (`query_then_fetch`) кожен шард рахує скор за власною статистикою, тому на невеликих або нерівно розподілених даних слово, рідкісне на одному шарді, отримує непропорційно високу вагу. `dfs_query_then_fetch` спершу збирає частоти зі всіх шардів. `size` і `preference` не змінюють статистику, а `b` у BM25 дає менший скор довшим полям, а не більший.
+    explanation_en: >
+      By default (`query_then_fetch`) every shard scores with its own statistics, so on small or unevenly distributed data a word that is rare on one shard gets a disproportionately high weight. `dfs_query_then_fetch` first collects term frequencies from all shards. `size` and `preference` do not change the statistics, and `b` in BM25 lowers the score of longer fields rather than raising it.
+    sources:
+      - https://www.elastic.co/blog/practical-bm25-part-1-how-shards-affect-relevance-scoring-in-elasticsearch
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-search
+  - id: elasticsearch-028
+    level: senior
+    type: single
+    text: "Поля `first` і `last` мають тип `text` зі стандартним аналізатором, у документі `{ \"first\": \"John\", \"last\": \"Smith\" }`. Запит нижче його не знаходить. Яка зміна змусить його знайти, без зміни мапінгу й без послаблення вимоги, що кожне слово запиту має збігтися (Elasticsearch 9.5)?"
+    text_en: "The fields `first` and `last` are `text` with the standard analyzer, and the document is `{ \"first\": \"John\", \"last\": \"Smith\" }`. The query below does not find it. Which change makes it match, without changing the mapping and without weakening the requirement that every query word must match (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET people/_search
+        {
+          "query": {
+            "multi_match": {
+              "query": "john smith",
+              "type": "best_fields",
+              "fields": ["first", "last"],
+              "operator": "and"
+            }
+          }
+        }
+    options:
+      - text: "Змінити `type` на `cross_fields`: поля з однаковим аналізатором розглядаються як одне велике поле, і кожне слово шукається в будь-якому з них"
+        text_en: "Change `type` to `cross_fields`: fields with the same analyzer are treated as one big field, and each word is looked up in any of them"
+        correct: true
+      - text: "Змінити `type` на `most_fields`: він підсумовує скори полів, тому слова з різних полів можуть збігтися разом"
+        text_en: "Change `type` to `most_fields`: it sums the scores of the fields, so words from different fields can match together"
+      - text: "Замінити `operator` на `or`: тоді документ знайдеться, а порядок результатів лишиться таким самим, бо вимога збігу всіх слів тут не потрібна"
+        text_en: "Replace `operator` with `or`: then the document is found and the result order stays the same, because matching all words is not needed here"
+      - text: "Додати `fuzziness: AUTO`: нечіткий збіг дозволяє слову `smith` знайтися в полі `first`, тож усі слова будуть у одному полі"
+        text_en: "Add `fuzziness: AUTO`: fuzzy matching lets the word `smith` be found in the field `first`, so all words end up in one field"
+    explanation: >
+      У `best_fields` і `most_fields` параметр `operator` застосовується до кожного поля окремо, тож усі слова мають бути в одному полі. `cross_fields` вимагає, щоб кожне слово було щонайменше в одному з полів групи (за однакового аналізатора). `or` послаблює вимогу, а `fuzziness` не перетворює `smith` на `first`.
+    explanation_en: >
+      In `best_fields` and `most_fields` the `operator` applies to each field separately, so all words must sit in one field. `cross_fields` requires each word to be in at least one field of the group (given the same analyzer). `or` weakens the requirement, and `fuzziness` does not turn `smith` into `first`.
+    sources:
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-multi-match-query
+  - id: elasticsearch-029
+    level: senior
+    type: single
+    text: "Проєктуєте мапінг нового індексу каталогу (близько 2 млрд документів), синоніми (`sofa` = `couch` тощо) контент-команда правитиме кілька разів на день, і повного reindex ці правки викликати не мають. Який дизайн підходить (Elasticsearch 9.5)?"
+    text_en: "You are designing the mapping of a new catalog index (about 2 billion documents); the content team will edit the synonyms (`sofa` = `couch`, etc.) several times a day, and those edits must not require a full reindex. Which design fits (Elasticsearch 9.5)?"
+    options:
+      - text: "Фільтр `synonym_graph` лише в `search_analyzer`, із набором `synonyms_set` і `updateable: true`: оновлення набору перезавантажує пошукові аналізатори без reindex"
+        text_en: "A `synonym_graph` filter only in the `search_analyzer`, with a `synonyms_set` and `updateable: true`: updating the set reloads the search analyzers without a reindex"
+        correct: true
+      - text: "Той самий фільтр `synonym` в аналізаторі індексації з розгортанням синонімів у токени: новий запис у наборі автоматично застосується й до вже проіндексованих документів"
+        text_en: "The same `synonym` filter in the index analyzer with expansion of synonyms into tokens: a new entry in the set is automatically applied to already indexed documents as well"
+      - text: "Вбудований список `synonyms` в налаштуваннях аналізатора, який правлять через `PUT _settings` на відкритому індексі, а потім запускають `_forcemerge` для переаналізу всіх сегментів"
+        text_en: "An inline `synonyms` list in the analyzer settings, edited via `PUT _settings` on an open index and followed by `_forcemerge` to re-analyze all segments"
+      - text: "Синоніми в аналізаторі індексації, а для кожної правки набору запускати `_refresh`, який перебудовує інвертований індекс за новими токенами"
+        text_en: "Synonyms in the index analyzer, running `_refresh` after each edit of the set, which rebuilds the inverted index with the new tokens"
+    explanation: >
+      Синоніми, застосовані під час індексації, записані в токени документів, тож нові правила діють лише після reindex. Фільтр `synonym_graph` призначений для аналізаторів пошуку; з `updateable: true` і `synonyms_set` він підхоплює зміни набору після перезавантаження пошукових аналізаторів. `_refresh` і `_forcemerge` не переаналізують текст, а аналізатор відкритого індексу правити не можна.
+    explanation_en: >
+      Synonyms applied at index time are baked into document tokens, so new rules only take effect after a reindex. The `synonym_graph` filter is meant for search analyzers; with `updateable: true` and a `synonyms_set` it picks up changes to the set after search analyzers are reloaded. `_refresh` and `_forcemerge` do not re-analyze text, and an open index's analyzer cannot be edited.
+    sources:
+      - https://www.elastic.co/docs/reference/text-analysis/analysis-synonym-graph-tokenfilter
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-synonyms-put-synonym
+  - id: elasticsearch-030
+    level: senior
+    type: single
+    text: "Для нового аналізатора потрібно скопіювати `orders-v1` у `orders-v2` через `_reindex` (близько 3 годин). Застосунок увесь цей час продовжує писати через аліас `orders` і виставляє зовнішню версію документа (версію рядка БД); простою запису бути не може. Який порядок дій правильний (Elasticsearch 9.5)?"
+    text_en: "To adopt a new analyzer you must copy `orders-v1` into `orders-v2` with `_reindex` (about 3 hours). The application keeps writing through the alias `orders` the whole time and sets an external document version (the DB row version); write downtime is not allowed. Which sequence is correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        POST _reindex
+        {
+          "conflicts": "proceed",
+          "source": { "index": "orders-v1" },
+          "dest": { "index": "orders-v2", "version_type": "external" }
+        }
+    options:
+      - text: "На час копіювання писати в обидва індекси з тією самою зовнішньою версією, запустити такий `_reindex`, а потім атомарно перемкнути аліас через `_aliases`"
+        text_en: "While copying, write to both indexes with the same external version, run this `_reindex`, then switch the alias atomically via `_aliases`"
+        correct: true
+      - text: "Писати в обидва індекси, але `_reindex` запустити без `version_type` і `conflicts`: типовий режим сам залишає в `orders-v2` свіжіші версії документів"
+        text_en: "Write to both indexes, but run `_reindex` without `version_type` and `conflicts`: the default mode itself keeps the fresher versions in `orders-v2`"
+      - text: "Закрити запис у `orders-v1` через `index.blocks.write` на 3 години, виконати `_reindex` і перемкнути аліас, а всі відкладені записи накопичити в черзі та застосувати після"
+        text_en: "Block writes to `orders-v1` with `index.blocks.write` for 3 hours, run `_reindex` and switch the alias, queuing all deferred writes and applying them afterwards"
+      - text: "Закрити `orders-v1`, змінити аналізатор через `PUT _settings`, відкрити індекс: старі документи переаналізуються під час відкриття"
+        text_en: "Close `orders-v1`, change the analyzer via `PUT _settings` and reopen the index: old documents are re-analyzed on open"
+    explanation: >
+      Для копій із `version_type: external` `_reindex` створює відсутні документи й оновлює лише старіші, а `conflicts: proceed` пропускає конфлікти, тож свіжіші записи, зроблені в `orders-v2` одночасно, не затираються застарілою копією з v1. Типовий режим перезаписує документ у призначенні вмістом джерела без порівняння версій. Блок запису порушує вимогу відсутності простою, а вже проіндексовані токени після зміни аналізатора не переобчислюються.
+    explanation_en: >
+      With `version_type: external`, `_reindex` creates missing documents and updates only older ones, and `conflicts: proceed` skips the conflicts, so fresher writes made to `orders-v2` in parallel are not overwritten by a stale copy from v1. The default mode overwrites the destination document with the source without comparing versions. A write block violates the no-downtime requirement, and tokens that are already indexed are not recomputed after an analyzer change.
+    sources:
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex
+  - id: elasticsearch-031
+    level: senior
+    type: single
+    text: "Консюмер синхронізує БД в Elasticsearch 9.5, пишучи з `version_type=external` і версією рядка БД; `index.gc_deletes` типовий. Подія видалення (версія 8) обробилась, а через 5 хвилин брокер повторно доставив стару подію з версією 7. Що станеться з останнім запитом і який висновок?"
+    text_en: "A consumer syncs a database into Elasticsearch 9.5, writing with `version_type=external` and the DB row version; `index.gc_deletes` is at its default. The delete event (version 8) was processed, and 5 minutes later the broker redelivered the old event with version 7. What happens to the last request and what follows?"
+    code:
+      lang: json
+      source: |
+        PUT orders/_doc/42?version=7&version_type=external
+        { "status": "paid" }
+
+        DELETE orders/_doc/42?version=8&version_type=external
+
+        // 5 minutes later, redelivery of the old event:
+        PUT orders/_doc/42?version=7&version_type=external
+        { "status": "paid" }
+    options:
+      - text: "Запит успішний і документ 42 воскресає: версію видаленого документа пам'ятають лише `index.gc_deletes` (типово 60 с), тому для довгих повторів потрібне м'яке видалення"
+        text_en: "The request succeeds and document 42 comes back to life: the version of a deleted document is remembered only for `index.gc_deletes` (60 s by default), so long redeliveries need soft deletion"
+        correct: true
+      - text: "Запит повертає 409, бо 7 менше за 8: Elasticsearch пам'ятає версію видаленого документа до його повного очищення з сегментів, тож відтворення неможливе"
+        text_en: "The request returns 409 because 7 is lower than 8: Elasticsearch remembers a deleted document's version until it is purged from the segments, so resurrection is impossible"
+      - text: "Запит повертає 404, бо документ видалено, а `PUT` із зовнішньою версією працює лише для існуючих документів"
+        text_en: "The request returns 404 because the document was deleted, and `PUT` with an external version works only for existing documents"
+      - text: "Документ створюється, але з версією 8: зовнішня версія не може бути нижчою за версію останньої операції, тож Elasticsearch піднімає її сам"
+        text_en: "The document is created, but with version 8: an external version cannot be lower than the last operation's version, so Elasticsearch raises it itself"
+    explanation: >
+      Для видалених документів версія зберігається лише `index.gc_deletes` (60 с за замовчуванням). Протягом цього вікна запізніла подія з версією 7 отримала б 409, а після нього вона створює документ заново, бо нічого порівнювати. Тому для довгих повторів видалення зберігають як документ із позначкою (м'яке видалення) або тримають вікно більшим. Elasticsearch версій не піднімає: з зовнішньою версією повертає 409 або записує задану.
+    explanation_en: >
+      The version of a deleted document is kept only for `index.gc_deletes` (60 s by default). Within that window the late event with version 7 would get a 409, but afterwards it recreates the document because there is nothing to compare with. That is why long redeliveries call for storing deletes as a flagged document (soft delete) or a larger window. Elasticsearch never raises versions: with an external version it either returns 409 or stores the given one.
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-index
+  - id: elasticsearch-032
+    level: senior
+    type: single
+    text: "Нічна вигрузка: усі `customer_id` (близько 30 млн унікальних) з кількістю замовлень. Агрегація `terms` з великим `size` падає з `too_many_buckets_exception` або `circuit_breaking_exception`. Що вибрати, щоб отримати всі бакети (Elasticsearch 9.5)?"
+    text_en: "A nightly export: every `customer_id` (about 30 million unique) with the number of orders. A `terms` aggregation with a huge `size` fails with `too_many_buckets_exception` or `circuit_breaking_exception`. What do you pick to get all buckets (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET orders/_search
+        {
+          "size": 0,
+          "aggs": {
+            "by_customer": {
+              "terms": { "field": "customer_id", "size": 30000000 }
+            }
+          }
+        }
+    options:
+      - text: "Агрегація `composite` із джерелом `terms` і `size: 1000`: кожна сторінка обмежена, наступну беруть через `after` зі значенням `after_key`"
+        text_en: "A `composite` aggregation with a `terms` source and `size: 1000`: each page is bounded, and the next one is fetched via `after` with the `after_key` value"
+        correct: true
+      - text: "Збільшити `shard_size` у `terms` до 30 млн: тоді кожен шард віддасть усі свої бакети, а координатор не обрізатиме результат і не вичерпає пам'ять"
+        text_en: "Raise `shard_size` in `terms` to 30 million: each shard then returns all of its buckets, and the coordinating node neither truncates the result nor runs out of memory"
+      - text: "Додати до запиту `from` і `size` на рівні самої агрегації, щоб переглядати бакети сторінками, подібно до звичайних хітів у пошуку"
+        text_en: "Add `from` and `size` at the aggregation level to page through the buckets, similar to ordinary hits"
+      - text: "Відкрити `scroll` на запиті з агрегацією: контекст прокрутки віддаватиме бакети порціями, як і документи"
+        text_en: "Open a `scroll` on the request with the aggregation: the scroll context returns the buckets in batches, just like documents"
+    explanation: >
+      `composite` призначена для стрімінгу всіх бакетів, подібно до scroll для документів: кожен запит повертає обмежену сторінку, а `after_key` з відповіді передають як `after` наступного. `terms` завжди будує потрібні бакети в пам'яті, а `shard_size` лише збільшує це навантаження. Агрегації не мають `from`, а scroll пагінує хіти, а не бакети.
+    explanation_en: >
+      `composite` is meant for streaming all buckets, like scroll for documents: each request returns a bounded page, and the `after_key` from the response is passed as `after` of the next one. `terms` always builds the required buckets in memory, and `shard_size` only increases that load. Aggregations have no `from`, and scroll paginates hits, not buckets.
+    sources:
+      - https://www.elastic.co/docs/reference/aggregations/search-aggregations-bucket-composite-aggregation
+  - id: elasticsearch-033
+    level: senior
+    type: multiple
+    text: "Rolling-оновлення: вузол перезавантажують, і він повертається приблизно за 4 хвилини; на ньому були і первинні шарди, і репліки. Перед оновленням виконують запит нижче. Які твердження правильні (Elasticsearch 9.5)?"
+    text_en: "A rolling upgrade: a node is rebooted and returns in about 4 minutes; it held both primary shards and replicas. Before the upgrade the request below is run. Which statements are correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT _all/_settings
+        {
+          "index.unassigned.node_left.delayed_timeout": "10m"
+        }
+    options:
+      - text: "Репліки з вузла лишаються непризначеними до спливу таймауту (кластер жовтий), на інших вузлах їх не відновлюють"
+        text_en: "Replicas from the node stay unassigned until the timeout expires (cluster is yellow); they are not rebuilt on other nodes"
+        correct: true
+      - text: "Репліки на інших вузлах одразу стають первинними: затримка стосується лише призначення відсутніх реплік"
+        text_en: "Replicas on other nodes are promoted to primary immediately: the delay only concerns assigning missing replicas"
+        correct: true
+      - text: "Якщо вузол не повернеться до спливу таймауту, відсутні репліки почнуть відновлювати на інших вузлах; для вузла, що не повернеться, ставлять `0`"
+        text_en: "If the node does not return before the timeout expires, the missing replicas start rebuilding on other nodes; for a node that will not return, set `0`"
+        correct: true
+      - text: "Затримка також відкладає перетворення реплік на первинні шарди, тож поки таймаут не мине, запис у відповідні шарди неможливий і клієнти бачать помилки"
+        text_en: "The delay also postpones promotion of replicas to primary shards, so writing to those shards is impossible until the timeout passes and clients see errors"
+      - text: "Поки триває очікування, індекси стають червоними, бо відсутні копії шардів, і клієнти отримують помилки на читання"
+        text_en: "While waiting, indexes turn red because shard copies are missing, and clients get read errors"
+    explanation: >
+      Затримка перешкоджає зайвому копіюванню шардів по мережі, коли вузол, найімовірніше, швидко повернеться. Репліки на ньому лишаються непризначеними (кластер жовтий), а після повернення призначаються назад. Вона не впливає на перетворення реплік на первинні, тому запис і читання тривають, і сам статус не червоніє. Після спливу таймауту реплік шукають на інших вузлах.
+    explanation_en: >
+      The delay prevents needless copying of shards over the network when the node will most likely return soon. Replicas on it stay unassigned (the cluster is yellow) and are assigned back after it returns. It does not affect promotion of replicas to primaries, so reads and writes continue and the status does not turn red. After the timeout the replicas are rebuilt on other nodes.
+    sources:
+      - https://www.elastic.co/docs/deploy-manage/distributed-architecture/shard-allocation-relocation-recovery/delaying-allocation-when-node-leaves
+  - id: elasticsearch-034
+    level: senior
+    type: single
+    text: "Індекс має `refresh_interval: 30s` і приймає тисячі записів за секунду. Щоб користувач одразу бачив власний запис, API додає до кожного запису `refresh=wait_for`. Що спостерігатиметься (Elasticsearch 9.5)?"
+    text_en: "An index has `refresh_interval: 30s` and takes thousands of writes per second. So that users see their own write immediately, the API adds `refresh=wait_for` to every write. What will you observe (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT checkout-events/_settings
+        { "index.refresh_interval": "30s" }
+
+        PUT checkout-events/_doc/9001?refresh=wait_for
+        { "user": "u-17", "total": 42 }
+    options:
+      - text: "Кожен запис чекає планового refresh, до ~30 с, а за надлишку очікувачів на шарді запит сам примусово робить refresh"
+        text_en: "Every write waits for the scheduled refresh, up to about 30 s, and with too many waiters on the shard the request itself forces a refresh"
+        correct: true
+      - text: "Кожен запис негайно викликає refresh шарда, тож затримка мінімальна, але на кожен запис виникає крихітний сегмент і злиття не встигають"
+        text_en: "Every write immediately triggers a refresh of the shard, so latency is minimal but each write creates a tiny segment and merges cannot keep up"
+      - text: "Відповідь приходить одразу, а `wait_for` лише позначає документ у translog, і пошук побачить його після планового refresh за 30 с"
+        text_en: "The response returns immediately and `wait_for` merely flags the document in the translog, so search sees it after the scheduled refresh in 30 s"
+      - text: "Коли черга очікувачів шарда переповнюється, нові записи відхиляються з 429, і клієнт має повторити запит із паузою"
+        text_en: "When the shard's waiter queue overflows, new writes are rejected with 429 and the client must retry after a pause"
+    explanation: >
+      `wait_for` не запускає refresh, а блокує відповідь до наступного планового, тобто до 30 с на запис за такого інтервалу. Негайний refresh робить `refresh=true`, і цей варіант породжує багато дрібних сегментів. Коли очікувачів на шарді стає більше за `index.max_refresh_listeners` (1000 типово), запит поводиться як `refresh=true` і повертає `forced_refresh: true`, а не відхиляється.
+    explanation_en: >
+      `wait_for` does not start a refresh; it blocks the response until the next scheduled one, which is up to 30 s per write at this interval. An immediate refresh is what `refresh=true` does, and that creates many tiny segments. When a shard has more waiters than `index.max_refresh_listeners` (1000 by default), the request behaves like `refresh=true` and returns `forced_refresh: true` instead of being rejected.
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter
+  - id: elasticsearch-035
+    level: senior
+    type: single
+    text: "Індекс має 1 первинний шард і 2 репліки, документи в ньому раніше оновлювали й видаляли, а фонове злиття сегментів ще не прибрало видалені. Користувач повторює той самий пошук, і два документи з майже однаковим скором щоразу міняються місцями. Що це і що стабілізує порядок (Elasticsearch 9.5)?"
+    text_en: "An index has 1 primary shard and 2 replicas, its documents were updated and deleted earlier, and background segment merging has not yet removed the deleted ones. A user repeats the same search, and two documents with nearly equal scores swap places each time. What is this and what stabilizes the order (Elasticsearch 9.5)?"
+    options:
+      - text: "Запити йдуть на різні копії шарда, у яких статистика через видалені документи трохи різна; задайте `preference` зі стабільним рядком, як-от ID сесії"
+        text_en: "Requests go to different shard copies whose statistics differ slightly because of deleted documents; set `preference` to a stable string, e.g. a session ID"
+        correct: true
+      - text: "Статистика рахується окремо на кожному шарді, тож `search_type=dfs_query_then_fetch` зробить скор глобальним, а порядок стабільним"
+        text_en: "Statistics are computed per shard, so `search_type=dfs_query_then_fetch` makes the score global and the order stable across repeated searches"
+      - text: "Перед кожним пошуком потрібен `_refresh`, бо репліки відстають від первинного шарда і видимі в них набори документів різні"
+        text_en: "A `_refresh` is needed before every search because replicas lag behind the primary and the sets of visible documents differ"
+      - text: "Параметр `track_scores: true` фіксує скор документа в `_source` під час індексації, тому порядок перестане змінюватися"
+        text_en: "The `track_scores: true` parameter stores the document's score in `_source` at index time, so the order stops changing"
+    explanation: >
+      Пошук обирає копію шарда за балансом навантаження (адаптивним вибором реплік), а видалені документи лишаються в статистиці до злиття сегментів, яке в кожної копії відбувається окремо, тож скори копій можуть трохи відрізнятися. `preference` з однаковим рядком (рекомендовано ідентифікатор сесії чи ім'я користувача; не може починатися з `_`) спрямовує повторні пошуки на ті самі копії. `dfs` лікує розбіжності між шардами, а не між копіями одного шарда, і тут шард один.
+    explanation_en: >
+      A search picks a shard copy by load balancing (adaptive replica selection), and deleted documents stay in the statistics until segments are merged, which happens separately in each copy, so scores of the copies may differ slightly. A `preference` with the same string (a session ID or user name is recommended; it cannot start with `_`) sends repeated searches to the same copies. `dfs` fixes differences between shards, not between copies of one shard, and here there is only one shard.
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-shard-routing
+      - https://www.elastic.co/guide/en/elasticsearch/reference/master/consistent-scoring.html
+  - id: elasticsearch-036
+    level: senior
+    type: multiple
+    text: "Багатоорендний SaaS індексує тікети з `routing=<tenant_id>`; в одного клієнта, `tenant-17`, близько 40 % усіх документів. Індекс створено так, як нижче. Які твердження правильні (Elasticsearch 9.5)?"
+    text_en: "A multi-tenant SaaS indexes tickets with `routing=<tenant_id>`; one customer, `tenant-17`, holds about 40% of all documents. The index is created as shown below. Which statements are correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT tickets
+        {
+          "settings": { "number_of_shards": 12 },
+          "mappings": { "_routing": { "required": true } }
+        }
+
+        PUT tickets/_doc/1?routing=tenant-17
+        { "subject": "Printer is down" }
+
+        GET tickets/_search?routing=tenant-17
+        { "query": { "match": { "subject": "printer" } } }
+    options:
+      - text: "Пошук із `routing=tenant-17` піде лише на один шард, що дешево, але цей шард стане найбільшим і гарячим"
+        text_en: "A search with `routing=tenant-17` goes to a single shard, which is cheap, but that shard becomes the largest and hottest one"
+        correct: true
+      - text: "`index.routing_partition_size` (задають під час створення індексу) розкладає орендаря на кілька шардів: перекіс менший, але пошук із routing зачіпає більше шардів"
+        text_en: "`index.routing_partition_size` (set at index creation) spreads a tenant over several shards: less skew, but a search with routing hits more shards"
+        correct: true
+      - text: "Через `_routing.required: true` операції `GET`, `DELETE` і `update` за `_id` без значення routing завершуються помилкою"
+        text_en: "Because of `_routing.required: true`, `GET`, `DELETE` and `update` by `_id` without a routing value fail with an error"
+        correct: true
+      - text: "`index.routing_partition_size` можна ввімкнути пізніше через `PUT tickets/_settings`, не перестворюючи індекс, і наявні документи самі перерозподіляться"
+        text_en: "`index.routing_partition_size` can be enabled later with `PUT tickets/_settings` without recreating the index, and existing documents redistribute themselves"
+      - text: "Пошук без `routing` знаходить лише документи, у яких значення routing збігається з `_id`, бо інші лежать на шардах, куди запит не потрапляє"
+        text_en: "A search without `routing` finds only documents whose routing value equals `_id`, because the others sit on shards the request does not reach"
+    explanation: >
+      Власний routing збирає всі документи одного значення на одному шарді: запити дешеві, але великий орендар створює перекіс. `routing_partition_size` розподіляє значення на кілька шардів ціною більшої кількості шардів на запит і задається лише під час створення. З `_routing.required` операції за `_id` без routing повертають помилку. Пошук без routing опитує всі шарди й знаходить усе.
+    explanation_en: >
+      Custom routing gathers all documents of one value on one shard: queries are cheap, but a large tenant creates skew. `routing_partition_size` spreads a value over several shards at the cost of more shards per query and can be set only at creation. With `_routing.required`, operations by `_id` without routing return an error. A search without routing queries all shards and finds everything.
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/mapping-routing-field

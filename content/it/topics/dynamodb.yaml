@@ -650,3 +650,343 @@ questions:
     explanation_en: "The partition key attributes together form one composite value used to distribute data, so a query must specify all of them with equality: a subset or an inequality on them is not allowed. Range conditions are allowed only on the sort key, and an inequality must come last."
     sources:
       - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.DesignPattern.MultiAttributeKeys.html
+  - id: dynamodb-025
+    level: senior
+    type: multiple
+    text: "Лічильник переглядів вірусного допису зберігається одним елементом і збільшується викликом `UpdateItem ... ADD views :one` приблизно 3000 разів на секунду. Таблиця в режимі on-demand, частина запитів тротлиться. Що правильно? Оберіть усі правильні твердження."
+    text_en: "The view counter of a viral post is stored in one item and incremented with `UpdateItem ... ADD views :one` about 3000 times per second. The table is in on-demand mode and some requests are throttled. What is true? Select all that apply."
+    options:
+      - text: "Елемент живе в одній партиції, а вона приймає близько 1000 write units на секунду, тож режим таблиці це обмеження не знімає"
+        text_en: "The item lives in one partition, which accepts about 1000 write units per second, so the table mode does not lift this limit"
+        correct: true
+      - text: "Лічильник можна розбити на N елементів (`views#0` … `views#N-1`), писати у випадковий, а підсумок читати сумою всіх шардів"
+        text_en: "The counter can be split into N items (`views#0` … `views#N-1`), writing to a random one and reading the total as the sum of all shards"
+        correct: true
+      - text: "`ADD` не ідемпотентний, тож повтор після тайм-ауту клієнта може збільшити лічильник двічі, і точний підрахунок потребує окремого захисту від дублів"
+        text_en: "`ADD` is not idempotent, so a retry after a client timeout may increment the counter twice, and an exact count needs separate duplicate protection"
+        correct: true
+      - text: "Адаптивна ємність автоматично розкладе записи одного елемента по кількох партиціях, тому тротлінг зникне за кілька хвилин"
+        text_en: "Adaptive capacity automatically spreads writes to one item across several partitions, so the throttling disappears within minutes"
+      - text: "Достатньо додати GSI за атрибутом `views`: записи лічильника розподіляться по партиціях індексу, і ліміт базової партиції не діятиме"
+        text_en: "It is enough to add a GSI on the `views` attribute: counter writes will spread across the index partitions, and the base partition limit will not apply"
+    explanation: "Один елемент завжди лежить в одній партиції, тож його швидкість запису обмежена ~1000 WCU/с незалежно від режиму; адаптивна ємність переносить навантаження між партиціями, але не ділить елемент. Шардування лічильника множить пропускну здатність за рахунок читання кількох елементів. `UpdateItem` з `ADD` не ідемпотентний, а GSI лише копіює записи й навпаки додає навантаження."
+    explanation_en: "One item always lives in a single partition, so its write rate is capped at about 1000 WCU/s regardless of mode; adaptive capacity moves load between partitions but does not split an item. Sharding the counter multiplies throughput at the cost of reading several items. `UpdateItem` with `ADD` is not idempotent, and a GSI only copies writes, adding load instead."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html
+  - id: dynamodb-026
+    level: senior
+    type: single
+    text: "Споживач черги виплат викликає `TransactWriteItems` (скорочено нижче) і не підтверджує повідомлення, доки не отримає відповідь. Через збій після відповіді черга повторно доставила те саме повідомлення через 40 хвилин, а споживач повторив ідентичний запит з тим самим токеном. Що відбудеться і що з цим робити?"
+    text_en: "A payout queue consumer calls `TransactWriteItems` (abbreviated below) and does not acknowledge the message until it gets a response. After a failure that happened after the response, the queue redelivered the same message 40 minutes later, and the consumer repeated the identical request with the same token. What will happen and what should be done?"
+    code:
+      lang: json
+      source: |
+        {
+          "ClientRequestToken": "payout-9921",
+          "TransactItems": [
+            { "Update": { "TableName": "Wallets", "Key": { "id": { "S": "w-7" } },
+                "UpdateExpression": "SET balance = balance - :amt",
+                "ConditionExpression": "balance >= :amt" } },
+            { "Update": { "TableName": "Wallets", "Key": { "id": { "S": "w-bank" } },
+                "UpdateExpression": "SET balance = balance + :amt" } }
+          ]
+        }
+    options:
+      - text: "Токен уже не діє, тож запит виконається як новий і спише кошти вдруге; потрібен `Put` ключа операції з `attribute_not_exists` у самій транзакції"
+        text_en: "The token no longer applies, so the request runs as a new one and debits twice; an operation-key `Put` with `attribute_not_exists` is needed inside the transaction"
+        correct: true
+      - text: "Сервіс пам'ятає токен, доки існує таблиця, тож повтор поверне успіх без зміни балансу і ніщо не буде списано вдруге навіть через місяці"
+        text_en: "The service remembers the token as long as the table exists, so the resend returns success without changing the balance and nothing is debited again even months later"
+      - text: "Повтор завершиться `IdempotentParameterMismatchException`, бо токен із цим значенням уже використано, і сервіс не приймає його вдруге ні за яких умов"
+        text_en: "The resend fails with `IdempotentParameterMismatchException`, because a token with this value was already used and the service never accepts it a second time under any conditions"
+      - text: "Умова `balance >= :amt` захищає від повтору, тож другу дію буде скасовано за будь-якого стану рахунку, і подвійного списання не станеться"
+        text_en: "The `balance >= :amt` condition protects against a repeat, so the second action is cancelled for any account state and no double debit happens"
+    explanation: "Токен гарантує ідемпотентність лише 10 хвилин після завершення запиту, далі той самий токен вважається новим запитом. Умова на баланс не захищає від повтору, якщо коштів вистачає. Надійний спосіб — записати в ту саму транзакцію ключ операції з умовою `attribute_not_exists`: повтор будь-коли скасується з `ConditionalCheckFailed`."
+    explanation_en: "The token guarantees idempotency only for 10 minutes after the request finishes; after that the same token is treated as a new request. The balance condition does not stop a repeat if funds suffice. A durable approach is to write an operation key into the same transaction with `attribute_not_exists`, so a repeat at any later time is cancelled with `ConditionalCheckFailed`."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html
+  - id: dynamodb-027
+    level: senior
+    type: single
+    text: "Сервіс замовлень резервує товар через `TransactWriteItems`, що змінює елемент `sku#42`. Окремий сервіс синхронізації кожні кілька секунд робить звичайний `UpdateItem` того самого елемента без умов. У пікові години синхронізація випадково падає з `TransactionConflictException`, хоча ємності вистачає. Що правильно?"
+    text_en: "The orders service reserves stock with a `TransactWriteItems` call that modifies the item `sku#42`. A separate sync service performs a plain `UpdateItem` without conditions on the same item every few seconds. At peak hours the sync randomly fails with `TransactionConflictException` although capacity is sufficient. What is right?"
+    options:
+      - text: "Звичайний запис відхиляється, якщо елемент зараз бере участь у незавершеній транзакції; помилку повторюють із затримкою, а гарячий елемент розвантажують"
+        text_en: "A plain write is rejected when the item is currently part of an unfinished transaction; the error is retried with a delay, and the hot item is relieved"
+        correct: true
+      - text: "Звичайний запис ставиться в чергу й чекає завершення транзакції, тож помилка означає лише тайм-аут мережі, а не конфлікт на елементі"
+        text_en: "A plain write is queued and waits for the transaction to finish, so the error only indicates a network timeout, not a conflict on the item"
+      - text: "Конфлікти виникають лише між двома транзакціями, тож звичайний `UpdateItem` має завжди проходити, а причина — у нестачі write capacity таблиці"
+        text_en: "Conflicts occur only between two transactions, so a plain `UpdateItem` should always succeed, and the cause is insufficient table write capacity"
+      - text: "Транзакційний запис скасовує звичайні записи лише в межах свого вікна в 10 хвилин, тому потрібно додати до синхронізації `ClientRequestToken`"
+        text_en: "A transactional write cancels plain writes only within its 10-minute window, so the sync must be given a `ClientRequestToken`"
+    explanation: "DynamoDB не вишиковує конкурентні операції над елементом, що бере участь у транзакції: звичайний `PutItem`/`UpdateItem`/`DeleteItem` отримує `TransactionConflictException` (так само конфліктують дві транзакції), а метрика `TransactionConflict` росте. Токен стосується лише повторів транзакції, а ємність тут ні до чого. Лікують повтором із backoff і зменшенням конкуренції за один елемент."
+    explanation_en: "DynamoDB does not queue concurrent operations on an item that is part of a transaction: a plain `PutItem`/`UpdateItem`/`DeleteItem` gets `TransactionConflictException` (two transactions conflict the same way), and the `TransactionConflict` metric grows. The token only concerns transaction retries, and capacity is irrelevant. The cure is retrying with backoff and reducing contention for one item."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+  - id: dynamodb-028
+    level: senior
+    type: single
+    text: "Сервіс оформлення замовлення змінює `order#77` і `stock#sku-9` одним `TransactWriteItems`. Сторінка адміністратора читає обидва елементи одним `BatchGetItem` (нижче) і зрідка, поки транзакція ще виконується, показує нове замовлення зі старим залишком, хоча кожен елемент окремо завжди узгоджений. Що правильно?"
+    text_en: "The checkout service changes `order#77` and `stock#sku-9` with one `TransactWriteItems`. The admin page reads both items with one `BatchGetItem` (below) and occasionally, while the transaction is still running, shows the new order with the old stock, although each item on its own is always consistent. What is true?"
+    code:
+      lang: json
+      source: |
+        {
+          "RequestItems": {
+            "Shop": {
+              "Keys": [
+                { "pk": { "S": "order#77" } },
+                { "pk": { "S": "stock#sku-9" } }
+              ],
+              "ConsistentRead": true
+            }
+          }
+        }
+    options:
+      - text: "`BatchGetItem` як ціле має лише ізоляцію read-committed, тож бачить новий стан одного елемента й старий іншого; знімок дає `TransactGetItems`, дорожчий і здатний скасуватися через конфлікт"
+        text_en: "`BatchGetItem` as a whole has only read-committed isolation, so it may see the new state of one item and the old state of the other; `TransactGetItems` gives a snapshot but costs more and may be cancelled by a conflict"
+        correct: true
+      - text: "`ConsistentRead: true` уже робить `BatchGetItem` серіалізованим щодо транзакції, тому розбіжність означає лише затримку реплікації між копіями, і читання достатньо повторити за мить"
+        text_en: "`ConsistentRead: true` already makes `BatchGetItem` serializable against the transaction, so the mismatch only means replication lag between copies and it is enough to repeat the read a moment later"
+      - text: "Два окремі `GetItem` у паралельних потоках дадуть серіалізований знімок обох елементів, бо кожен `GetItem` окремо серіалізований щодо транзакції"
+        text_en: "Two separate `GetItem` calls in parallel threads give a serializable snapshot of both items, because each `GetItem` on its own is serializable against the transaction"
+      - text: "Транзакція застосовує зміни без будь-якої ізоляції, тож навіть після успішної відповіді на запис сильно консистентні читання можуть показувати змішаний стан"
+        text_en: "The transaction applies changes without any isolation, so even after a successful write response strongly consistent reads may show a mixed state"
+    explanation: "Кожен окремий `GetItem` серіалізований щодо транзакції, але кілька читань, зокрема `BatchGetItem` як одиниця, мають лише ізоляцію read-committed, тому поки транзакція виконується, можна побачити новий стан одного елемента й старий іншого, навіть із `ConsistentRead`. Два паралельні `GetItem` теж не дають знімка. Після успішної відповіді на транзакційний запис нові стани видно всі. Узгоджений знімок кількох елементів дає `TransactGetItems`: він коштує вдвічі більше read units, а конфлікт із записом скасовує його помилкою `TransactionCanceledException`."
+    explanation_en: "Each separate `GetItem` is serializable against the transaction, but several reads, including `BatchGetItem` as a unit, have only read-committed isolation, so while the transaction runs you can see the new state of one item and the old state of another, even with `ConsistentRead`. Two parallel `GetItem` calls do not give a snapshot either. After a successful response to the transactional write, all new states are visible. A consistent snapshot of several items comes from `TransactGetItems`: it costs twice the read units, and a conflict with a write cancels it with `TransactionCanceledException`."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactGetItems.html
+  - id: dynamodb-029
+    level: senior
+    type: single
+    text: "Таблиця `Users` має ключ `PK`, а `email` і `username` мають бути унікальними. Команда реєструє користувача такою транзакцією (скорочено). Що правильно про цей підхід?"
+    text_en: "The `Users` table has the key `PK`, and `email` and `username` must be unique. The team registers a user with the transaction below (abbreviated). What is true about this approach?"
+    code:
+      lang: json
+      source: |
+        {
+          "TransactItems": [
+            { "Put": { "TableName": "Users",
+                "Item": { "PK": { "S": "EMAIL#anna@example.com" } },
+                "ConditionExpression": "attribute_not_exists(PK)" } },
+            { "Put": { "TableName": "Users",
+                "Item": { "PK": { "S": "USERNAME#anna" } },
+                "ConditionExpression": "attribute_not_exists(PK)" } },
+            { "Put": { "TableName": "Users",
+                "Item": { "PK": { "S": "USER#u-1001" }, "email": { "S": "anna@example.com" }, "username": { "S": "anna" } } } }
+          ]
+        }
+    options:
+      - text: "Він гарантує унікальність обох значень і при паралельних реєстраціях: зайнятий ключ скасовує всю транзакцію, а `CancellationReasons` показує, яка умова не виконалась"
+        text_en: "It guarantees uniqueness of both values even under concurrent registrations: a taken key cancels the whole transaction, and `CancellationReasons` shows which condition failed"
+        correct: true
+      - text: "Унікальність гарантується лише для `email`, бо умова на другому `Put` перевіряє вже записаний атрибут профілю, а не окремий ключ у таблиці"
+        text_en: "Only `email` uniqueness is guaranteed, because the condition on the second `Put` checks an already written profile attribute rather than a separate key in the table"
+      - text: "Надійнішим буде спершу виконати `Query` по GSI з `email` і `username`, а потім `PutItem`: перевірка перед записом дає ту саму гарантію, що й транзакція"
+        text_en: "It is more reliable to first run a `Query` on a GSI over `email` and `username` and then a `PutItem`: a check before the write gives the same guarantee as the transaction"
+      - text: "Якщо `username` зайнятий, третій `Put` профілю все одно виконається, бо скасовується лише елемент із невдалою умовою"
+        text_en: "If `username` is taken, the third `Put` of the profile is still applied, because only the item with the failed condition is cancelled"
+    explanation: "Унікальним у DynamoDB є лише первинний ключ, тому унікальні значення оформлюють як окремі елементи-«замки» з `attribute_not_exists` у тій самій атомарній транзакції: паралельні реєстрації не пройдуть обидві. `Query` по GSI перед записом дає гонку, а транзакція виконується за схемою «все або нічого». Ціна — додаткові елементи й подвоєні write units."
+    explanation_en: "In DynamoDB only the primary key is unique, so unique values are modelled as separate lock items with `attribute_not_exists` in the same atomic transaction: two concurrent registrations cannot both succeed. A `Query` on a GSI before the write leaves a race, and the transaction is all-or-nothing. The price is extra items and doubled write units."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+  - id: dynamodb-030
+    level: senior
+    type: multiple
+    text: "До живої таблиці з постійними записами додають GSI з ключем партиції `createdAt` типу `S`, а частину старих записів свого часу писали з цим атрибутом типу `N`. Що правильно про створення індексу? Оберіть усі правильні твердження."
+    text_en: "A GSI with partition key `createdAt` of type `S` is added to a live table with constant writes, while some older writers stored this attribute with type `N`. What is true about creating the index? Select all that apply."
+    options:
+      - text: "Таблиця лишається доступною, поки індекс будується, а під час backfill зміни елементів відстежуються й потрапляють в індекс"
+        text_en: "The table stays available while the index is built, and during the backfill item changes are tracked and reach the index"
+        correct: true
+      - text: "Після завершення backfill записи елементів, чий атрибут `createdAt` має тип `N`, відхиляються, тож старих записувачів треба виправити заздалегідь"
+        text_en: "After the backfill finishes, writes of items whose `createdAt` has type `N` are rejected, so the old writers must be fixed in advance"
+        correct: true
+      - text: "Якщо ключі індексу розподілені нерівномірно, backfill разом із живими записами може тротлити базову таблицю, тож індекс додають у час найменшого навантаження"
+        text_en: "If index keys are unevenly distributed, the backfill together with live writes can throttle the base table, so the index is added at the time of lowest traffic"
+        correct: true
+      - text: "Елементи без атрибута `createdAt` теж відхиляються записом після backfill, бо кожен елемент таблиці зобов'язаний мати ключ індексу"
+        text_en: "Items without a `createdAt` attribute are also rejected after the backfill, because every item must carry the index key"
+      - text: "Поки триває backfill, усі записи в таблицю повністю блокуються, тому створювати індекс слід лише у вікно обслуговування"
+        text_en: "While the backfill runs, all writes to the table are blocked, so the index should be created in a maintenance window"
+    explanation: "Індекс додається онлайн: таблиця доступна, а зміни під час backfill відстежуються. Після backfill порушення схеми ключа індексу (інший тип атрибута) відхиляються записом, а нерівномірні значення ключа індексу разом із живими записами можуть тротлити базову таблицю. Елементи без атрибута просто не потрапляють в індекс (sparse), записи не блокуються."
+    explanation_en: "The index is added online: the table stays available and changes during the backfill are tracked. After the backfill, violations of the index key schema (a different attribute type) are rejected on write, and unevenly distributed index key values together with live writes can throttle the base table. Items without the attribute simply stay out of the index (sparse); writes are not blocked."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.OnlineOps.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html
+  - id: dynamodb-031
+    level: senior
+    type: multiple
+    text: "Складський сервіс працює в двох регіонах із global table у режимі MRSC (replica у двох регіонах і witness у третьому). Запити з обох регіонів майже одночасно змінюють один і той самий елемент умовним `UpdateItem`. Що правильно? Оберіть усі правильні твердження."
+    text_en: "A warehouse service runs in two Regions with a global table in MRSC mode (replicas in two Regions and a witness in a third). Requests from both Regions almost simultaneously modify the same item with a conditional `UpdateItem`. What is true? Select all that apply."
+    options:
+      - text: "Умовний запис перевіряє умову щодо найновішої версії елемента, а не локальної репліки, тож застарілу умову ніхто не побачить"
+        text_en: "A conditional write checks its condition against the latest item version, not the local replica"
+        correct: true
+      - text: "Запис, що змінює елемент, який саме змінюється в іншому регіоні, може завершитися `ReplicatedWriteConflictException`, і його можна повторити"
+        text_en: "A write to an item being modified in another Region may fail with `ReplicatedWriteConflictException` and can be retried"
+        correct: true
+      - text: "Затримка запису й сильно консистентного читання залежить від віддаленості вибраних регіонів, бо ці операції потребують міжрегіональної взаємодії"
+        text_en: "Write and strongly consistent read latency depends on the distance between the chosen Regions, due to cross-Region communication"
+        correct: true
+      - text: "Обидва записи завжди успішні, а в кожній репліці лишається версія з пізнішою міткою часу за правилом last writer wins"
+        text_en: "Both writes always succeed, and each replica keeps the version with the later timestamp under the last-writer-wins rule"
+      - text: "Режим MRSC можна налаштувати на двох регіонах без witness, а третій регіон потрібен лише для резервного копіювання"
+        text_en: "MRSC can be configured on two Regions without a witness, and the third Region is needed only for backups"
+    explanation: "У MRSC зміни синхронно потрапляють щонайменше в ще один регіон, умовні записи бачать найновішу версію, а одночасна зміна одного елемента з різних регіонів дає `ReplicatedWriteConflictException` замість тихої втрати. Last writer wins — це MREC. Таблиця MRSC має рівно три регіони (репліки або дві репліки з witness), за що платять затримкою."
+    explanation_en: "In MRSC changes are synchronously replicated to at least one other Region, conditional writes see the latest version, and a simultaneous change to one item from different Regions yields `ReplicatedWriteConflictException` instead of a silent loss. Last writer wins is MREC. An MRSC table spans exactly three Regions (replicas, or two replicas plus a witness), paid for with latency."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html
+  - id: dynamodb-032
+    level: senior
+    type: multiple
+    text: "Нічна аналітика робить паралельний `Scan` (16 сегментів) provisioned-таблиці на 2 ТБ, і в цей час прод-запити отримують `ProvisionedThroughputExceededException`. Команда шукає зміни. Що правильно? Оберіть усі правильні твердження."
+    text_en: "Nightly analytics runs a parallel `Scan` (16 segments) over a 2 TB provisioned table, and production requests get `ProvisionedThroughputExceededException` at that time. The team looks for changes. What is true? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Events",
+          "Segment": 3,
+          "TotalSegments": 16,
+          "FilterExpression": "eventType = :t",
+          "ExpressionAttributeValues": { ":t": { "S": "purchase" } }
+        }
+    options:
+      - text: "`Scan` витрачає read units за прочитані елементи, а не за повернуті, тож `FilterExpression` вартість майже не зменшує"
+        text_en: "`Scan` consumes read units for the items read, not for those returned, so `FilterExpression` hardly reduces the cost"
+        correct: true
+      - text: "Сегменти ділять між собою ту саму ємність таблиці, тому 16 потоків лише швидше вичерпують її, а не мають окремий бюджет"
+        text_en: "The segments share the same table capacity, so 16 workers only exhaust it faster instead of having a separate budget"
+        correct: true
+      - text: "Експорт таблиці в S3 з PITR не споживає read capacity і не впливає на продуктивність, тож підходить для нічного вивантаження"
+        text_en: "Exporting the table to S3 from PITR consumes no read capacity and does not affect performance, so it suits the nightly dump"
+        correct: true
+      - text: "Меншу сторінку (`Limit`) і паузи між запитами можна використати, щоб рівномірніше розподілити навантаження за часом"
+        text_en: "A smaller page size (`Limit`) with pauses between requests can spread the load more evenly over time"
+        correct: true
+      - text: "Сегменти паралельного `Scan` читають зі службової копії таблиці, тому вони не конкурують із прод-запитами за read capacity"
+        text_en: "The parallel `Scan` segments read from an internal copy of the table, so they do not compete with production requests for read capacity"
+    explanation: "Паралельний `Scan` не має окремого бюджету: він платить за кожен переглянутий елемент із ємності таблиці, а фільтр діє після читання. Навантаження пом'якшують меншими сторінками з паузами або взагалі виносять з таблиці через експорт у S3 (потрібен увімкнений PITR), який не витрачає RCU."
+    explanation_en: "A parallel `Scan` has no separate budget: it pays for every item examined out of the table's capacity, and the filter applies after the read. The load is softened with smaller pages and pauses, or removed from the table altogether through an S3 export (PITR must be enabled), which does not consume RCUs."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html
+  - id: dynamodb-033
+    level: senior
+    type: single
+    text: "У таблиці `Documents` елементи по 250 КБ (великий `body` і короткий `summary`). Список карток читає тільки `summary` через `GetItem` (нижче) із частотою 400 запитів на секунду з eventually consistent читанням, і таблиця тротлиться. Що правильно?"
+    text_en: "The `Documents` table holds items of 250 KB (a large `body` and a short `summary`). The card list reads only `summary` through `GetItem` (below) at 400 requests per second with eventually consistent reads, and the table is throttled. What is right?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Documents",
+          "Key": { "docId": { "S": "d-8812" } },
+          "ProjectionExpression": "summary"
+        }
+    options:
+      - text: "Read units рахуються за повним розміром елемента, а не за повернутими атрибутами, тож `summary` виносять в окремий малий елемент (або в індекс чи S3 для `body`)"
+        text_en: "Read units are counted by the full item size, not by the returned attributes, so `summary` is moved into a separate small item (or `body` into an index or S3)"
+        correct: true
+      - text: "Вартість рахується за обсягом повернутих байтів, тож проблема лише в 400 запитах на секунду, а проєкція вже мінімальна"
+        text_en: "The cost is counted by the bytes returned, so the problem is just 400 requests per second, and the projection is already minimal"
+      - text: "Заміна `ProjectionExpression` на `FilterExpression` по `summary` знизить споживання, бо фільтр відсікає зайві атрибути до підрахунку одиниць"
+        text_en: "Replacing `ProjectionExpression` with a `FilterExpression` on `summary` lowers consumption, because the filter drops extra attributes before units are counted"
+      - text: "Достатньо ввімкнути стиснення таблиці, бо read units рахуються за стисненим розміром елемента на диску"
+        text_en: "Enabling table compression is enough, because read units are counted by the compressed on-disk size of the item"
+    explanation: "Capacity units визначаються розміром елемента, який DynamoDB прочитав, а не обсягом відповіді, тому `ProjectionExpression` лише скорочує трафік. Читання `summary` з 250-кілобайтного елемента коштує десятки read units, і лікується вертикальним розбиттям: малі гарячі атрибути в окремому елементі, а великий вміст окремо."
+    explanation_en: "Capacity units follow the size of the item DynamoDB read, not the size of the response, so `ProjectionExpression` only trims network traffic. Reading `summary` from a 250 KB item costs tens of read units, and the cure is a vertical split: small hot attributes in their own item and the large content separately."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ProjectionExpressions.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html
+  - id: dynamodb-034
+    level: senior
+    type: single
+    text: "On-demand таблиця стабільно обслуговує до 5000 читань на секунду. Рекламна кампанія за 2 хвилини підніме навантаження до 60 000 читань на секунду, і торік схожий стрибок давав тротлінг. Нижче — фрагмент `DescribeTable`. Що правильно?"
+    text_en: "An on-demand table steadily serves up to 5000 reads per second. An ad campaign will raise the load to 60,000 reads per second within 2 minutes, and a similar jump caused throttling last year. A `DescribeTable` fragment is below. What is right?"
+    code:
+      lang: json
+      source: |
+        {
+          "Table": {
+            "TableName": "Catalog",
+            "BillingModeSummary": { "BillingMode": "PAY_PER_REQUEST" },
+            "WarmThroughput": {
+              "ReadUnitsPerSecond": 12000,
+              "WriteUnitsPerSecond": 4000,
+              "Status": "ACTIVE"
+            }
+          }
+        }
+    options:
+      - text: "On-demand миттєво приймає лише близько подвійного піку, далі росте із затримкою, тож перед кампанією ємність прогрівають через `WarmThroughput`"
+        text_en: "On-demand instantly accepts only about double the previous peak and grows with a delay beyond it, so capacity is pre-warmed via `WarmThroughput` before the campaign"
+        correct: true
+      - text: "On-demand не має верхньої межі й однаково швидко масштабується за будь-якого стрибка навантаження, тож тротлінг торік був випадковим збоєм сервісу"
+        text_en: "On-demand has no upper bound and scales equally fast for any load jump, so last year's throttling was an incidental service fault, not a design limit"
+      - text: "Перехід на provisioned з autoscaling розв'яже проблему, бо autoscaling підлаштовується під різкий стрибок швидше за on-demand і має вищу межу"
+        text_en: "Switching to provisioned with autoscaling solves it, because autoscaling adapts to a sharp jump faster than on-demand and has a higher ceiling"
+      - text: "Достатньо збільшити кількість повторів SDK, бо тротлінг при зростанні навантаження зникає, щойно клієнт повторює запит достатньо разів"
+        text_en: "Raising the SDK retry count is enough, because throttling during load growth goes away once the client retries often enough"
+    explanation: "On-demand масштабується автоматично, але миттєво гарантує лише близько 2× попереднього піку; різкий стрибок вище цього може тротлитися, доки сервіс виділяє партиції. Тому ємність попередньо «прогрівають» (`WarmThroughput` задає базу, яку таблиця витримає одразу). Autoscaling реагує повільніше, а повтори лише переносять тротлінг у часі."
+    explanation_en: "On-demand scales automatically, but instantly guarantees only about 2x the previous peak; a sharp jump above it may be throttled while the service allocates partitions. So capacity is pre-warmed (`WarmThroughput` sets a baseline the table can serve immediately). Autoscaling reacts more slowly, and retries only shift the throttling in time."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html
+  - id: dynamodb-035
+    level: senior
+    type: single
+    text: "Таблиця сесій має TTL на `expiresAt` і стрім із `OLD_IMAGE`. Споживач на кожен запис `REMOVE` (фрагмент нижче) надсилає користувачеві лист «Ваш обліковий запис видалено». Користувачі скаржаться на листи про видалення, яких вони не робили, іноді через кілька днів після виходу. Що правильно?"
+    text_en: "A sessions table has TTL on `expiresAt` and a stream with `OLD_IMAGE`. For every `REMOVE` record (fragment below) a consumer emails the user “Your account was deleted”. Users complain about deletion emails for actions they never took, sometimes days after logging out. What is right?"
+    code:
+      lang: json
+      source: |
+        {
+          "eventName": "REMOVE",
+          "dynamodb": {
+            "Keys": { "sessionId": { "S": "s-5f2" } },
+            "OldImage": { "sessionId": { "S": "s-5f2" }, "userId": { "S": "u-9" }, "expiresAt": { "N": "1764000000" } },
+            "StreamViewType": "OLD_IMAGE"
+          }
+        }
+    options:
+      - text: "Видалення за TTL теж надходять як `REMOVE`, але з `userIdentity` типу `Service` і `principalId` `dynamodb.amazonaws.com`; споживач їх відфільтровує"
+        text_en: "TTL deletions also arrive as `REMOVE`, but with a `userIdentity` of type `Service` and `principalId` `dynamodb.amazonaws.com`; the consumer filters them out"
+        correct: true
+      - text: "Видалення за TTL у стрім не потрапляють, тож листи породжує інший код, який явно викликає `DeleteItem`"
+        text_en: "TTL deletions never reach the stream, so the emails come from other code that explicitly calls `DeleteItem`"
+      - text: "Видалення за TTL мають окремий тип події `TTL_EXPIRE`, тому споживач помилково обробляє їх, бо не знає такого значення поля `eventName` у записах"
+        text_en: "TTL deletions have a separate event type `TTL_EXPIRE`, so the consumer mishandles them because it does not know such an `eventName` value in the records"
+      - text: "Достатньо порівнювати `expiresAt` у `OldImage` із поточним часом: якщо запис прострочений, видалення зроблено за TTL, а інакше користувачем"
+        text_en: "Comparing `expiresAt` in `OldImage` with the current time is enough: if the item is expired, TTL deleted it, otherwise a user did"
+    explanation: "TTL видаляє прострочені елементи в фоні, зазвичай упродовж кількох днів після спливу, і ці видалення з'являються в стрімі як звичайні `REMOVE`, відрізнити які можна за службовою `userIdentity`. Перевірка `expiresAt` ненадійна: користувач міг видалити вже прострочений, але ще не прибраний елемент."
+    explanation_en: "TTL removes expired items in the background, typically within a few days after expiry, and these deletions appear in the stream as ordinary `REMOVE` records, distinguishable only by the service `userIdentity`. Checking `expiresAt` is unreliable: a user could delete an item that is expired but not yet removed."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/time-to-live-ttl-streams.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html
+  - id: dynamodb-036
+    level: senior
+    type: single
+    text: "Перед таблицею налаштовано кластер DAX, а гарячий елемент `price#sku-1` читають 15 000 разів на секунду. Щоб не показувати застарілу ціну, застосунок додав до кожного читання `ConsistentRead: true`. Таблиця й далі тротлиться на цьому елементі. Що правильно?"
+    text_en: "A DAX cluster sits in front of the table, and the hot item `price#sku-1` is read 15,000 times per second. To avoid showing a stale price, the application added `ConsistentRead: true` to every read. The table is still throttled on that item. What is right?"
+    options:
+      - text: "DAX передає сильно консистентні читання в DynamoDB і не кешує їх, тож навантаження лишається; потрібне eventually consistent читання або власний кеш"
+        text_en: "DAX passes strongly consistent reads through to DynamoDB and does not cache them, so the load remains; an eventually consistent read or an application cache is needed"
+        correct: true
+      - text: "DAX кешує й сильно консистентні читання, але лише за ключем сортування, тому для елемента без ключа сортування кешування вимкнено"
+        text_en: "DAX caches strongly consistent reads too, but only by sort key, so caching is disabled for an item without a sort key"
+      - text: "DAX відповідає з кешу для будь-яких читань, а тротлінг спричиняє лише початкове наповнення кешу, тож досить зачекати прогріву кластера після запуску"
+        text_en: "DAX answers from the cache for any reads, and the throttling is caused only by the initial cache fill, so it is enough to wait for the cluster to warm up"
+      - text: "Сильно консистентні читання через DAX гарантовано свіжі, бо кластер синхронно оновлюється разом із таблицею для всіх записів, зроблених поза DAX"
+        text_en: "Strongly consistent reads through DAX are guaranteed fresh, because the cluster is updated synchronously with the table for all writes made outside DAX"
+    explanation: "DAX обслуговує з кешу лише eventually consistent читання; запити з `ConsistentRead: true` проходять до DynamoDB, а їхні результати не кешуються, тож ліміт партиції на гарячий елемент лишається. Записи поза DAX кеш бачить лише після спливу TTL, тому там свіжість не гарантована."
+    explanation_en: "DAX serves only eventually consistent reads from its cache; requests with `ConsistentRead: true` go through to DynamoDB and their results are not cached, so the per-partition limit on the hot item remains. Writes made outside DAX reach the cache only after its TTL expires, so freshness is not guaranteed there."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html
