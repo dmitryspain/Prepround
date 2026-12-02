@@ -337,3 +337,333 @@ questions:
     sources:
       - https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html
       - https://www.postgresql.org/docs/18/transaction-iso.html#XACT-SERIALIZABLE
+  - id: go-db-013
+    level: junior
+    type: single
+    text: Що виведе цей код (Go 1.27, pgx v5.13 через `database/sql`), якщо в єдиному рядку таблиці `u` колонка `nick` дорівнює NULL?
+    text_en: What does this code print (Go 1.27, pgx v5.13 via `database/sql`) if the `nick` column in the only row of table `u` is NULL?
+    code:
+      lang: go
+      source: |
+        var nick string
+        err := db.QueryRow("select nick from u").Scan(&nick)
+        fmt.Println(err)
+    options:
+      - text: Помилку `Scan`, бо NULL не стає `string`
+        text_en: A `Scan` error, as NULL does not become `string`
+        correct: true
+      - text: '`<nil>`, а `nick` стане порожнім рядком як нуль типу'
+        text_en: '`<nil>`, and `nick` becomes an empty string as the type zero'
+      - text: '`<nil>`, а `nick` міститиме літерний текст `NULL`'
+        text_en: '`<nil>`, and `nick` holds the literal text `NULL`'
+      - text: Паніку з розіменуванням nil-вказівника в `Scan`
+        text_en: A panic with a nil pointer dereference in `Scan`
+    explanation: >
+      Звичайний `string` не вміє зберігати NULL, тому `Scan` повертає помилку, а не підставляє нульове значення. Для колонок, що допускають NULL, скануй у `sql.Null[string]` (з перевіркою `Valid`) або у `*string`, який стане `nil`.
+    explanation_en: >
+      A plain `string` cannot represent NULL, so `Scan` returns an error instead of substituting a zero value. For nullable columns, scan into `sql.Null[string]` (checking `Valid`) or into a `*string`, which becomes `nil`.
+    sources:
+      - https://pkg.go.dev/database/sql#Null
+      - https://pkg.go.dev/database/sql#Rows.Scan
+  - id: go-db-014
+    level: junior
+    type: single
+    text: Що слід зробити після циклу `for rows.Next() { … }` у `database/sql` (Go 1.27), щоб не пропустити помилку читання?
+    text_en: What should you do after a `for rows.Next() { … }` loop in `database/sql` (Go 1.27) so that a read error is not missed?
+    options:
+      - text: Перевірити `rows.Err()`, бо `Next` повертає `false` і при кінці даних, і при помилці
+        text_en: Check `rows.Err()`, because `Next` returns `false` both at the end of data and on an error
+        correct: true
+      - text: Нічого, бо мережевий збій під час читання завжди повертає `rows.Scan`
+        text_en: Nothing, because a network failure during reading is always returned by `rows.Scan`
+      - text: Перевірити помилку `rows.Close()`, яка містить причину обриву ітерації
+        text_en: Check the error of `rows.Close()`, which contains the reason iteration stopped
+      - text: Виконати `rows.Next()` ще раз, і якщо він поверне `true`, то дані були неповні
+        text_en: Call `rows.Next()` once more, and if it returns `true`, the data was incomplete
+    explanation: >
+      Цикл завершується однаково, коли рядки скінчилися й коли ітерацію перервала помилка, тож розрізнити їх можна лише через `rows.Err()`. `Close` ідемпотентний і на результат `Err` не впливає.
+    explanation_en: >
+      The loop ends the same way when rows run out and when an error interrupts iteration, so only `rows.Err()` tells them apart. `Close` is idempotent and does not affect the result of `Err`.
+    sources:
+      - https://pkg.go.dev/database/sql#Rows.Next
+      - https://pkg.go.dev/database/sql#Rows.Close
+  - id: go-db-015
+    level: junior
+    type: multiple
+    text: 'Які твердження про параметри запитів у `database/sql` з pgx для PostgreSQL 18 (Go 1.27) правильні?'
+    text_en: 'Which statements about query parameters in `database/sql` with pgx for PostgreSQL 18 (Go 1.27) are true?'
+    options:
+      - text: Значення передаються окремо від тексту SQL, тому не можуть змінити структуру запиту
+        text_en: Values are sent separately from the SQL text, so they can never change the structure of the query
+        correct: true
+      - text: Плейсхолдери в PostgreSQL мають вигляд `$1`, `$2`, а не `?`
+        text_en: Placeholders in PostgreSQL look like `$1`, `$2`, not `?`
+        correct: true
+      - text: Плейсхолдером не можна підставити назву таблиці чи колонки, її обирають зі сталого списку дозволених
+        text_en: A placeholder cannot supply a table or column name, which is chosen from a fixed allowlist
+        correct: true
+      - text: Екранування через `fmt.Sprintf("%q", s)` захищає від SQL-ін'єкції так само, як плейсхолдер
+        text_en: Escaping with `fmt.Sprintf("%q", s)` protects against SQL injection just as well as a placeholder
+      - text: Слайс, переданий в один `$1` у `IN ($1)`, `database/sql` сам розгортає на кілька значень
+        text_en: A slice passed to one `$1` in `IN ($1)` is expanded by `database/sql`
+    explanation: >
+      Параметри йдуть окремим каналом, і це єдиний надійний захист від ін'єкцій; назви об'єктів так не підставити. `%q` дає синтаксис рядка Go, а не SQL, тому захисту не дає. `IN ($1)` зі слайсом `database/sql` не розгортає.
+    explanation_en: >
+      Parameters travel through a separate channel, which is the only reliable defence against injection; object names cannot be supplied this way. `%q` produces Go string syntax, not SQL, so it gives no protection. `database/sql` does not expand a slice in `IN ($1)`.
+    sources:
+      - https://go.dev/doc/database/sql-injection
+  - id: go-db-016
+    level: junior
+    type: single
+    text: Що виведе цей код (GORM 1.31, PostgreSQL 18), якщо користувача з іменем `zzz` у таблиці немає?
+    text_en: What does this code print (GORM 1.31, PostgreSQL 18) if there is no user named `zzz` in the table?
+    code:
+      lang: go
+      source: |
+        var u User
+        r := db.Where("name = ?", "zzz").Find(&u)
+        fmt.Println(r.Error, r.RowsAffected)
+    options:
+      - text: '`<nil> 0`'
+        text_en: '`<nil> 0`'
+        correct: true
+      - text: '`record not found 0`'
+        text_en: '`record not found 0`'
+      - text: '`<nil> 1`, бо `u` заповнюється нульовими значеннями'
+        text_en: '`<nil> 1`, because `u` is filled with zero values'
+      - text: Паніку, бо `Find` вимагає хоча б одного рядка
+        text_en: A panic, because `Find` requires at least one row
+    explanation: >
+      `Find` порожній результат помилкою не вважає: `Error` дорівнює `nil`, а про відсутність рядків говорить `RowsAffected == 0`. Помилку `gorm.ErrRecordNotFound` повертають лише `First`, `Take` і `Last`.
+    explanation_en: >
+      `Find` does not treat an empty result as an error: `Error` is `nil`, and the absence of rows is shown by `RowsAffected == 0`. Only `First`, `Take` and `Last` return `gorm.ErrRecordNotFound`.
+    sources:
+      - https://gorm.io/docs/query.html#Retrieving-a-single-object
+  - id: go-db-017
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27, pgx v5.13 через `database/sql`, PostgreSQL 18)?
+    text_en: What does this code print (Go 1.27, pgx v5.13 via `database/sql`, PostgreSQL 18)?
+    code:
+      lang: go
+      source: |
+        res, _ := db.Exec("insert into u(name) values ('b')")
+        id, err := res.LastInsertId()
+        fmt.Println(id, err)
+    options:
+      - text: '`0` і помилку: драйвер не підтримує `LastInsertId`'
+        text_en: '`0` and an error: the driver does not support `LastInsertId`'
+        correct: true
+      - text: Значення серійного ключа нового рядка і `<nil>`
+        text_en: The serial key value of the new row and `<nil>`
+      - text: '`1 <nil>`, тобто кількість вставлених рядків'
+        text_en: '`1 <nil>`, that is, the number of inserted rows'
+      - text: '`0 <nil>`, бо PostgreSQL не повертає ключ без `RETURNING`'
+        text_en: '`0 <nil>`, because PostgreSQL returns no key without `RETURNING`'
+    explanation: >
+      PostgreSQL не передає клієнту ключ у відповіді на звичайний `INSERT`, і драйвер повертає з `LastInsertId` помилку. Щоб отримати ключ, використай `QueryRow("insert … returning id").Scan(&id)`. Кількість рядків дає `RowsAffected`, а не `LastInsertId`.
+    explanation_en: >
+      PostgreSQL does not return a key in response to a plain `INSERT`, and the driver returns an error from `LastInsertId`. To get the key, use `QueryRow("insert … returning id").Scan(&id)`. The row count comes from `RowsAffected`, not `LastInsertId`.
+    sources:
+      - https://pkg.go.dev/database/sql#Result
+      - https://www.postgresql.org/docs/18/dml-returning.html
+  - id: go-db-018
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27, pgx v5.13), якщо в таблиці `p` є колонки `id`, `name`, `extra` і один рядок?
+    text_en: What does this code print (Go 1.27, pgx v5.13) if table `p` has columns `id`, `name`, `extra` and one row?
+    code:
+      lang: go
+      source: |
+        type Row struct {
+            ID   int
+            Name string
+        }
+
+        rows, _ := conn.Query(ctx, "select id, name, extra from p")
+        r, err := pgx.CollectRows(rows, pgx.RowToStructByName[Row])
+        fmt.Println(r, err)
+    options:
+      - text: 'Порожній результат і помилку: для колонки `extra` немає поля'
+        text_en: 'An empty result and an error: no field for column `extra`'
+        correct: true
+      - text: '`[{1 a}] <nil>`, бо зайві колонки мовчки ігноруються під час сканування'
+        text_en: '`[{1 a}] <nil>`, because extra columns are silently ignored during scanning'
+      - text: '`[{1 a}]` і помилку лише від `extra`, а рядок заповнено'
+        text_en: '`[{1 a}]` and an error only from `extra`, while the row is filled'
+      - text: Паніку, бо на структурі немає тегів `db`
+        text_en: A panic, because the struct has no `db` tags
+    explanation: >
+      `RowToStructByName` зіставляє колонки з полями за іменем і вимагає поля для кожної колонки, тому зайва `extra` дає помилку, а збирання зупиняється. Виправлення: перелічити в запиті лише потрібні колонки. Теги `db` потрібні лише для інших імен колонок.
+    explanation_en: >
+      `RowToStructByName` matches columns to fields by name and requires a field for every column, so the extra `extra` yields an error and collection stops. The fix is to list only the needed columns in the query. `db` tags are needed only for differing column names.
+    sources:
+      - https://pkg.go.dev/github.com/jackc/pgx/v5#RowToStructByName
+  - id: go-db-019
+    level: middle
+    type: multiple
+    text: 'Які твердження про завантаження зв''язаних даних у GORM 1.31 правильні?'
+    text_en: 'Which statements about loading related data in GORM 1.31 are true?'
+    options:
+      - text: '`Preload("Orders")` робить окремий запит `WHERE user_id IN (…)`, тож запитів лише два, хоч скільки користувачів'
+        text_en: '`Preload("Orders")` runs a separate `WHERE user_id IN (…)` query, so there are only two queries however many users there are'
+        correct: true
+      - text: Цикл по користувачах із `db.Where("user_id = ?", u.ID).Find(&orders)` на кожній ітерації дає проблему N+1
+        text_en: A loop over users with `db.Where("user_id = ?", u.ID).Find(&orders)` on each iteration causes the N+1 problem
+        correct: true
+      - text: '`Joins` у GORM призначений для зв''язків «один до одного» (`has one`, `belongs to`)'
+        text_en: '`Joins` in GORM is meant for one-to-one relations (`has one`, `belongs to`)'
+        correct: true
+      - text: '`Joins("Orders")` для зв''язку «один до багатьох» збирає всі замовлення в слайс одним `LEFT JOIN`'
+        text_en: '`Joins("Orders")` for a one-to-many relation collects all orders into the slice with a single `LEFT JOIN`'
+      - text: '`Preload` додає до основного запиту `LEFT JOIN`, тож дані приходять одним запитом'
+        text_en: '`Preload` adds a `LEFT JOIN` to the main query, so the data arrives in one query'
+    explanation: >
+      `Preload` не склеює таблиці: після основного запиту виконується ще один з `IN` по зібраних ключах. Цикл із запитом на кожен рядок дає N+1. `Joins` працює для зв'язків «один до одного», а для «один до багатьох» слайс цим способом не заповнити.
+    explanation_en: >
+      `Preload` does not join tables: after the main query one more query with `IN` over the collected keys runs. A loop with a query per row produces N+1. `Joins` works for one-to-one relations, and a slice for one-to-many cannot be filled this way.
+    sources:
+      - https://gorm.io/docs/preload.html
+  - id: go-db-020
+    level: middle
+    type: single
+    text: Скільки рядків буде в таблиці `tt` після виконання коду (GORM 1.31, PostgreSQL 18, налаштування за замовчуванням)?
+    text_en: How many rows will table `tt` hold after this code runs (GORM 1.31, PostgreSQL 18, default settings)?
+    code:
+      lang: go
+      source: |
+        db.Exec("create table tt(v int)")
+        db.Transaction(func(tx *gorm.DB) error {
+            tx.Exec("insert into tt values (1)")
+            _ = tx.Transaction(func(tx2 *gorm.DB) error {
+                tx2.Exec("insert into tt values (2)")
+                return errors.New("fail")
+            })
+            return nil
+        })
+    options:
+      - text: Один, бо внутрішня транзакція відкотилась до точки збереження
+        text_en: One, because the inner transaction rolled back to a savepoint
+        correct: true
+      - text: Жодного, бо помилка внутрішньої транзакції відкочує й зовнішню
+        text_en: None, because the inner transaction's error also rolls back the outer one
+      - text: Два, бо вкладена транзакція не вміє відкочуватись окремо
+        text_en: Two, because a nested transaction cannot roll back separately
+      - text: Жодного, бо Postgres не підтримує вкладені транзакції
+        text_en: None, because Postgres does not support nested transactions
+    explanation: >
+      Вкладений `Transaction` у GORM виконується через `SAVEPOINT` і при помилці робить `ROLLBACK TO SAVEPOINT`, не чіпаючи решти. Помилку внутрішнього виклику проковтнули, а зовнішня функція повернула `nil`, тож `COMMIT` залишає рядок `1`.
+    explanation_en: >
+      A nested `Transaction` in GORM runs through `SAVEPOINT` and on error performs `ROLLBACK TO SAVEPOINT`, leaving the rest untouched. The inner error was swallowed and the outer function returned `nil`, so `COMMIT` keeps row `1`.
+    sources:
+      - https://gorm.io/docs/transactions.html#Nested-Transactions
+  - id: go-db-021
+    level: senior
+    type: single
+    text: >
+      Сервіс на Go з pgx v5.13 (`pgxpool`, режим за замовчуванням) ходить у PostgreSQL 18 через PgBouncer 1.20 у режимі transaction pooling. Під навантаженням з'являються помилки про prepared statement, якого немає (або вже є) в сесії. Яка зміна на боці pgx усуває причину?
+    text_en: >
+      A Go service with pgx v5.13 (`pgxpool`, default mode) talks to PostgreSQL 18 through PgBouncer 1.20 in transaction pooling mode. Under load, errors appear about a prepared statement that is missing (or already exists) in the session. Which change on the pgx side removes the cause?
+    options:
+      - text: Задати `ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec`, щоб не покладатись на іменовані prepared statements
+        text_en: Set `ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec` so named prepared statements are not relied on
+        correct: true
+      - text: Збільшити `MaxConns` у пулі, щоб кожен запит мав власне серверне з'єднання
+        text_en: Raise `MaxConns` in the pool so each query gets its own server connection
+      - text: У `AfterConnect` викликати `Prepare` для всіх запитів, щоб вони були в кожній сесії PgBouncer
+        text_en: Call `Prepare` for all queries in `AfterConnect` so they exist in every PgBouncer session
+      - text: Лишити `QueryExecModeCacheStatement` і вимкнути кеш на боці PostgreSQL параметром `plan_cache_mode`
+        text_en: Keep `QueryExecModeCacheStatement` and disable the cache on the PostgreSQL side with `plan_cache_mode`
+    explanation: >
+      У transaction pooling клієнтське з'єднання не прив'язане до одного серверного, тож іменований prepared statement, створений pgx в одній серверній сесії, наступний запит може не знайти. Режим `Exec` (або `CacheDescribe`, `SimpleProtocol`) його не використовує. Новіші PgBouncer із `max_prepared_statements` > 0 дозволяють і типовий режим, але тут версія 1.20.
+    explanation_en: >
+      In transaction pooling a client connection is not tied to one server connection, so a named prepared statement that pgx created in one server session may not be found by the next query. `Exec` mode (or `CacheDescribe`, `SimpleProtocol`) does not use it. Newer PgBouncer with `max_prepared_statements` > 0 allows the default mode too, but here the version is 1.20.
+    sources:
+      - https://pkg.go.dev/github.com/jackc/pgx/v5#hdr-PgBouncer
+  - id: go-db-022
+    level: senior
+    type: single
+    text: >
+      Сервіс на Go 1.27 бере `pg_advisory_lock(42)` через `db.ExecContext`, виконує роботу, а наприкінці знімає замок викликом `pg_advisory_unlock(42)` теж через `db` (`*sql.DB` з кількома з'єднаннями). Що тут не так?
+    text_en: >
+      A Go 1.27 service takes `pg_advisory_lock(42)` via `db.ExecContext`, does its work, and at the end releases the lock with `pg_advisory_unlock(42)`, also via `db` (a `*sql.DB` with several connections). What is wrong here?
+    options:
+      - text: Замок сесійний, а пул міг виконати виклики на різних з'єднаннях; унлок піде не в ту сесію, тож треба один `db.Conn(ctx)`
+        text_en: 'Session-level lock, but the pool may use different connections, so unlock misses; use one `db.Conn(ctx)`'
+        correct: true
+      - text: Замок діє лише в межах одного `ExecContext`, тож після нього його вже немає
+        text_en: The lock lasts only within a single `ExecContext` call, so it is already gone right after it returns
+      - text: Advisory-замки не працюють із `database/sql`, їх можна брати лише через `pgx.Conn`
+        text_en: Advisory locks do not work with `database/sql` at all and can only be taken through a native `pgx.Conn`
+      - text: Advisory-замок знімається лише в `COMMIT`, тому його треба брати в `db.Begin()` і не викликати unlock
+        text_en: An advisory lock is released only at `COMMIT`, so it must be taken inside `db.Begin()` with no unlock call at all
+    explanation: >
+      `pg_advisory_lock` діє на рівні сесії, тобто з'єднання, і тримається до явного зняття чи закриття з'єднання. `pg_advisory_unlock` з іншого з'єднання нічого не знімає, а замок лишається в першому. Тому лок, дію й унлок виконують на одному `*sql.Conn`, а наприкінці повертають його в пул.
+    explanation_en: >
+      `pg_advisory_lock` is held at the session (connection) level until explicitly released or the connection closes. `pg_advisory_unlock` from another connection releases nothing and the lock stays in the first one. So the lock, the work and the unlock run on a single `*sql.Conn`, which is returned to the pool at the end.
+    sources:
+      - https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS
+      - https://pkg.go.dev/database/sql#DB.Conn
+  - id: go-db-023
+    level: senior
+    type: multiple
+    text: >
+      У таблиці `p(id int primary key, name text)` порожньо. Код викликає `conn.CopyFrom(ctx, pgx.Identifier{"p"}, []string{"id", "name"}, pgx.CopyFromRows(rows))`, де `rows` містить id `1`, `2`, `2`, `3` (pgx v5.13, PostgreSQL 18). Які твердження правильні?
+    text_en: >
+      Table `p(id int primary key, name text)` is empty. The code calls `conn.CopyFrom(ctx, pgx.Identifier{"p"}, []string{"id", "name"}, pgx.CopyFromRows(rows))`, where `rows` contains ids `1`, `2`, `2`, `3` (pgx v5.13, PostgreSQL 18). Which statements are true?
+    code:
+      lang: go
+      source: |
+        n, err := conn.CopyFrom(ctx, pgx.Identifier{"p"},
+            []string{"id", "name"}, pgx.CopyFromRows(rows))
+        fmt.Println(n, err != nil)
+    options:
+      - text: Усі чотири рядки йдуть однією командою `COPY`, тож після помилки унікальності в таблиці не лишається жодного
+        text_en: All four rows go in one `COPY` command, so after the uniqueness error none of them stays in the table
+        correct: true
+      - text: Тригери та `CHECK`-обмеження цільової таблиці під час `COPY FROM` спрацьовують
+        text_en: Triggers and `CHECK` constraints of the target table fire during `COPY FROM`
+        correct: true
+      - text: Рядки з id `1` і `2` залишаться в таблиці, бо `CopyFrom` фіксує вставлене порціями
+        text_en: The rows with ids `1` and `2` stay in the table, because `CopyFrom` commits what is inserted in batches
+      - text: Дублікат `2` буде вставлено, бо `COPY` працює швидше за `INSERT`, обходячи перевірку індексу
+        text_en: The duplicate `2` is inserted, because `COPY` is faster than `INSERT` by skipping the index check
+    explanation: >
+      `CopyFrom` виконує одну операцію `COPY FROM`: при порушенні унікальності вся вставка скасовується, і в таблиці нічого не лишається. `COPY FROM` викликає тригери й перевіряє обмеження (не викликає лише правила). Тому для часткового успіху потрібні `INSERT … ON CONFLICT` або попередня очистка даних.
+    explanation_en: >
+      `CopyFrom` runs a single `COPY FROM` operation: on a uniqueness violation the whole insert is cancelled and nothing stays in the table. `COPY FROM` fires triggers and checks constraints (only rules are not invoked). So partial success requires `INSERT … ON CONFLICT` or cleaning the data beforehand.
+    sources:
+      - https://pkg.go.dev/github.com/jackc/pgx/v5#Conn.CopyFrom
+      - https://www.postgresql.org/docs/18/sql-copy.html
+  - id: go-db-024
+    level: senior
+    type: single
+    text: >
+      У таблиці є користувачі з іменами `a` і `b`. Скільки елементів буде в `first` і `second` після виконання коду (GORM 1.31, PostgreSQL 18)?
+    text_en: >
+      The table has users named `a` and `b`. How many elements will `first` and `second` hold after this code runs (GORM 1.31, PostgreSQL 18)?
+    code:
+      lang: go
+      source: |
+        q := db.Model(&User{}).Where("name = ?", "a")
+
+        var first, second []User
+        q.Find(&first)
+        q.Where("name = ?", "b").Find(&second)
+        fmt.Println(len(first), len(second))
+    options:
+      - text: '`1` і `0`: умови з першого й другого викликів накопичились в `q`'
+        text_en: '`1` and `0`: the conditions from the first and second calls accumulated in `q`'
+        correct: true
+      - text: '`1` і `1`, бо кожен `Find` будує власний запит з нуля'
+        text_en: '`1` and `1`, because each `Find` builds its own query from scratch'
+      - text: '`1` і `2`, бо умови об''єднуються через `OR`'
+        text_en: '`1` and `2`, because the conditions are combined with `OR`'
+      - text: '`2` і `1`, бо перший `Find` ігнорує умову `Where` від `Model`'
+        text_en: '`2` and `1`, because the first `Find` ignores the `Where` from `Model`'
+    explanation: >
+      Після методу ланцюга й `Find` екземпляр `*gorm.DB` зберігає накопичений стан, і другий запит стає `name = 'a' AND name = 'b'`. Для безпечного повторного використання базу запиту завершують `.Session(&gorm.Session{})`. У веб-сервісі це ще й джерело гонок, якщо `q` спільний між горутинами.
+    explanation_en: >
+      After a chain method and `Find`, the `*gorm.DB` instance keeps its accumulated state, so the second query becomes `name = 'a' AND name = 'b'`. To reuse a base query safely, finish it with `.Session(&gorm.Session{})`. In a web service this is also a source of races if `q` is shared between goroutines.
+    sources:
+      - https://gorm.io/docs/method_chaining.html#Reusability-and-Safety

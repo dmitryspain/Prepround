@@ -369,3 +369,404 @@ questions:
     sources:
       - https://pkg.go.dev/net/http#Client.Do
       - https://go.dev/doc/go1.27#nethttppkgnethttp
+  - id: go-http-013
+    level: junior
+    type: single
+    text: >
+      Мультиплексор зареєстровано так (Go 1.27). Яка відповідь правильна для запитів `GET /about`, `GET /docs` і `GET /docs/a/b`?
+    text_en: >
+      The multiplexer is registered as shown (Go 1.27). Which result is correct for the requests `GET /about`, `GET /docs` and `GET /docs/a/b`?
+    code:
+      lang: go
+      source: |
+        mux := http.NewServeMux()
+        mux.HandleFunc("/{$}", func(w http.ResponseWriter, r *http.Request) {
+            fmt.Fprint(w, "home")
+        })
+        mux.HandleFunc("/docs/", func(w http.ResponseWriter, r *http.Request) {
+            fmt.Fprint(w, "docs")
+        })
+    options:
+      - text: '`/about` дає 404, `/docs` дає 307 з `Location: /docs/`, `/docs/a/b` дає тіло `docs`'
+        text_en: '`/about` gives 404, `/docs` gives 307 with `Location: /docs/`, and `/docs/a/b` gives the body `docs` from the subtree handler'
+        correct: true
+      - text: '`/about` дає тіло `home`, бо шаблон `/{$}` є запасним для будь-якого шляху без власного обробника'
+        text_en: '`/about` gives the body `home`, because the pattern `/{$}` is a fallback for any path without its own handler'
+      - text: '`/docs` дає 404, бо шаблон із кінцевим слешем `/docs/` не збігається зі шляхом без слеша'
+        text_en: '`/docs` gives 404, because a pattern with a trailing slash `/docs/` does not match a path without the slash'
+      - text: '`/docs/a/b` дає 404, бо без `{path...}` шаблон `/docs/` збігається лише з точним шляхом `/docs/`'
+        text_en: '`/docs/a/b` gives 404, because without `{path...}` the pattern `/docs/` matches only the exact path `/docs/`'
+    explanation: >
+      `{$}` прив'язує шаблон до єдиного шляху `/`, тож `/about` ним не обробляється й дає 404. Шаблон, що закінчується на `/`, збігається з усім піддеревом (`/docs/a/b`), а для шляху `/docs` мультиплексор робить перенаправлення на `/docs/`.
+    explanation_en: >
+      `{$}` pins the pattern to the single path `/`, so `/about` is not handled by it and gives 404. A pattern that ends with `/` matches the whole subtree (`/docs/a/b`), and for the path `/docs` the multiplexer redirects to `/docs/`.
+    sources:
+      - https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
+      - https://pkg.go.dev/net/http#ServeMux
+  - id: go-http-014
+    level: junior
+    type: multiple
+    text: >
+      Структуру серіалізують так: `json.Marshal(U{Name: "Ann", age: 5, Pass: "x"})` (Go 1.27). Які твердження про результат правильні?
+    text_en: >
+      A struct is serialized like this: `json.Marshal(U{Name: "Ann", age: 5, Pass: "x"})` (Go 1.27). Which statements about the result are correct?
+    code:
+      lang: go
+      source: |
+        type U struct {
+            Name  string `json:"name"`
+            age   int
+            Email string `json:"email,omitempty"`
+            Pass  string `json:"-"`
+            Score int    `json:"score,omitempty"`
+            Admin bool
+        }
+    options:
+      - text: Ім'я поля в JSON береться з тега, тож є ключ `name`, а ключа `Name` немає
+        text_en: The JSON field name comes from the tag, so there is a `name` key and no `Name` key
+        correct: true
+      - text: Поле `Admin` без тега потрапляє як `"Admin":false`, бо `false` без `omitempty` не пропускається
+        text_en: The untagged field `Admin` appears as `"Admin":false`, because `false` is not skipped without `omitempty`
+        correct: true
+      - text: Поля `email` і `score` пропущено, бо їхні нульові значення відсікає `omitempty`
+        text_en: The fields `email` and `score` are skipped, because `omitempty` drops their zero values
+        correct: true
+      - text: Поле `age` з'являється як `"age":5`, бо в нього є значення, а регістр імені не має значення
+        text_en: The field `age` appears as `"age":5`, because it has a value and the case of the name does not matter
+      - text: Поле `Pass` з'являється як `"Pass":"x"`, бо тег `-` вимикає лише розбір, а запис залишає
+        text_en: The field `Pass` appears as `"Pass":"x"`, because the tag `-` disables only decoding and keeps encoding
+    explanation: >
+      Результат: `{"name":"Ann","Admin":false}`. Неекспортовані поля (`age`) пакет `encoding/json` не бачить, тег `-` виключає поле з обох напрямків, а `omitempty` пропускає лише порожні значення.
+    explanation_en: >
+      The result is `{"name":"Ann","Admin":false}`. The `encoding/json` package cannot see unexported fields (`age`), the tag `-` excludes the field in both directions, and `omitempty` skips only empty values.
+    sources:
+      - https://pkg.go.dev/encoding/json#Marshal
+  - id: go-http-015
+    level: junior
+    type: single
+    text: Який статус і тіло отримає клієнт для запиту `GET /` без параметра `id` (Go 1.27)?
+    text_en: What status and body does the client receive for `GET /` without the `id` parameter (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func handler(w http.ResponseWriter, r *http.Request) {
+            if r.URL.Query().Get("id") == "" {
+                http.Error(w, "missing id", http.StatusBadRequest)
+            }
+            fmt.Fprint(w, "ok")
+        }
+    options:
+      - text: Статус `400`, тіло `"missing id\nok"`
+        text_en: Status `400`, body `"missing id\nok"`
+        correct: true
+      - text: Статус `400`, тіло `"missing id\n"`, бо `http.Error` завершує обробку запиту
+        text_en: Status `400`, body `"missing id\n"`, because `http.Error` finishes handling the request
+      - text: Статус `200`, тіло `"missing id\nok"`, бо статус визначає останній запис
+        text_en: Status `200`, body `"missing id\nok"`, because the last write determines the status
+      - text: Статус `400`, тіло `"ok"`, бо `Fprint` замінює тіло, записане `http.Error`
+        text_en: Status `400`, body `"ok"`, because `Fprint` replaces the body written by `http.Error`
+    explanation: >
+      `http.Error` лише виставляє заголовки, статус і пише повідомлення; виконання хендлера воно не перериває, тому потрібен `return`. Статус зафіксовано першим записом, а наступний `Fprint` дописує `ok` у те саме тіло.
+    explanation_en: >
+      `http.Error` only sets the headers and status and writes the message; it does not stop the handler, so a `return` is needed. The status is fixed by the first write, and the following `Fprint` appends `ok` to the same body.
+    sources:
+      - https://pkg.go.dev/net/http#Error
+  - id: go-http-016
+    level: junior
+    type: single
+    text: >
+      Echo v5.4 зі стандартним обробником помилок. Що отримає клієнт для `GET /users/0`?
+    text_en: >
+      Echo v5.4 with the default error handler. What does the client receive for `GET /users/0`?
+    code:
+      lang: go
+      source: |
+        e := echo.New()
+        e.GET("/users/:id", func(c *echo.Context) error {
+            if c.Param("id") == "0" {
+                return echo.NewHTTPError(http.StatusNotFound, "no user")
+            }
+            return c.String(http.StatusOK, "user "+c.Param("id"))
+        })
+    options:
+      - text: Статус `404` і JSON-тіло `{"message":"no user"}`
+        text_en: Status `404` and the JSON body `{"message":"no user"}` produced by the default handler
+        correct: true
+      - text: Статус `200` з порожнім тілом, бо повернена помилка без запису відповіді ігнорується
+        text_en: Status `200` with an empty body, because a returned error without a written response is ignored
+      - text: Статус `500` і текст `Internal Server Error`, бо стандартний обробник мапить усі помилки хендлера на 500
+        text_en: Status `500` and the text `Internal Server Error`, because the default handler maps every handler error to 500
+      - text: Статус `404` і тіло `no user` простим текстом, бо формат тіла задає лише `c.String`
+        text_en: Status `404` and the plain-text body `no user`, because only `c.String` sets the body format
+    explanation: >
+      Хендлер Echo повертає `error`, а не пише відповідь сам. `*echo.HTTPError` стандартний обробник перетворює на відповідь із вказаним статусом і JSON `{"message": …}`, тоді як інші помилки дали б 500.
+    explanation_en: >
+      An Echo handler returns an `error` instead of writing the response itself. The default handler turns an `*echo.HTTPError` into a response with the given status and the JSON `{"message": …}`, whereas other errors would give 500.
+    sources:
+      - https://echo.labstack.com/docs/error-handling
+      - https://pkg.go.dev/github.com/labstack/echo/v5#NewHTTPError
+  - id: go-http-017
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        h := func(w http.ResponseWriter, r *http.Request) {
+            r.Body = http.MaxBytesReader(w, r.Body, 16)
+            var v map[string]string
+            if err := json.NewDecoder(r.Body).Decode(&v); err != nil {
+                var mbe *http.MaxBytesError
+                if errors.As(err, &mbe) {
+                    fmt.Println("limit", mbe.Limit)
+                    http.Error(w, "too big", http.StatusRequestEntityTooLarge)
+                    return
+                }
+                http.Error(w, "bad", http.StatusBadRequest)
+                return
+            }
+            fmt.Fprint(w, "ok")
+        }
+        body := `{"a":"` + strings.Repeat("x", 100) + `"}`
+        rec := httptest.NewRecorder()
+        h(rec, httptest.NewRequest("POST", "/", strings.NewReader(body)))
+        fmt.Println(rec.Code)
+    options:
+      - text: '`limit 16`, а потім `413`'
+        text_en: '`limit 16`, then `413`'
+        correct: true
+      - text: Лише `400`, бо `Decode` повертає `*json.SyntaxError` для обрізаного тіла
+        text_en: Only `400`, because `Decode` returns a `*json.SyntaxError` for a truncated body
+      - text: Лише `413`, бо `MaxBytesError` недоступний через `errors.As` і ловиться порівнянням помилок
+        text_en: Only `413`, because `MaxBytesError` is not reachable through `errors.As` and is caught by comparing errors
+      - text: Лише `200`, бо `Decode` читає перші 16 байтів, а решту відкидає без помилки
+        text_en: Only `200`, because `Decode` reads the first 16 bytes and discards the rest without an error
+    explanation: >
+      Коли тіло перевищує ліміт, читання через `MaxBytesReader` повертає `*http.MaxBytesError`, а декодер передає цю помилку далі без заміни, тому `errors.As` її знаходить. Так хендлер відрізняє занадто велике тіло (413) від некоректного JSON (400).
+    explanation_en: >
+      When the body exceeds the limit, reading through `MaxBytesReader` returns an `*http.MaxBytesError`, and the decoder passes this error on unchanged, so `errors.As` finds it. This lets the handler tell an oversized body (413) from malformed JSON (400).
+    sources:
+      - https://pkg.go.dev/net/http#MaxBytesReader
+      - https://pkg.go.dev/net/http#MaxBytesError
+  - id: go-http-018
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        type E struct {
+            At  time.Time `json:"at,omitempty"`
+            At2 time.Time `json:"at2,omitzero"`
+            N   int       `json:"n,omitzero"`
+            P   *int      `json:"p,omitempty"`
+        }
+        b, _ := json.Marshal(E{})
+        fmt.Println(string(b))
+    options:
+      - text: '`{"at":"0001-01-01T00:00:00Z"}`'
+        text_en: '`{"at":"0001-01-01T00:00:00Z"}`'
+        correct: true
+      - text: '`{}`'
+        text_en: '`{}`'
+      - text: '`{"at":"0001-01-01T00:00:00Z","at2":"0001-01-01T00:00:00Z"}`'
+        text_en: '`{"at":"0001-01-01T00:00:00Z","at2":"0001-01-01T00:00:00Z"}`'
+      - text: '`{"at":"0001-01-01T00:00:00Z","n":0,"p":null}`'
+        text_en: '`{"at":"0001-01-01T00:00:00Z","n":0,"p":null}`'
+    explanation: >
+      `omitempty` не вважає порожньою структуру (`time.Time` — структура), тож `at` лишається, навіть якщо це нульовий час. `omitzero` (з Go 1.24) пропускає значення, що дорівнює нульовому для свого типу, тому `at2` і `n` зникають, а `nil`-вказівник `p` відсікає `omitempty`.
+    explanation_en: >
+      `omitempty` does not consider a struct empty (`time.Time` is a struct), so `at` stays even when it is the zero time. `omitzero` (since Go 1.24) skips a value equal to the zero value of its type, so `at2` and `n` disappear, and the `nil` pointer `p` is dropped by `omitempty`.
+    sources:
+      - https://pkg.go.dev/encoding/json#Marshal
+      - https://go.dev/doc/go1.24#encodingjsonpkgencodingjson
+  - id: go-http-019
+    level: middle
+    type: single
+    text: >
+      У Gin 1.12 хендлер запускає горутину, яка за секунду після відповіді логує `c.Request.URL.Path` і заголовок `X-Request-Id` через захоплений `c`. Під навантаженням у логах трапляються шляхи й id чужих запитів. Яка причина і виправлення?
+    text_en: >
+      In Gin 1.12 a handler starts a goroutine that, a second after the response, logs `c.Request.URL.Path` and the `X-Request-Id` header through the captured `c`. Under load the logs contain paths and ids of other requests. What is the cause and the fix?
+    options:
+      - text: Після повернення з хендлера Gin повторно використовує `*gin.Context` для інших запитів, тому горутині треба передати копію `c.Copy()`
+        text_en: After the handler returns, Gin reuses the `*gin.Context` for other requests, so the goroutine must be given a copy from `c.Copy()`
+        correct: true
+      - text: Gin скасовує `c.Request.Context()` у момент виклику `go`, тож усі читання з `c` повертають значення, що лишились від попередніх запитів
+        text_en: Gin cancels `c.Request.Context()` the moment `go` is called, so every read from `c` returns values left over from earlier requests
+      - text: Горутини в хендлерах Gin заборонені, тому `c` слід передавати через канал, а лог писати тільки з основної горутини
+        text_en: Goroutines in Gin handlers are forbidden, so `c` must be passed over a channel and the log written only from the main goroutine
+      - text: Дані запиту зберігаються лише до першого виклику `c.JSON`, після нього Gin очищає `c.Request`, тож лог треба писати до відповіді
+        text_en: Request data is kept only until the first `c.JSON` call, after which Gin clears `c.Request`, so the log must be written before the response
+    explanation: >
+      Gin тримає пул об'єктів `Context`: щойно хендлер повернувся, той самий об'єкт видається наступному запиту, тож горутина читає чужі дані (і це ще й гонка за даними). Усередині горутини треба працювати з `c.Copy()`, створеною до її запуску.
+    explanation_en: >
+      Gin keeps a pool of `Context` objects: as soon as the handler returns, the same object is given to the next request, so the goroutine reads foreign data (and this is also a data race). Inside the goroutine you must use a `c.Copy()` made before it starts.
+    sources:
+      - https://pkg.go.dev/github.com/gin-gonic/gin#Context.Copy
+  - id: go-http-020
+    level: middle
+    type: single
+    text: >
+      Сервер на `/old` відповідає `302` із `Location: /new`, а `/new` повертає `200`. Що виведе цей код (Go 1.27)?
+    text_en: >
+      The server answers `/old` with `302` and `Location: /new`, and `/new` returns `200`. What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        c := &http.Client{
+            CheckRedirect: func(req *http.Request, via []*http.Request) error {
+                return http.ErrUseLastResponse
+            },
+        }
+        resp, err := c.Get(srv.URL + "/old")
+        fmt.Println(err, resp.StatusCode, resp.Header.Get("Location"))
+    options:
+      - text: '`<nil> 302 /new`'
+        text_en: '`<nil> 302 /new`'
+        correct: true
+      - text: '`<nil> 200` і порожній `Location`, бо клієнт усе одно дійде до `/new`'
+        text_en: '`<nil> 200` and an empty `Location`, because the client still reaches `/new`'
+      - text: Паніка на `resp.StatusCode`, бо `Get` повертає `ErrUseLastResponse` разом із `nil`-відповіддю
+        text_en: A panic on `resp.StatusCode`, because `Get` returns `ErrUseLastResponse` together with a `nil` response
+      - text: '`<nil> 302` і порожній `Location`, бо клієнт знімає заголовки з відповіді, яку не слідує'
+        text_en: '`<nil> 302` and an empty `Location`, because the client strips headers from a response it does not follow'
+    explanation: >
+      Якщо `CheckRedirect` повертає `http.ErrUseLastResponse`, клієнт не йде за переспрямуванням і повертає останню відповідь із незакритим тілом та `nil`-помилкою. Статус `302` і заголовок `Location` лишаються, тож код сам вирішує, що з ними робити.
+    explanation_en: >
+      When `CheckRedirect` returns `http.ErrUseLastResponse`, the client does not follow the redirect and returns the last response with an unclosed body and a `nil` error. The `302` status and the `Location` header stay, so the code decides what to do with them.
+    sources:
+      - https://pkg.go.dev/net/http#Client
+      - https://pkg.go.dev/net/http#pkg-variables
+  - id: go-http-021
+    level: senior
+    type: multiple
+    text: >
+      Сервер `httptest.NewServer` (HTTP/1.1) із цим хендлером. Клієнт по черзі робить `http.Get` на `/p`, `/a` і `/ok` (Go 1.27). Які твердження правильні?
+    text_en: >
+      An `httptest.NewServer` server (HTTP/1.1) with this handler. The client calls `http.Get` on `/p`, `/a` and `/ok` in turn (Go 1.27). Which statements are correct?
+    code:
+      lang: go
+      source: |
+        srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            switch r.URL.Path {
+            case "/p":
+                panic("boom")
+            case "/a":
+                panic(http.ErrAbortHandler)
+            }
+            fmt.Fprint(w, "fine")
+        }))
+    options:
+      - text: На `/p` і `/a` клієнт отримує помилку без жодної відповіді
+        text_en: On `/p` and `/a` the client gets an error with no response at all
+        correct: true
+      - text: Паніка в одному запиті не зупиняє сервер, тож `/ok` повертає `200` з тілом `fine`
+        text_en: A panic in one request does not stop the server, so `/ok` returns `200` with the body `fine`
+        correct: true
+      - text: Для `/p` стек паніки потрапляє в `ErrorLog` сервера, а для `/a` ні
+        text_en: For `/p` the panic stack goes to the server's `ErrorLog`, and for `/a` it does not
+        correct: true
+      - text: На `/p` клієнт отримує `500 Internal Server Error`, бо сервер перехоплює паніку й відповідає сам
+        text_en: On `/p` the client gets `500 Internal Server Error`, because the server recovers the panic and responds on its own
+      - text: Без власного `recover` паніка в хендлері завершує весь процес
+        text_en: Without its own `recover` a panic in the handler terminates the whole process
+    explanation: >
+      `net/http` вважає, що паніка обмежена одним запитом: перехоплює її, пише стек у `ErrorLog` і обриває з'єднання без відповіді, тому 500 клієнт не бачить. `http.ErrAbortHandler` робить те саме, але мовчки, без стека в лозі. Тому 500 для таких паніок потрібен власний middleware з `recover`.
+    explanation_en: >
+      `net/http` assumes that a panic is isolated to one request: it recovers it, writes the stack to `ErrorLog` and aborts the connection without a response, so the client never sees a 500. `http.ErrAbortHandler` does the same but silently, with no stack in the log. A 500 for such panics therefore needs your own middleware with `recover`.
+    sources:
+      - https://pkg.go.dev/net/http#Handler
+      - https://pkg.go.dev/net/http#ErrAbortHandler
+  - id: go-http-022
+    level: senior
+    type: single
+    text: >
+      Сервіс зі стандартним `http.DefaultTransport` щосекунди робить сплеск зі ста паралельних запитів до одного upstream і повністю читає та закриває кожне тіло. Метрики показують сотні нових TCP-з'єднань і TIME_WAIT на секунду, хоча upstream підтримує keep-alive. Яка найімовірніша причина і виправлення (Go 1.27)?
+    text_en: >
+      A service with the default `http.DefaultTransport` makes a burst of a hundred parallel requests to one upstream every second and fully reads and closes every body. Metrics show hundreds of new TCP connections and TIME_WAIT sockets per second, even though the upstream supports keep-alive. What is the most likely cause and fix (Go 1.27)?
+    options:
+      - text: В idle-пулі лишається лише 2 з'єднання на хост; потрібен власний `Transport` із більшим `MaxIdleConnsPerHost`
+        text_en: The idle pool keeps only 2 connections per host; a custom `Transport` with a larger `MaxIdleConnsPerHost` is needed
+        correct: true
+      - text: Сплеск перевищує `MaxConnsPerHost`, який за замовчуванням дорівнює 100, тож надлишкові з'єднання одразу скидаються й відкриваються знову
+        text_en: The burst exceeds `MaxConnsPerHost`, which defaults to 100, so the excess connections are dropped at once and opened again
+      - text: У `DefaultTransport` поле `DisableKeepAlives` за замовчуванням дорівнює `true`, тож keep-alive доводиться вмикати вручну
+        text_en: In `DefaultTransport` the field `DisableKeepAlives` is `true` by default, so keep-alive has to be enabled manually
+      - text: HTTP/1.1 дозволяє лише одне з'єднання на процес, тож паралельні запити завжди відкривають нові сокети
+        text_en: HTTP/1.1 allows only one connection per process, so parallel requests always open new sockets
+    explanation: >
+      `MaxIdleConnsPerHost` за замовчуванням дорівнює `DefaultMaxIdleConnsPerHost` (2): після сплеску з сотні з'єднань 98 закриваються, і наступний сплеск відкриває їх знову. Збільшення ліміту (з урахуванням `MaxIdleConns`) тримає їх відкритими. `MaxConnsPerHost` за замовчуванням нульовий, тобто без обмеження.
+    explanation_en: >
+      `MaxIdleConnsPerHost` defaults to `DefaultMaxIdleConnsPerHost` (2): after a burst of a hundred connections, 98 are closed and the next burst opens them again. Raising the limit (taking `MaxIdleConns` into account) keeps them open. `MaxConnsPerHost` defaults to zero, meaning no limit.
+    sources:
+      - https://pkg.go.dev/net/http#Transport
+      - https://pkg.go.dev/net/http#pkg-constants
+  - id: go-http-023
+    level: senior
+    type: single
+    text: >
+      Echo v5.4. Маршрут зареєстровано як `/ping`, а запит приходить на `/api/ping`. Middleware `strip` обрізає префікс `/api` у `c.Request().URL.Path`. Що поверне `GET /api/ping`, якщо підключити його через `e.Use(strip)`?
+    text_en: >
+      Echo v5.4. The route is registered as `/ping`, but the request arrives at `/api/ping`. The middleware `strip` trims the `/api` prefix in `c.Request().URL.Path`. What does `GET /api/ping` return if it is attached with `e.Use(strip)`?
+    code:
+      lang: go
+      source: |
+        func strip(next echo.HandlerFunc) echo.HandlerFunc {
+            return func(c *echo.Context) error {
+                p := c.Request().URL.Path
+                c.Request().URL.Path = strings.TrimPrefix(p, "/api")
+                return next(c)
+            }
+        }
+
+        e := echo.New()
+        e.Use(strip)
+        e.GET("/ping", func(c *echo.Context) error {
+            return c.String(http.StatusOK, "pong")
+        })
+    options:
+      - text: '`404`, бо маршрут уже підібрано за початковим шляхом; потрібен `e.Pre(strip)`'
+        text_en: '`404`, because the route is already chosen by the original path; `e.Pre(strip)` is needed'
+        correct: true
+      - text: '`200 pong`, бо роутер перечитує `URL.Path` після кожного middleware'
+        text_en: '`200 pong`, because the router re-reads `URL.Path` after every middleware'
+      - text: '`404` в обох випадках, бо Echo забороняє змінювати `URL.Path` у будь-якому middleware'
+        text_en: '`404` in both cases, because Echo does not allow changing `URL.Path` in middleware'
+      - text: '`200 pong` з `Use` і `404` з `Pre`, бо `Pre` працює до розбору запиту й `URL` ще не бачить'
+        text_en: '`200 pong` with `Use` and `404` with `Pre`, because `Pre` runs before the request is parsed and cannot see `URL`'
+    explanation: >
+      Middleware з `Use` виконуються після того, як роутер знайшов маршрут, тож зміна шляху вже нічого не змінює і запит лишається без маршруту (404). Middleware з `Pre` виконуються до пошуку маршруту, тому саме там переписують шлях; усередині `Pre` `c.Path()` ще порожній.
+    explanation_en: >
+      Middleware added with `Use` runs after the router has found the route, so changing the path no longer changes anything and the request is left without a route (404). Middleware added with `Pre` runs before the route lookup, so that is where paths are rewritten; inside `Pre`, `c.Path()` is still empty.
+    sources:
+      - https://pkg.go.dev/github.com/labstack/echo/v5#Echo.Pre
+  - id: go-http-024
+    level: senior
+    type: multiple
+    text: >
+      Хендлер, що працює до 10 с, обгорнуто в `http.TimeoutHandler(h, 2*time.Second, "slow")` (Go 1.27). Які твердження правильні?
+    text_en: >
+      A handler that runs for up to 10 s is wrapped in `http.TimeoutHandler(h, 2*time.Second, "slow")` (Go 1.27). Which statements are correct?
+    options:
+      - text: Після ліміту клієнт отримує `503` з тілом `slow`, а контекст запиту в хендлері скасовується
+        text_en: After the limit the client gets `503` with the body `slow`, and the request context in the handler is cancelled
+        correct: true
+      - text: Записи хендлера у `ResponseWriter` після таймауту повертають `http.ErrHandlerTimeout`
+        text_en: Writes by the handler to the `ResponseWriter` after the timeout return `http.ErrHandlerTimeout`
+        correct: true
+      - text: '`ResponseWriter` хендлера не реалізує `http.Flusher`, тож потокову відповідь (SSE) через цю обгортку не віддати'
+        text_en: The handler's `ResponseWriter` does not implement `http.Flusher`, so a streaming response (SSE) cannot be served through this wrapper
+        correct: true
+      - text: Горутину хендлера примусово зупиняють у момент таймауту, тож зайнятий нею ресурс одразу звільняється
+        text_en: The handler goroutine is forcibly stopped at the timeout, so the resource it holds is released at once
+      - text: Обгортка підтримує `http.Hijacker`, тож `WebSocket`-апгрейд через неї працює, а таймаут діє до апгрейду
+        text_en: The wrapper supports `http.Hijacker`, so a `WebSocket` upgrade works through it and the timeout applies before the upgrade
+    explanation: >
+      `TimeoutHandler` відповідає клієнту 503 і скасовує контекст запиту, але горутину хендлера не вбиває: вона працює далі, доки сама не помітить скасування, а її записи вже повертають `ErrHandlerTimeout`. Обгортка не підтримує `Hijacker` і `Flusher`, тому для SSE та WebSocket її не використовують.
+    explanation_en: >
+      `TimeoutHandler` answers the client with 503 and cancels the request context, but it does not kill the handler goroutine: it keeps running until it notices the cancellation itself, and its writes already return `ErrHandlerTimeout`. The wrapper does not support `Hijacker` or `Flusher`, so it is not used for SSE or WebSocket.
+    sources:
+      - https://pkg.go.dev/net/http#TimeoutHandler
+      - https://pkg.go.dev/net/http#ErrHandlerTimeout

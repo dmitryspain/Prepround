@@ -382,3 +382,395 @@ questions:
     sources:
       - https://go.dev/ref/spec#Receive_operator
       - https://go.dev/ref/spec#Channel_types
+  - id: go-concurrency-013
+    level: junior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        var wg sync.WaitGroup
+        var n atomic.Int32
+        for range 3 {
+            wg.Go(func() { n.Add(1) })
+        }
+        wg.Wait()
+        fmt.Println(n.Load())
+    options:
+      - text: '`3`'
+        text_en: '`3`'
+        correct: true
+      - text: '`0`, бо без явного `wg.Add(1)` лічильник `WaitGroup` лишається нульовим і `Wait` не чекає'
+        text_en: '`0`, because without an explicit `wg.Add(1)` the `WaitGroup` counter stays zero and `Wait` does not wait'
+      - text: Число від `0` до `3`, бо `wg.Go` не гарантує завершення функцій до `Wait`
+        text_en: A number from `0` to `3`, because `wg.Go` does not guarantee the functions finish before `Wait`
+      - text: Код не скомпілюється, бо в `WaitGroup` немає методу `Go`
+        text_en: The code does not compile, because `WaitGroup` has no `Go` method
+    explanation: >
+      Метод `WaitGroup.Go` сам збільшує лічильник перед запуском горутини й викликає `Done` після повернення функції, тому ручні `Add` і `Done` не потрібні. `Wait` повертається, коли завершились усі три горутини, а атомарний лічильник не губить оновлень.
+    explanation_en: >
+      The `WaitGroup.Go` method increments the counter itself before starting the goroutine and calls `Done` when the function returns, so manual `Add` and `Done` are not needed. `Wait` returns once all three goroutines have finished, and the atomic counter loses no updates.
+    sources:
+      - https://pkg.go.dev/sync#WaitGroup.Go
+  - id: go-concurrency-014
+    level: junior
+    type: single
+    text: Що станеться з цим кодом (Go 1.27)?
+    text_en: What happens with this code (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func produce(out chan<- int) {
+            out <- 1
+            fmt.Println(<-out)
+        }
+
+        func main() {
+            ch := make(chan int, 1)
+            produce(ch)
+        }
+    options:
+      - text: Код не скомпілюється, бо з каналу `chan<- int` можна лише надсилати
+        text_en: The code does not compile, because a `chan<- int` channel can only be sent to
+        correct: true
+      - text: Виведе `1`, бо канал `ch` у `main` двоспрямований і має буфер
+        text_en: It prints `1`, because the `ch` channel in `main` is bidirectional and buffered
+      - text: Програма завершиться з deadlock на читанні, бо `out` призначений лише для запису
+        text_en: The program ends with a deadlock on the receive, because `out` is meant for writing only
+      - text: Станеться panic під час виконання, бо читати з каналу лише для надсилання заборонено
+        text_en: A run-time panic occurs, because receiving from a send-only channel is forbidden
+    explanation: >
+      Напрямок каналу є частиною його типу, тому перевірка відбувається під час компіляції: двоспрямований `chan int` неявно перетворюється на `chan<- int`, але отримувати з такого параметра компілятор не дозволяє. Помилка виникає до запуску, а не як deadlock чи panic.
+    explanation_en: >
+      The direction of a channel is part of its type, so the check happens at compile time: a bidirectional `chan int` converts implicitly to `chan<- int`, but the compiler does not allow receiving from such a parameter. The error appears before the program runs, not as a deadlock or panic.
+    sources:
+      - https://go.dev/ref/spec#Channel_types
+      - https://go.dev/ref/spec#Receive_operator
+  - id: go-concurrency-015
+    level: junior
+    type: single
+    text: Що станеться під час виконання цього коду (Go 1.27)?
+    text_en: What happens when this code runs (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        ch := make(chan int)
+        go func() {
+            for i := 1; i <= 3; i++ {
+                ch <- i
+            }
+        }()
+        for v := range ch {
+            fmt.Println(v)
+        }
+    options:
+      - text: Виведе `1`, `2`, `3`, а потім програма впаде з `all goroutines are asleep - deadlock!`
+        text_en: It prints `1`, `2`, `3`, then the program crashes with `all goroutines are asleep - deadlock!`
+        correct: true
+      - text: Виведе `1`, `2`, `3` і нормально завершиться, бо горутина-відправник завершилась
+        text_en: It prints `1`, `2`, `3` and exits normally, because the sending goroutine has finished
+      - text: Виведе `1`, `2`, `3`, а потім цикл читатиме нулі `0` без кінця
+        text_en: It prints `1`, `2`, `3`, then the loop keeps receiving `0` values forever
+      - text: Нічого не виведе, бо `range` по небуферизованому каналу не компілюється
+        text_en: It prints nothing, because `range` over an unbuffered channel does not compile
+    explanation: >
+      Цикл `for range` по каналу завершується лише після закриття каналу й вичерпання значень. Відправник завершився, не викликавши `close(ch)`, тож `main` лишається єдиною горутиною, що чекає на отримання, і рантайм повідомляє про deadlock. Нулі читаються тільки з закритого каналу, а закривати його має відправник.
+    explanation_en: >
+      A `for range` loop over a channel ends only after the channel is closed and its values are drained. The sender finished without calling `close(ch)`, so `main` stays the only goroutine, waiting on a receive, and the runtime reports a deadlock. Zero values are read only from a closed channel, and the sender is the one that should close it.
+    sources:
+      - https://go.dev/ref/spec#For_range
+      - https://go.dev/ref/spec#Close
+  - id: go-concurrency-016
+    level: junior
+    type: multiple
+    text: 'Які твердження про `sync.Once` і метод `Do` правильні? (Go 1.27)'
+    text_en: 'Which statements about `sync.Once` and its `Do` method are true? (Go 1.27)'
+    options:
+      - text: Якщо той самий `Once` викликає `Do` з іншою функцією, друга функція не виконується
+        text_en: If the same `Once` calls `Do` with a different function, that second function does not run
+        correct: true
+      - text: Якщо `f` завершилась через panic, `Do` вважає її виконаною, і наступні виклики `f` не повторюють
+        text_en: If `f` ends in a panic, `Do` considers it done, and later calls do not run `f` again
+        correct: true
+      - text: Виклик `Do` усередині функції `f` того ж `Once` призводить до deadlock
+        text_en: Calling `Do` on the same `Once` from inside `f` leads to a deadlock
+        correct: true
+      - text: Якщо `f` завершилась через panic, наступний виклик `Do` спробує виконати `f` ще раз
+        text_en: If `f` ends in a panic, the next call to `Do` tries to run `f` again
+      - text: Виклики `Do` з різних горутин не блокуються, а `f` виконується в кожній, що встигла стартувати
+        text_en: Calls to `Do` from different goroutines do not block, and `f` runs in each one that managed to start
+    explanation: >
+      `Once` рахує саме виклики `Do`, а не функції, тому друга функція ігнорується, а panic усе одно зараховується як виконання. Повторний вхід у `Do` з `f` чекає на завершення самої `f`, тож блокується назавжди. Решта горутин чекає, поки `f` повернеться, і сама `f` виконується лише один раз.
+    explanation_en: >
+      `Once` counts calls to `Do`, not functions, so a second function is ignored, and a panic still counts as execution. Re-entering `Do` from `f` waits for `f` itself to finish, so it blocks forever. The other goroutines wait until `f` returns, and `f` itself runs only once.
+    sources:
+      - https://pkg.go.dev/sync#Once
+      - https://pkg.go.dev/sync#Once.Do
+  - id: go-concurrency-017
+    level: middle
+    type: single
+    text: >
+      Горутина A (Go 1.27) тримає `RLock` і викликає `inner`, який бере `RLock` вдруге. Між цими викликами горутина B викликає `mu.Lock()`. Що станеться?
+    text_en: >
+      Goroutine A (Go 1.27) holds an `RLock` and calls `inner`, which takes `RLock` a second time. Between those calls, goroutine B calls `mu.Lock()`. What happens?
+    code:
+      lang: go
+      source: |
+        var mu sync.RWMutex
+
+        func inner() {
+            mu.RLock()
+            defer mu.RUnlock()
+        }
+
+        // A: mu.RLock(); ...; inner(); mu.RUnlock()
+        // B: mu.Lock(); mu.Unlock()
+    options:
+      - text: Deadlock; другий `RLock` чекає на B, а B чекає на перший `RLock` горутини A
+        text_en: A deadlock; the second `RLock` waits for B, and B waits for A's first `RLock`
+        correct: true
+      - text: Другий `RLock` одразу виконається, бо горутина A уже тримає читальне блокування
+        text_en: The second `RLock` succeeds immediately, because goroutine A already holds the read lock
+      - text: Виклик `mu.Lock()` у B завершиться з panic, бо читач ще тримає блокування
+        text_en: The `mu.Lock()` call in B ends in a panic, because a reader still holds the lock
+      - text: Другий `RLock` повертає помилку, бо `RWMutex` дозволяє лише одне читальне блокування від горутини
+        text_en: The second `RLock` returns an error, because `RWMutex` allows only one read lock per goroutine
+    explanation: >
+      Після виклику `Lock` нові `RLock` блокуються, поки письменник не отримає й не віддасть блокування, щоб письменники не голодували. Через це рекурсивне читальне блокування заборонене: A чекає на B, а B на перший `RLock` від A. Без активного письменника другий `RLock` проходить, тому помилка проявляється лише під навантаженням.
+    explanation_en: >
+      After `Lock` is called, new `RLock` calls block until the writer has acquired and released the lock, so writers do not starve. This is why recursive read-locking is forbidden: A waits for B, and B waits for A's first `RLock`. With no writer pending, the second `RLock` goes through, so the bug shows up only under load.
+    sources:
+      - https://pkg.go.dev/sync#RWMutex
+  - id: go-concurrency-018
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        ctx, cancel := context.WithCancelCause(context.Background())
+        cancel(errors.New("boom"))
+        fmt.Println(ctx.Err(), context.Cause(ctx))
+    options:
+      - text: '`context canceled boom`'
+        text_en: '`context canceled boom`'
+        correct: true
+      - text: '`boom boom`'
+        text_en: '`boom boom`'
+      - text: '`<nil> boom`'
+        text_en: '`<nil> boom`'
+      - text: '`context canceled context canceled`'
+        text_en: '`context canceled context canceled`'
+    explanation: >
+      Скасування з причиною не змінює `ctx.Err()`: він і далі повертає `context.Canceled`, а власну помилку віддає `context.Cause`. Тому логувати причину потрібно через `Cause`. Якщо скасування викликано без причини, `Cause` повертає ту саму `context.Canceled`.
+    explanation_en: >
+      Canceling with a cause does not change `ctx.Err()`: it still returns `context.Canceled`, and the custom error is returned by `context.Cause`. So the reason has to be logged through `Cause`. If cancellation happens without a cause, `Cause` returns `context.Canceled` as well.
+    sources:
+      - https://pkg.go.dev/context#WithCancelCause
+      - https://pkg.go.dev/context#Cause
+  - id: go-concurrency-019
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27, `golang.org/x/sync` v0.25.0)?
+    text_en: What does this code print (Go 1.27, `golang.org/x/sync` v0.25.0)?
+    code:
+      lang: go
+      source: |
+        g, ctx := errgroup.WithContext(context.Background())
+        g.Go(func() error { return errors.New("first") })
+        g.Go(func() error {
+            <-ctx.Done()
+            return ctx.Err()
+        })
+        fmt.Println(g.Wait())
+    options:
+      - text: '`first`'
+        text_en: '`first`'
+        correct: true
+      - text: '`context canceled`'
+        text_en: '`context canceled`'
+      - text: '`first` і `context canceled`, об''єднані в одну помилку'
+        text_en: '`first` and `context canceled`, joined into one error'
+      - text: '`<nil>`, бо друга горутина повернула помилку скасування, яку `Wait` ігнорує'
+        text_en: '`<nil>`, because the second goroutine returned a cancellation error, which `Wait` ignores'
+    explanation: >
+      Перша повернена помилка скасовує контекст групи, тому друга горутина прокидається вже після неї. `Wait` чекає на всі функції й повертає лише першу ненульову помилку, а не їхнє об'єднання. Помилка скасування другої горутини лише наслідок, і до результату вона не потрапляє.
+    explanation_en: >
+      The first returned error cancels the group's context, so the second goroutine wakes up only after it. `Wait` waits for all functions and returns only the first non-nil error, not a combination of them. The cancellation error of the second goroutine is only a consequence and does not reach the result.
+    sources:
+      - https://pkg.go.dev/golang.org/x/sync/errgroup#WithContext
+      - https://pkg.go.dev/golang.org/x/sync/errgroup#Group.Wait
+  - id: go-concurrency-020
+    level: middle
+    type: multiple
+    text: 'Які твердження про пакет `context` правильні? (Go 1.27)'
+    text_en: 'Which statements about the `context` package are true? (Go 1.27)'
+    options:
+      - text: Контекст з `context.WithoutCancel(parent)` зберігає значення батька, але не скасовується разом із ним
+        text_en: A context from `context.WithoutCancel(parent)` keeps the parent's values but is not canceled along with it
+        correct: true
+      - text: Ключ для `context.WithValue` слід робити власним типом, а не `string` чи іншим вбудованим типом
+        text_en: A key for `context.WithValue` should be a custom type, not `string` or another built-in type
+        correct: true
+      - text: Функцію `cancel` треба викликати, щойно операції завершились, бо так звільняються ресурси контексту
+        text_en: The `cancel` function should be called once the operations finish, to release the context's resources
+        correct: true
+      - text: Скасування дочірнього контексту скасовує й батьківський, бо вони пов'язані в одне дерево
+        text_en: Canceling a child context also cancels the parent, because they are linked in one tree
+      - text: Через `WithValue` зручно передавати необов'язкові параметри функцій, як-от розмір сторінки
+        text_en: '`WithValue` is a convenient way to pass optional function parameters such as a page size'
+    explanation: >
+      Скасування йде лише вниз по дереву: від батька до нащадків, але не навпаки. Значення контексту призначені для даних на межі запиту, а не для параметрів функцій. Власний тип ключа запобігає колізіям між пакетами, а виклик `cancel` після завершення роботи звільняє ресурси, навіть коли таймер ще не спрацював.
+    explanation_en: >
+      Cancellation travels only down the tree, from parent to descendants, never the other way. Context values are meant for request-scoped data, not function parameters. A custom key type prevents collisions between packages, and calling `cancel` after the work ends releases resources even if the timer has not fired.
+    sources:
+      - https://pkg.go.dev/context#WithValue
+      - https://pkg.go.dev/context#WithoutCancel
+  - id: go-concurrency-021
+    level: senior
+    type: single
+    text: >
+      Що виведе цей тест (Go 1.27, `testing/synctest`) і скільки реального часу він триватиме?
+    text_en: >
+      What does this test print (Go 1.27, `testing/synctest`) and how much real time does it take?
+    code:
+      lang: go
+      source: |
+        func TestTimeout(t *testing.T) {
+            synctest.Test(t, func(t *testing.T) {
+                ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+                defer cancel()
+                time.Sleep(5*time.Second - time.Nanosecond)
+                synctest.Wait()
+                fmt.Println(ctx.Err())
+                time.Sleep(time.Nanosecond)
+                synctest.Wait()
+                fmt.Println(ctx.Err())
+            })
+        }
+    options:
+      - text: '`<nil>`, потім `context deadline exceeded`; тест завершується майже миттєво'
+        text_en: '`<nil>`, then `context deadline exceeded`; the test finishes almost instantly'
+        correct: true
+      - text: '`<nil>`, потім `context deadline exceeded`; тест триває близько 5 секунд реального часу'
+        text_en: '`<nil>`, then `context deadline exceeded`; the test takes about 5 seconds of real time'
+      - text: '`<nil>` двічі, бо годинник у бульбашці не зачіпає таймерів `context`'
+        text_en: '`<nil>` twice, because the clock in the bubble does not affect `context` timers'
+      - text: '`context deadline exceeded` двічі, бо тест завершується лише після спрацювання таймера'
+        text_en: '`context deadline exceeded` twice, because the test ends only after the timer fires'
+    explanation: >
+      Усередині бульбашки `synctest` час віртуальний і просувається, лише коли всі її горутини надовго заблоковані, наприклад у `Sleep`. Після сну на 5 с мінус 1 нс дедлайн ще не настав, а після ще однієї наносекунди таймер контексту спрацьовує. `synctest.Wait` дає горутині таймера завершити роботу перед читанням `ctx.Err()`.
+    explanation_en: >
+      Inside a `synctest` bubble, time is virtual and advances only when all of its goroutines are durably blocked, for example in `Sleep`. After sleeping 5 s minus 1 ns the deadline has not arrived, and after one more nanosecond the context timer fires. `synctest.Wait` lets the timer goroutine finish before `ctx.Err()` is read.
+    sources:
+      - https://pkg.go.dev/testing/synctest
+      - https://go.dev/blog/testing-time
+  - id: go-concurrency-022
+    level: senior
+    type: single
+    text: >
+      Сервіс (Go 1.27) обробляє кожен запит в окремій горутині, і всі вони пишуть у спільну `map` без блокування. Розробник додав у кожну горутину `defer recover()`. Що станеться, коли рантайм виявить одночасний запис?
+    text_en: >
+      A service (Go 1.27) handles each request in its own goroutine, and all of them write to a shared `map` without locking. The developer added `defer recover()` to every goroutine. What happens when the runtime detects the concurrent write?
+    code:
+      lang: go
+      source: |
+        go func() {
+            defer func() {
+                if r := recover(); r != nil {
+                    log.Println("recovered:", r)
+                }
+            }()
+            cache[key] = value
+        }()
+    options:
+      - text: 'Процес аварійно завершується з `fatal error: concurrent map writes`, `recover` це не перехоплює'
+        text_en: 'The process crashes with `fatal error: concurrent map writes`, and `recover` does not catch it'
+        correct: true
+      - text: Виникає звичайний panic, який `recover` перехоплює, і лише ця горутина завершується
+        text_en: An ordinary panic occurs, which `recover` catches, and only that goroutine ends
+      - text: Рантайм серіалізує записи сам, а `map` лишається коректною без додаткової синхронізації
+        text_en: The runtime serializes the writes itself, and the `map` stays correct without extra synchronization
+      - text: Запис мовчки пропускається, тож у `map` не потрапляє лише це значення
+        text_en: The write is silently skipped, so only that one value fails to reach the `map`
+    explanation: >
+      Рантайм виявляє зловживання `map` на «best-effort» основі й у такому разі друкує діагностику та зупиняє всю програму. Це фатальна помилка, а не panic, тому `recover` її не бачить. Виявлення не гарантоване, тож відсутність падінь нічого не доводить, а виправляти треба синхронізацією через `sync.Mutex` чи `sync.Map`.
+    explanation_en: >
+      The runtime detects `map` misuse on a best-effort basis and then prints a diagnosis and stops the whole program. It is a fatal error, not a panic, so `recover` does not see it. Detection is not guaranteed, so the absence of crashes proves nothing, and the fix is synchronization with a `sync.Mutex` or `sync.Map`.
+    sources:
+      - https://go.dev/doc/go1.6#runtime
+      - https://go.dev/blog/maps#concurrency
+  - id: go-concurrency-023
+    level: senior
+    type: single
+    text: >
+      Що виведе цей код (Go 1.27; у `go.mod` — `go 1.27`)?
+    text_en: >
+      What does this code print (Go 1.27; `go.mod` says `go 1.27`)?
+    code:
+      lang: go
+      source: |
+        t := time.NewTimer(10 * time.Millisecond)
+        time.Sleep(50 * time.Millisecond)
+        t.Reset(time.Hour)
+        select {
+        case <-t.C:
+            fmt.Println("stale")
+        default:
+            fmt.Println("empty")
+        }
+    options:
+      - text: '`empty`'
+        text_en: '`empty`'
+        correct: true
+      - text: '`stale`, бо таймер уже спрацював і значення лежить у буфері каналу'
+        text_en: '`stale`, because the timer already fired and its value sits in the channel buffer'
+      - text: '`stale`, бо `Reset` без попереднього `Stop` повертає старе значення'
+        text_en: '`stale`, because `Reset` without a preceding `Stop` returns the old value'
+      - text: Паніка, бо `Reset` для вже спрацьованого таймера заборонено
+        text_en: A panic, because `Reset` on a timer that has already fired is forbidden
+    explanation: >
+      Від Go 1.23 канал таймера синхронний, без буфера, а після `Reset` чи `Stop` старе значення гарантовано не буде отримано. Тому читати з `t.C` нічого, і спрацьовує `default`. Колись канал мав буфер на один елемент, і без ручного спорожнення значення `stale` було можливим. Звичний `Stop` + «злив» каналу тепер не потрібен.
+    explanation_en: >
+      Since Go 1.23 the timer channel is synchronous, with no buffer, and after `Reset` or `Stop` no stale value is guaranteed to be received. So there is nothing to read from `t.C`, and `default` runs. Earlier the channel had a one-element buffer, and without manually draining it a `stale` result was possible. The old `Stop` plus channel-draining idiom is no longer needed.
+    sources:
+      - https://pkg.go.dev/time#Timer.Reset
+      - https://go.dev/doc/go1.23#timer-changes
+  - id: go-concurrency-024
+    level: senior
+    type: multiple
+    text: 'Які твердження про пакет `sync/atomic` правильні? (Go 1.27)'
+    text_en: 'Which statements about the `sync/atomic` package are true? (Go 1.27)'
+    code:
+      lang: go
+      source: |
+        var n atomic.Int64
+        n.Store(5)
+        fmt.Println(n.CompareAndSwap(4, 9)) // false
+        fmt.Println(n.CompareAndSwap(5, 9)) // true
+        var v atomic.Value
+        v.Store(1)
+        v.Store("x") // panic
+    options:
+      - text: '`CompareAndSwap` змінює значення лише тоді, коли воно дорівнює `old`, і повертає, чи це сталося'
+        text_en: '`CompareAndSwap` changes the value only if it equals `old`, and reports whether that happened'
+        correct: true
+      - text: '`atomic.Value` вимагає однакового конкретного типу в усіх `Store`, інакше буде panic'
+        text_en: '`atomic.Value` requires the same concrete type in all `Store` calls, otherwise it panics'
+        correct: true
+      - text: Усі атомарні операції програми поводяться так, ніби виконані в одному послідовно узгодженому порядку
+        text_en: All atomic operations in a program behave as if executed in one sequentially consistent order
+        correct: true
+      - text: Два окремі атомарні поля можна оновити так, що спостерігач завжди бачить обидва зміненими разом
+        text_en: Two separate atomic fields can be updated so that an observer always sees both changed together
+      - text: Атомарні операції дозволяють уникнути синхронізації навіть для інваріантів, що охоплюють кілька змінних
+        text_en: Atomic operations let you avoid synchronization even for invariants that span several variables
+    explanation: >
+      `CompareAndSwap` порівнює й міняє значення однією неподільною дією, а `atomic.Value` панікує, якщо тип змінюється. Усі атомарні операції утворюють єдиний послідовний порядок, тому вони задають ребра happens-before. Але кожна операція атомарна окремо: інваріант з двох полів потребує м'ютекса або одного вказівника на цілий стан, який міняють атомарно.
+    explanation_en: >
+      `CompareAndSwap` compares and swaps in one indivisible step, and `atomic.Value` panics if the type changes. All atomic operations form a single sequential order, so they establish happens-before edges. But each operation is atomic on its own: an invariant over two fields needs a mutex, or a single pointer to the whole state that is swapped atomically.
+    sources:
+      - https://pkg.go.dev/sync/atomic
+      - https://go.dev/ref/mem#atomic

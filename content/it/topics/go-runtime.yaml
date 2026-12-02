@@ -323,3 +323,343 @@ questions:
       For a concrete method the analysis sees the body of `Put` and knows `p` does not escape. For a call through an interface the callee is unknown, so the compiler assumes the argument may be stored. `-gcflags=-m` prints `moved to heap: w`, and there is no such line for `v`.
     sources:
       - https://go.dev/doc/faq#stack_or_heap
+  - id: go-runtime-013
+    level: junior
+    type: single
+    text: Що виведе цей код на 64-бітній платформі (Go 1.27)?
+    text_en: What does this code print on a 64-bit platform (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        type A struct {
+            a bool
+            b int64
+            c bool
+        }
+
+        type B struct {
+            b int64
+            a bool
+            c bool
+        }
+
+        func main() {
+            fmt.Println(unsafe.Sizeof(A{}), unsafe.Sizeof(B{}))
+        }
+    options:
+      - text: "`24 16`: у `A` перед `b` і після `c` компілятор вставляє байти вирівнювання, а в `B` вони лишаються лише в кінці"
+        text_en: "`24 16`: `A` gets alignment padding before `b` and after `c`, while `B` has padding only at the end"
+        correct: true
+      - text: "`10 10`: `unsafe.Sizeof` додає лише розміри полів, а порядок полів на розмір структури не впливає"
+        text_en: "`10 10`: `unsafe.Sizeof` just adds up the field sizes, and field order does not affect the struct size"
+      - text: "`16 16`: обидві структури вкладаються в два машинні слова, бо обидва `bool` упаковуються разом"
+        text_en: "`16 16`: both structs fit into two machine words because both `bool` fields are packed together"
+      - text: "`24 24`: Go завжди розкладає поля в порядку оголошення й вирівнює кожне до розміру слова"
+        text_en: "`24 24`: Go always lays fields out in declaration order and aligns each of them to the word size"
+    explanation: >
+      Поле `int64` вирівнюється по 8 байтів, тож у `A` після `a` лишається 7 байтів порожнечі, а після `c` ще 7, разом 24. У `B` `int64` іде першим, два `bool` стоять поруч, а в кінці додається 6 байтів, щоб розмір ділився на 8: 16. Порядок полів змінює розмір, бо Go не переставляє поля.
+    explanation_en: >
+      An `int64` field is aligned to 8 bytes, so `A` has 7 bytes of padding after `a` and another 7 after `c`, 24 in total. In `B` the `int64` comes first, the two `bool` fields sit next to each other, and 6 bytes are added at the end so the size is a multiple of 8: 16. Field order changes the size because Go does not reorder fields.
+    sources:
+      - https://go.dev/ref/spec#Size_and_alignment_guarantees
+      - https://pkg.go.dev/unsafe#Sizeof
+  - id: go-runtime-014
+    level: junior
+    type: multiple
+    text: 'Які твердження про `sync.Pool` правильні? (Go 1.27)'
+    text_en: 'Which statements about `sync.Pool` are correct? (Go 1.27)'
+    options:
+      - text: "Будь-який елемент пулу може бути видалений автоматично в довільний момент, тому пул не годиться для зберігання потрібного стану"
+        text_en: "Any item in the pool can be removed automatically at any moment, so a pool is not suitable for storing state you must keep"
+        correct: true
+      - text: "Один пул можна безпечно використовувати з кількох горутин одночасно без додаткового блокування"
+        text_en: "A single pool can be used safely from several goroutines at the same time without extra locking"
+        correct: true
+      - text: "Якщо пул порожній, а поле `New` задане, `Get` повертає результат виклику `New`"
+        text_en: "If the pool is empty and the `New` field is set, `Get` returns the result of calling `New`"
+        correct: true
+      - text: "Об'єкт, який горутина поклала через `Put`, гарантовано повернеться наступним викликом `Get` у тій самій горутині"
+        text_en: "An object a goroutine stored with `Put` is guaranteed to be returned by the next `Get` call in that same goroutine"
+      - text: "Пул тримає не більше за кількість `P` елементів і сам блокує `Put`, коли ліміт вичерпано"
+        text_en: "The pool keeps at most as many items as there are `P`s and blocks `Put` itself once the limit is reached"
+    explanation: >
+      Пул є кешем тимчасових об'єктів для зменшення навантаження на GC, а не сховищем: елементи можуть зникнути без сповіщення, а якщо порожньо, `Get` викликає `New`. Гарантії повернення того самого об'єкта немає, і ліміту розміру з блокуванням `Put` теж немає.
+    explanation_en: >
+      A pool is a cache of temporary objects meant to relieve the GC, not a store: items can vanish without notice, and when it is empty `Get` calls `New`. There is no guarantee that the same object comes back, and `Put` has no size limit that blocks it.
+    sources:
+      - https://pkg.go.dev/sync#Pool
+  - id: go-runtime-015
+    level: junior
+    type: multiple
+    text: 'Які твердження про типове значення `GOMAXPROCS` у контейнері Linux з лімітом CPU (Go 1.27) правильні?'
+    text_en: 'Which statements about the default `GOMAXPROCS` in a Linux container with a CPU limit (Go 1.27) are correct?'
+    options:
+      - text: "Якщо ліміт CPU у cgroup менший за кількість логічних процесорів, типове значення дорівнює цьому ліміту"
+        text_en: "If the cgroup CPU limit is lower than the number of logical CPUs, the default equals that limit"
+        correct: true
+      - text: "Рантайм періодично оновлює значення, якщо ліміт CPU у cgroup або кількість доступних процесорів змінилися"
+        text_en: "The runtime periodically updates the value if the cgroup CPU limit or the number of available CPUs changes"
+        correct: true
+      - text: "Якщо задано змінну середовища `GOMAXPROCS`, обидві автоматичні поведінки вимикаються"
+        text_en: "If the `GOMAXPROCS` environment variable is set, both automatic behaviors are disabled"
+        correct: true
+      - text: "Рантайм бере до уваги `requests` CPU з маніфесту Kubernetes і ставить значення, що дорівнює ним"
+        text_en: "The runtime takes the Kubernetes manifest CPU `requests` into account and sets the value equal to them"
+      - text: "Значення вираховується один раз під час старту й лишається незмінним, навіть якщо адміністратор змінить ліміт"
+        text_en: "The value is computed once at startup and stays fixed even if an administrator changes the limit"
+    explanation: >
+      Починаючи з Go 1.25 рантайм читає ліміт пропускної здатності CPU у cgroup, тобто `limits`, а не `requests`, і оновлює значення під час роботи. Явне встановлення `GOMAXPROCS` змінною чи викликом вимикає ці механізми.
+    explanation_en: >
+      Since Go 1.25 the runtime reads the cgroup CPU bandwidth limit, that is `limits` and not `requests`, and updates the value while running. Setting `GOMAXPROCS` explicitly through the variable or a call disables both mechanisms.
+    sources:
+      - https://go.dev/doc/go1.25#container-aware-gomaxprocs
+  - id: go-runtime-016
+    level: junior
+    type: single
+    text: >
+      Сервіс (Go 1.27) підключає профілювання імпортом `_ "net/http/pprof"` і має власний `ServeMux`. Що виведе цей код?
+    text_en: >
+      A service (Go 1.27) enables profiling with the import `_ "net/http/pprof"` and has its own `ServeMux`. What does this code print?
+    code:
+      lang: go
+      source: |
+        mux := http.NewServeMux()
+        mux.HandleFunc("/ping", pingHandler)
+        srv := httptest.NewServer(mux)
+        defer srv.Close()
+
+        resp, _ := http.Get(srv.URL + "/debug/pprof/goroutine")
+        fmt.Println(resp.StatusCode)
+    options:
+      - text: "`404`: імпорт реєструє обробники лише в `http.DefaultServeMux`, а власний мультиплексор про них не знає"
+        text_en: "`404`: the import registers handlers only on `http.DefaultServeMux`, and a custom mux knows nothing about them"
+        correct: true
+      - text: "`200`: імпорт сам додає обробники в кожен `ServeMux`, створений у програмі після нього"
+        text_en: "`200`: the import adds the handlers to every `ServeMux` created in the program after it"
+      - text: "`403`: pprof відповідає лише на запити з `localhost`, а адреса `httptest` до них не належить"
+        text_en: "`403`: pprof only answers requests from `localhost`, and the `httptest` address does not count as one"
+      - text: "`405`: pprof приймає лише `POST`, а `http.Get` надсилає `GET`"
+        text_en: "`405`: pprof accepts only `POST`, while `http.Get` sends `GET`"
+    explanation: >
+      Пакет `net/http/pprof` у функції `init` реєструє шляхи `/debug/pprof/…` у `http.DefaultServeMux`. Для власного мультиплексора треба підключити обробники вручну, наприклад `mux.HandleFunc("/debug/pprof/", pprof.Index)` і решту шляхів. Перевірки адреси клієнта пакет не робить.
+    explanation_en: >
+      The `net/http/pprof` package registers the `/debug/pprof/…` paths on `http.DefaultServeMux` in its `init` function. For a custom mux you must wire the handlers manually, for example `mux.HandleFunc("/debug/pprof/", pprof.Index)` and the remaining paths. The package does not check the client address.
+    sources:
+      - https://pkg.go.dev/net/http/pprof
+  - id: go-runtime-017
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27), якщо до нього більше нічого не налаштовували?
+    text_en: What does this code print (Go 1.27) if nothing else was configured before it?
+    code:
+      lang: go
+      source: |
+        var mu sync.Mutex
+        var wg sync.WaitGroup
+        for i := 0; i < 8; i++ {
+            wg.Add(1)
+            go func() {
+                defer wg.Done()
+                for j := 0; j < 20000; j++ {
+                    mu.Lock()
+                    for k := 0; k < 50; k++ {
+                    }
+                    mu.Unlock()
+                }
+            }()
+        }
+        wg.Wait()
+        fmt.Println(pprof.Lookup("mutex").Count())
+    options:
+      - text: "`0`: частка вибірки за замовчуванням нульова, тож події конкуренції за м'ютекс не записуються"
+        text_en: "`0`: the default sampling fraction is zero, so mutex contention events are not recorded"
+        correct: true
+      - text: "`8`: у профіль потрапляє по одному запису на кожну горутину, що чекала на `mu`"
+        text_en: "`8`: the profile gets one record for each goroutine that waited on `mu`"
+      - text: "Кілька записів: профіль `mutex` типово збирає кожну подію конкуренції, а `SetMutexProfileFraction` лише зменшує частку"
+        text_en: "Several records: the `mutex` profile collects every contention event by default, and `SetMutexProfileFraction` only reduces the share"
+      - text: "Паніка: `Lookup(\"mutex\")` повертає `nil`, бо профіль не створено, доки не викликано `StartCPUProfile`"
+        text_en: "A panic: `Lookup(\"mutex\")` returns `nil` because the profile is not created until `StartCPUProfile` is called"
+    explanation: >
+      Профіль `mutex` вимкнений, доки `runtime.SetMutexProfileFraction` не задасть додатну частку вибірки (так само блокування профілю `block` вмикає `SetBlockProfileRate`). Тому сервіс з `net/http/pprof` на `/debug/pprof/mutex` без цього виклику поверне порожній профіль, хоча конкуренція є.
+    explanation_en: >
+      The `mutex` profile is off until `runtime.SetMutexProfileFraction` sets a positive sampling fraction (likewise `SetBlockProfileRate` enables the `block` profile). So a service with `net/http/pprof` serves an empty profile at `/debug/pprof/mutex` without that call, even though there is contention.
+    sources:
+      - https://pkg.go.dev/runtime#SetMutexProfileFraction
+      - https://pkg.go.dev/runtime/pprof#Profile
+  - id: go-runtime-018
+    level: middle
+    type: single
+    text: >
+      Обгортка тримає файловий дескриптор, і ресурс треба звільнити, коли обгортка стане недосяжною (Go 1.27). У чому перевага `runtime.AddCleanup` над `runtime.SetFinalizer`?
+    text_en: >
+      A wrapper holds a file descriptor, and the resource must be released when the wrapper becomes unreachable (Go 1.27). What is the advantage of `runtime.AddCleanup` over `runtime.SetFinalizer`?
+    options:
+      - text: "До одного вказівника можна прикріпити кілька cleanup, а функція отримує окремий аргумент, тож сам об'єкт не воскресає"
+        text_en: "Several cleanups can be attached to one pointer, and the function receives a separate argument, so the object itself is never resurrected"
+        correct: true
+      - text: "Cleanup гарантовано виконується до завершення програми, тож дескриптор точно буде закрито навіть за аварійного виходу"
+        text_en: "A cleanup is guaranteed to run before the program exits, so the descriptor is certain to be closed even on an abrupt exit"
+      - text: "Cleanup виконується синхронно в горутині, що викликала `runtime.GC`, і завершується до повернення з цього виклику"
+        text_en: "A cleanup runs synchronously in the goroutine that called `runtime.GC` and completes before that call returns"
+      - text: "Cleanup запускається одразу, як тільки зникає остання змінна з вказівником, без очікування наступного циклу GC"
+        text_en: "A cleanup starts as soon as the last variable holding the pointer disappears, without waiting for the next GC cycle"
+    explanation: >
+      Фіналайзер отримує сам об'єкт і тим самим може його воскресити, а cleanup працює з окремим аргументом, тому об'єкт збирається одразу. Ані фіналайзери, ані cleanup не гарантують запуску під час виходу з програми, а виконуються в окремій горутині після збирання.
+    explanation_en: >
+      A finalizer receives the object itself and can therefore resurrect it, while a cleanup works with a separate argument, so the object is collected right away. Neither finalizers nor cleanups are guaranteed to run at program exit, and they run in a separate goroutine after collection.
+    sources:
+      - https://pkg.go.dev/runtime#AddCleanup
+      - https://go.dev/doc/gc-guide#Finalizers_cleanups_and_weak_pointers
+  - id: go-runtime-019
+    level: middle
+    type: single
+    text: >
+      Бібліотека, яку ви викликаєте, зберігає стан у локальному сховищі потоку ОС і вимагає всіх викликів з одного потоку. Що слід зробити в Go 1.27 і що станеться, якщо горутина завершиться?
+    text_en: >
+      A library you call keeps its state in OS thread-local storage and requires all calls to come from one thread. What should you do in Go 1.27, and what happens if the goroutine exits?
+    options:
+      - text: "Викликати `runtime.LockOSThread` у горутині, що працює з бібліотекою; якщо вона завершиться без `UnlockOSThread`, потік буде знищено"
+        text_en: "Call `runtime.LockOSThread` in the goroutine working with the library; if it exits without `UnlockOSThread`, the thread is terminated"
+        correct: true
+      - text: "Викликати `runtime.LockOSThread` один раз у `init`; після цього всі горутини програми виконуються на одному потоці, а після завершення горутини потік повертається в пул"
+        text_en: "Call `runtime.LockOSThread` once in `init`; after that all goroutines of the program run on one thread, and when the goroutine exits the thread returns to the pool"
+      - text: "Нічого не робити, бо горутина в межах життя завжди лишається на тому самому потоці ОС, поки не блокується в системному виклику"
+        text_en: "Do nothing, because a goroutine always stays on the same OS thread for its lifetime unless it blocks in a system call"
+      - text: "Задати `GOMAXPROCS=1`, і тоді жодна горутина не мігрує між потоками, а після завершення горутини потік лишається живим"
+        text_en: "Set `GOMAXPROCS=1`, and then no goroutine migrates between threads, and when the goroutine exits the thread stays alive"
+    explanation: >
+      `LockOSThread` прив'язує горутину до її поточного потоку, і жодна інша горутина на ньому не виконується, поки кількість `UnlockOSThread` не зрівняється з кількістю блокувань. Без розблокування потік після виходу горутини завершується, щоб не віддати чужій горутині потік зі зіпсованим станом. Планувальник сам може переносити горутини між потоками.
+    explanation_en: >
+      `LockOSThread` wires the goroutine to its current thread, and no other goroutine runs on it until the number of `UnlockOSThread` calls matches the number of locks. If it is never unlocked, the thread is terminated when the goroutine exits, so a goroutine does not inherit a thread with tainted state. The scheduler may otherwise move goroutines between threads.
+    sources:
+      - https://pkg.go.dev/runtime#LockOSThread
+  - id: go-runtime-020
+    level: middle
+    type: single
+    text: >
+      Команда збирає сервіс на Go 1.27 і поклала CPU-профіль продакшн-навантаження в `default.pgo` у каталозі пакета `main`. Яке твердження про збирання правильне?
+    text_en: >
+      A team builds a service on Go 1.27 and put a production CPU profile into `default.pgo` in the `main` package directory. Which statement about the build is correct?
+    options:
+      - text: "`go build` без прапорців сам знайде `default.pgo`, бо типовий режим `-pgo=auto`"
+        text_en: "`go build` with no flags finds `default.pgo` on its own, because `-pgo=auto` is the default"
+        correct: true
+      - text: "Без явного `-pgo=default.pgo` файл ігнорується, бо автоматичного пошуку профілю в Go немає, а `go vet` лише попереджає про це"
+        text_en: "Without an explicit `-pgo=default.pgo` the file is ignored, because Go has no automatic profile lookup, and `go vet` only warns about it"
+      - text: "Для PGO підходить лише профіль купи, а CPU-профіль годиться тільки для аналізу руками"
+        text_en: "PGO accepts only a heap profile, while a CPU profile is only good for manual analysis"
+      - text: "Файл має лежати в корені модуля, а в каталозі пакета `main` його не буде знайдено"
+        text_en: "The file must sit in the module root, and it will not be found in the `main` package directory"
+    explanation: >
+      Стандартний підхід полягає в тому, щоб тримати pprof CPU-профіль під назвою `default.pgo` у каталозі `main`, і `go build` із типовим `-pgo=auto` підхопить його сам. `-pgo=off` вимикає PGO повністю, а профіль із репозиторію допомагає зробити збирання відтворюваним.
+    explanation_en: >
+      The standard approach is to keep a pprof CPU profile named `default.pgo` in the `main` directory, and `go build` with the default `-pgo=auto` picks it up on its own. `-pgo=off` disables PGO entirely, and committing the profile to the repository keeps builds reproducible.
+    sources:
+      - https://go.dev/doc/pgo#building
+  - id: go-runtime-021
+    level: senior
+    type: single
+    text: >
+      Сервіс (Go 1.27) обробляє запити через код нижче, `runtime.NumGoroutine()` росте. Що покаже профіль `goroutineleak` після кількох циклів GC і чому?
+    text_en: >
+      A service (Go 1.27) handles requests with the code below, and `runtime.NumGoroutine()` keeps growing. What will the `goroutineleak` profile show after a few GC cycles, and why?
+    code:
+      lang: go
+      source: |
+        func handle() {
+            ch := make(chan int)
+            go func() {
+                ch <- 1 // nobody ever receives
+            }()
+        }
+    options:
+      - text: "Горутини на `ch <- 1`: канал недосяжний з готових до роботи горутин, тож рантайм через GC визначає, що їх ніхто не розбудить"
+        text_en: "The goroutines on `ch <- 1`: the channel is unreachable from runnable goroutines, so the runtime uses the GC to decide nobody can wake them"
+        correct: true
+      - text: "Нічого: доки в процесі живі інші горутини, жодну заблоковану не вважають витеклою, а профіль лишається порожнім"
+        text_en: "Nothing: as long as other goroutines of the process are alive, no blocked goroutine counts as leaked, so the profile is empty"
+      - text: "Усі горутини, що чекають довше за таймаут із `GODEBUG`, незалежно від того, чи досяжний їхній канал і хто його тримає"
+        text_en: "All goroutines that wait longer than a timeout set by `GODEBUG`, regardless of whether their channel is reachable"
+      - text: "Лише горутини, чий канал зберігається у глобальній змінній, бо лише такі рантайм здатен відстежити без зупинки програми"
+        text_en: "Only goroutines whose channel is stored in a global variable, because only those can be tracked by the runtime"
+    explanation: >
+      Рантайм шукає горутини, заблоковані на примітиві синхронізації, до якого неможливо дістатися з будь-якої горутини, що може продовжити роботу. Тут канал живе лише в замиканні заблокованої горутини, тож це витік. Якщо ж примітив досяжний через глобальну змінну чи локальну змінну живої горутини, витік може лишитися непоміченим.
+    explanation_en: >
+      The runtime looks for goroutines blocked on a synchronization primitive that cannot be reached from any goroutine able to make progress. Here the channel lives only in the closure of the blocked goroutine, so it is a leak. If the primitive is reachable through a global variable or a local variable of a live goroutine, the leak may go unnoticed.
+    sources:
+      - https://go.dev/doc/go1.27
+      - https://pkg.go.dev/runtime/pprof#Profile
+  - id: go-runtime-022
+    level: senior
+    type: single
+    text: >
+      Сервіс на Go 1.25 тримає в пам'яті десятки мільйонів малих об'єктів, і GC забирає помітну частку CPU. Що змінює перехід на Go 1.27, де типовим є збирач Green Tea?
+    text_en: >
+      A service on Go 1.25 keeps tens of millions of small objects in memory, and the GC takes a noticeable share of CPU. What does moving to Go 1.27, where the Green Tea collector is the default, change?
+    options:
+      - text: "Маркування малих об'єктів іде сторінками пам'яті, що покращує локальність; `GOGC` і `GOMEMLIMIT` лишаються"
+        text_en: "Small objects are marked page by page, improving locality; `GOGC` and `GOMEMLIMIT` stay as they were"
+        correct: true
+      - text: "GC стає компактувальним: він переносить живі об'єкти разом і оновлює вказівники на їхні нові адреси, тому фрагментація зникає"
+        text_en: "The GC becomes compacting: it moves live objects together and updates pointers to their new addresses, so fragmentation disappears"
+      - text: "Збирач прибирає фазу маркування й звільняє пам'ять підрахунком посилань у момент останнього `nil`"
+        text_en: "The collector drops the mark phase and frees memory by reference counting at the moment of the last `nil`"
+      - text: "Параметри `GOGC` і `GOMEMLIMIT` перестають діяти, бо Green Tea сам вирішує, коли запускатися"
+        text_en: "The `GOGC` and `GOMEMLIMIT` parameters stop working, because Green Tea decides on its own when to run"
+    explanation: >
+      Green Tea лишається паралельним маркувальним збирачем без переміщення об'єктів, але його робочий список складається зі сторінок, тож скан сусідніх малих об'єктів іде підряд і краще використовує кеш. Це змінює вартість циклу, а не момент його запуску: `GOGC` і `GOMEMLIMIT` працюють як і раніше.
+    explanation_en: >
+      Green Tea is still a concurrent mark collector that does not move objects, but its work list consists of pages, so neighboring small objects are scanned in sequence and use the cache better. This changes the cost of a cycle, not when it starts: `GOGC` and `GOMEMLIMIT` work as before.
+    sources:
+      - https://go.dev/doc/go1.26#new-garbage-collector
+      - https://go.dev/blog/greenteagc
+  - id: go-runtime-023
+    level: senior
+    type: single
+    text: >
+      Раз на добу сервіс (Go 1.27) на кілька секунд вповільнюється, а повний `runtime/trace` безперервно писати надто дорого. Що найкраще підходить, щоб побачити поведінку планувальника саме під час інциденту?
+    text_en: >
+      Once a day a service (Go 1.27) slows down for a few seconds, and writing a full `runtime/trace` continuously is too expensive. What is the best fit for seeing the scheduler behavior during that incident?
+    options:
+      - text: "`trace.FlightRecorder`: пише трасу в кільцевий буфер, а `WriteTo` зберігає останні секунди, коли код помітив уповільнення"
+        text_en: "`trace.FlightRecorder`: records into a ring buffer, and `WriteTo` saves the last seconds when the code notices the slowdown"
+        correct: true
+      - text: "Один CPU-профіль на 30 секунд за розкладом, бо він покаже і затримки очікування планувальника, і причини пауз GC"
+        text_en: "A single 30-second CPU profile on a schedule, because it will also show scheduler wait latencies and the causes of GC pauses"
+      - text: "Профіль `heap` з `inuse_space`, бо будь-яке уповільнення на добу зумовлене накопиченням живих об'єктів"
+        text_en: "A `heap` profile with `inuse_space`, because any daily slowdown is caused by accumulating live objects"
+      - text: "Змінна `GODEBUG=schedtrace=1000` у продакшні, бо вона зберігає повну трасу виконання кожні 1000 мс"
+        text_en: "The `GODEBUG=schedtrace=1000` variable in production, because it saves a full execution trace every 1000 ms"
+    explanation: >
+      Flight recorder (Go 1.25) тримає лише недавню частину виконавчої траси в кільцевому буфері, тож її розмір малий, а `FlightRecorder.WriteTo` знімає її в момент, коли програма виявила подію. Результат відкривають у `go tool trace`. CPU-профіль не показує очікування горутин, які не виконувалися.
+    explanation_en: >
+      The flight recorder (Go 1.25) keeps only the recent part of the execution trace in a ring buffer, so its size is small, and `FlightRecorder.WriteTo` snapshots it when the program detects the event. The result is opened in `go tool trace`. A CPU profile does not show waiting by goroutines that were not running.
+    sources:
+      - https://go.dev/doc/go1.25#trace-flight-recorder
+      - https://pkg.go.dev/runtime/trace#FlightRecorder
+  - id: go-runtime-024
+    level: senior
+    type: multiple
+    text: 'Які твердження про паралельне маркування в збирачі сміття Go (Go 1.27) правильні?'
+    text_en: 'Which statements about concurrent marking in the Go garbage collector (Go 1.27) are correct?'
+    options:
+      - text: "Горутина, що виділяє пам'ять швидше, ніж GC маркує, допомагає збирачу (mark assist), і її робота сповільнюється"
+        text_en: "A goroutine that allocates faster than the GC marks helps the collector (mark assist), and its own work slows down"
+        correct: true
+      - text: "Бар'єр запису не дає програмі сховати досяжний об'єкт від збирача під час маркування, а поза ним вимкнений"
+        text_en: "The write barrier stops the program from hiding a reachable object from the collector during marking, and is off outside it"
+        correct: true
+      - text: "Бар'єр запису ввімкнений постійно, тому кожен запис вказівника в купу завжди має додаткову вартість, незалежно від фази GC і розміру об'єкта"
+        text_en: "The write barrier is always on, so every pointer write into the heap always has extra cost, regardless of the GC phase and object size"
+      - text: "Mark assist виконується в окремій зупинці світу, під час якої всі горутини програми чекають завершення допомоги"
+        text_en: "Mark assist runs in a separate stop-the-world pause during which all goroutines of the program wait for the help to finish"
+      - text: "Збирач переміщує живі об'єкти під час маркування, а бар'єр запису оновлює вказівники на нові адреси"
+        text_en: "The collector moves live objects during marking, and the write barrier updates pointers to the new addresses"
+    explanation: >
+      Під час паралельного маркування програма й збирач працюють одночасно: бар'єр запису тримає інваріант «чорний об'єкт не вказує на білий» і ввімкнений лише на фазі маркування, а mark assist змушує надто активного аллокатора платити частиною свого часу за прогрес GC. Go має non-moving збирач, адреси об'єктів не змінюються.
+    explanation_en: >
+      During concurrent marking the program and the collector run at the same time: the write barrier preserves the invariant that a black object does not point to a white one and is on only during the mark phase, while mark assist makes an over-allocating goroutine pay part of its time for GC progress. Go has a non-moving collector, so object addresses do not change.
+    sources:
+      - https://go.dev/blog/go15gc
+      - https://go.dev/doc/gc-guide

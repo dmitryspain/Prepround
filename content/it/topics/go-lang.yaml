@@ -393,3 +393,456 @@ questions:
     sources:
       - https://go.dev/ref/spec#Underlying_types
       - https://go.dev/ref/spec#General_interfaces
+  - id: go-lang-013
+    level: junior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        for i := 1; i <= 3; i++ {
+            defer fmt.Println("defer", i)
+        }
+        x := 10
+        defer fmt.Println("x =", x)
+        x = 20
+        fmt.Println("body", x)
+    options:
+      - text: '`body 20`, потім `x = 10`, `defer 3`, `defer 2`, `defer 1`'
+        text_en: '`body 20`, then `x = 10`, `defer 3`, `defer 2`, `defer 1`'
+        correct: true
+      - text: '`body 20`, потім `x = 20`, `defer 3`, `defer 2`, `defer 1`'
+        text_en: '`body 20`, then `x = 20`, `defer 3`, `defer 2`, `defer 1`'
+      - text: '`body 20`, потім `x = 10`, `defer 1`, `defer 2`, `defer 3`'
+        text_en: '`body 20`, then `x = 10`, `defer 1`, `defer 2`, `defer 3`'
+      - text: '`body 20`, потім `defer 1`, `defer 2`, `defer 3`, `x = 10`'
+        text_en: '`body 20`, then `defer 1`, `defer 2`, `defer 3`, `x = 10`'
+    explanation: >
+      Відкладені виклики виконуються у зворотному порядку (LIFO) під час виходу з функції. Аргументи `defer` обчислюються в момент оператора `defer`, тому `x = 10`, хоча далі `x` змінили на 20.
+    explanation_en: >
+      Deferred calls run in reverse order (LIFO) when the function returns. The arguments of `defer` are evaluated at the `defer` statement, so it prints `x = 10` even though `x` was later changed to 20.
+    sources:
+      - https://go.dev/ref/spec#Defer_statements
+  - id: go-lang-014
+    level: junior
+    type: single
+    text: Що виведе цей код (Go 1.27, файл у UTF-8)?
+    text_en: What does this code print (Go 1.27, UTF-8 source file)?
+    code:
+      lang: go
+      source: |
+        s := "héy"
+        for i, r := range s {
+            fmt.Println(i, string(r))
+        }
+        fmt.Println(len(s))
+    options:
+      - text: 'Рядки `0 h`, `1 é`, `3 y`, а потім довжина `4`'
+        text_en: 'Lines `0 h`, `1 é`, `3 y`, then the length `4`'
+        correct: true
+      - text: 'Рядки `0 h`, `1 é`, `2 y`, а потім довжина `3`'
+        text_en: 'Lines `0 h`, `1 é`, `2 y`, then the length `3`'
+      - text: 'Рядки `0 h`, `1 é`, `2 y`, а потім довжина `4`'
+        text_en: 'Lines `0 h`, `1 é`, `2 y`, then the length `4`'
+      - text: 'Чотири рядки: `0 h`, `1 Ã`, `2 ©`, `3 y`, а потім довжина `4`'
+        text_en: 'Four lines: `0 h`, `1 Ã`, `2 ©`, `3 y`, then the length `4`'
+    explanation: >
+      `range` по рядку декодує UTF-8: `i` — це байтовий зсув початку руни, а `r` — сама руна. Символ `é` займає 2 байти, тому наступний індекс — 3, а `len` рахує байти, а не символи.
+    explanation_en: >
+      `range` over a string decodes UTF-8: `i` is the byte offset where the rune starts, and `r` is the rune itself. The character `é` takes 2 bytes, so the next index is 3, and `len` counts bytes, not characters.
+    sources:
+      - https://go.dev/ref/spec#For_range
+  - id: go-lang-015
+    level: junior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        const (
+            A = iota * 10
+            B
+            _
+            D
+            E = "x"
+            F
+            G = iota
+        )
+
+        func main() {
+            fmt.Println(A, B, D, E, F, G)
+        }
+    options:
+      - text: '`0 10 30 x x 6`'
+        text_en: '`0 10 30 x x 6`'
+        correct: true
+      - text: '`0 10 20 x x 6`'
+        text_en: '`0 10 20 x x 6`'
+      - text: '`0 10 30 x 40 6`'
+        text_en: '`0 10 30 x 40 6`'
+      - text: '`0 10 30 x x 0`'
+        text_en: '`0 10 30 x x 0`'
+    explanation: >
+      `iota` дорівнює індексу рядка в блоці `const`, а порожній `_` теж займає індекс, тому `D = 3 * 10`. Рядок без виразу повторює попередній вираз: `F` стає `"x"`, а не продовжує `iota * 10`. У `G` індекс рядка дорівнює 6.
+    explanation_en: >
+      `iota` equals the index of the line inside the `const` block, and the blank `_` also takes an index, so `D = 3 * 10`. A line without an expression repeats the previous expression: `F` becomes `"x"` and does not continue `iota * 10`. In `G` the line index is 6.
+    sources:
+      - https://go.dev/ref/spec#Iota
+      - https://go.dev/ref/spec#Constant_declarations
+  - id: go-lang-016
+    level: junior
+    type: multiple
+    text: Які з цих типів можна використати як тип ключа `map` у Go 1.27?
+    text_en: Which of these types can be used as a `map` key type in Go 1.27?
+    options:
+      - text: '`struct{ X, Y int }`'
+        text_en: '`struct{ X, Y int }`'
+        correct: true
+      - text: '`[2]string`'
+        text_en: '`[2]string`'
+        correct: true
+      - text: '`*int`'
+        text_en: '`*int`'
+        correct: true
+      - text: '`[]string`'
+        text_en: '`[]string`'
+      - text: '`struct{ T []int }`'
+        text_en: '`struct{ T []int }`'
+    explanation: >
+      Ключем може бути лише тип, для якого визначено `==`: структури й масиви з порівнянних полів і елементів та вказівники. Слайси, мапи й функції не порівнянні, тож структура з полем-слайсом теж не підходить.
+    explanation_en: >
+      A key type must have `==` defined: structs and arrays made of comparable fields and elements, and pointers. Slices, maps and functions are not comparable, so a struct with a slice field does not qualify either.
+    sources:
+      - https://go.dev/ref/spec#Map_types
+      - https://go.dev/ref/spec#Comparison_operators
+  - id: go-lang-017
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func safeDiv(a, b int) (res int, err error) {
+            defer func() {
+                if r := recover(); r != nil {
+                    err = fmt.Errorf("recovered: %v", r)
+                    res = -1
+                }
+            }()
+            return a / b, nil
+        }
+
+        func main() {
+            fmt.Println(safeDiv(6, 3))
+            fmt.Println(safeDiv(1, 0))
+        }
+    options:
+      - text: '`2 <nil>`, а потім `-1 recovered: runtime error: integer divide by zero`'
+        text_en: '`2 <nil>`, then `-1 recovered: runtime error: integer divide by zero`'
+        correct: true
+      - text: '`2 <nil>`, а потім `0 recovered: runtime error: integer divide by zero`'
+        text_en: '`2 <nil>`, then `0 recovered: runtime error: integer divide by zero`'
+      - text: '`2 <nil>`, а потім `-1 <nil>`, бо `recover` скидає помилку'
+        text_en: '`2 <nil>`, then `-1 <nil>`, because `recover` clears the error'
+      - text: '`2 <nil>`, а потім програма падає: відкладена функція не може змінити результати'
+        text_en: '`2 <nil>`, then the program crashes: a deferred function cannot change the results'
+    explanation: >
+      Іменовані результати є звичайними змінними, які відкладена функція може змінювати після `recover`. Паніка виникла до присвоєння результатів `return`, тому саме присвоєння в `defer` визначає значення, що повернеться.
+    explanation_en: >
+      Named results are ordinary variables that a deferred function can modify after `recover`. The panic happened before `return` assigned the results, so the assignments in `defer` decide the values that are returned.
+    sources:
+      - https://go.dev/ref/spec#Handling_panics
+      - https://go.dev/blog/defer-panic-and-recover
+  - id: go-lang-018
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        type Base struct{ Name string }
+
+        func (b Base) Hello() string    { return "base " + b.Name }
+        func (b *Base) Rename(n string) { b.Name = n }
+
+        type Wrapper struct {
+            Base
+            Name string
+        }
+
+        func (w Wrapper) Hello() string {
+            return "wrapper " + w.Name + "/" + w.Base.Hello()
+        }
+
+        type Greeter interface{ Hello() string }
+
+        func main() {
+            w := Wrapper{Base: Base{"b"}, Name: "w"}
+            w.Rename("r")
+            fmt.Println(w.Name, w.Base.Name)
+            var g Greeter = w
+            fmt.Println(g.Hello())
+        }
+    options:
+      - text: '`w r`, а потім `wrapper w/base r`'
+        text_en: '`w r`, then `wrapper w/base r`'
+        correct: true
+      - text: '`r r`, а потім `wrapper r/base r`'
+        text_en: '`r r`, then `wrapper r/base r`'
+      - text: '`w r`, а потім `base r`, бо метод вбудованого типу має пріоритет'
+        text_en: '`w r`, then `base r`, because the embedded type method takes priority'
+      - text: 'Код не скомпілюється: `Name` неоднозначне, бо є і в `Wrapper`, і в `Base`'
+        text_en: The code does not compile, because `Name` is ambiguous, being in both `Wrapper` and `Base`
+    explanation: >
+      Поле й метод з меншою глибиною вкладення затіняють однойменні з вбудованого типу, тож `w.Name` — це поле `Wrapper`, а `Hello` у `Wrapper` перекриває просунутий. `Rename` просувається з `Base` і змінює `w.Base.Name`, не торкаючись `w.Name`.
+    explanation_en: >
+      A field or method at a shallower depth shadows the same-named one from the embedded type, so `w.Name` is the `Wrapper` field and `Hello` on `Wrapper` overrides the promoted one. `Rename` is promoted from `Base` and changes `w.Base.Name` without touching `w.Name`.
+    sources:
+      - https://go.dev/ref/spec#Selectors
+      - https://go.dev/ref/spec#Struct_types
+  - id: go-lang-019
+    level: middle
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func describe(v any) {
+            switch x := v.(type) {
+            case int, string:
+                fmt.Printf("%T multi\n", x)
+            case nil:
+                fmt.Println("nil")
+            case error:
+                fmt.Println("error", x)
+            default:
+                fmt.Printf("other %T\n", x)
+            }
+        }
+
+        func main() {
+            var e error
+            describe(1)
+            describe(e)
+            describe(1.5)
+        }
+    options:
+      - text: 'Три рядки: `int multi`, `nil`, `other float64`'
+        text_en: 'Three lines: `int multi`, `nil`, `other float64`'
+        correct: true
+      - text: 'Три рядки: `int multi`, `error <nil>`, `other float64`'
+        text_en: 'Three lines: `int multi`, `error <nil>`, `other float64`'
+      - text: 'Три рядки: `any multi`, `nil`, `other float64`'
+        text_en: 'Three lines: `any multi`, `nil`, `other float64`'
+      - text: 'Код не скомпілюється: у `case int, string` змінна `x` не має певного типу'
+        text_en: The code does not compile, because in `case int, string` the variable `x` has no definite type
+    explanation: >
+      Порожній `error` після передачі в `any` стає інтерфейсом без динамічного типу, тому спрацьовує `case nil`, а не `case error`. У гілці з кількома типами `x` має тип `any`, але `%T` друкує динамічний тип значення, тобто `int`.
+    explanation_en: >
+      A nil `error` passed into `any` becomes an interface with no dynamic type, so `case nil` matches, not `case error`. In a multi-type clause `x` has type `any`, but `%T` prints the dynamic type of the value, which is `int`.
+    sources:
+      - https://go.dev/ref/spec#Type_switches
+  - id: go-lang-020
+    level: middle
+    type: multiple
+    text: Що правдиво для цього коду (Go 1.27)?
+    text_en: What is true for this code (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        type NotFound struct{ ID int }
+
+        func (e *NotFound) Error() string { return "not found" }
+
+        func main() {
+            err := errors.Join(io.EOF, fmt.Errorf("load: %w", &NotFound{7}))
+            var nf *NotFound
+            fmt.Println(errors.Is(err, io.EOF), errors.As(err, &nf))
+        }
+    options:
+      - text: '`errors.Is(err, io.EOF)` повертає `true`: `Is` обходить усі гілки об''єднаної помилки'
+        text_en: '`errors.Is(err, io.EOF)` returns `true`: `Is` walks every branch of the joined error'
+        correct: true
+      - text: '`errors.As(err, &nf)` повертає `true`, а `nf.ID` дорівнює 7'
+        text_en: '`errors.As(err, &nf)` returns `true`, and `nf.ID` equals 7'
+        correct: true
+      - text: '`err.Error()` містить тексти обох помилок, розділені символом нового рядка'
+        text_en: '`err.Error()` contains the texts of both errors separated by a newline'
+        correct: true
+      - text: '`errors.As(err, &nf)` повертає `false`, бо `Join` підтримує лише `errors.Is`'
+        text_en: '`errors.As(err, &nf)` returns `false`, because `Join` supports only `errors.Is`'
+      - text: '`err.Error()` повертає лише текст першої помилки зі списку'
+        text_en: '`err.Error()` returns only the text of the first error in the list'
+    explanation: >
+      Результат `errors.Join` має метод `Unwrap() []error`, і `Is` та `As` обходять усі гілки дерева. Текст `Error()` складається з текстів помилок через `\n`. Помилки `nil` у `Join` відкидаються.
+    explanation_en: >
+      The result of `errors.Join` has an `Unwrap() []error` method, and both `Is` and `As` walk all branches of the tree. The `Error()` text is the texts of the errors joined with `\n`. `nil` errors passed to `Join` are discarded.
+    sources:
+      - https://pkg.go.dev/errors#Join
+      - https://pkg.go.dev/errors#As
+  - id: go-lang-021
+    level: senior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func Count() iter.Seq[int] {
+            return func(yield func(int) bool) {
+                defer fmt.Println("cleanup")
+                for i := 0; ; i++ {
+                    if !yield(i) {
+                        return
+                    }
+                }
+            }
+        }
+
+        func main() {
+            for v := range Count() {
+                if v == 2 {
+                    break
+                }
+                fmt.Println(v)
+            }
+            fmt.Println("done")
+        }
+    options:
+      - text: 'Рядки `0`, `1`, `cleanup`, `done`'
+        text_en: 'Lines `0`, `1`, `cleanup`, `done`'
+        correct: true
+      - text: 'Рядки `0`, `1`, `done`, а `cleanup` не друкується, бо ітератор покинуто'
+        text_en: 'Lines `0`, `1`, `done`, and `cleanup` is not printed, because the iterator is abandoned'
+      - text: 'Рядки `0`, `1`, `done`, `cleanup`: відкладений виклик ітератора виконується пізніше'
+        text_en: 'Lines `0`, `1`, `done`, `cleanup`: the deferred call of the iterator runs later'
+      - text: 'Нескінченний цикл: `break` не зупиняє функцію-ітератор, а лише тіло циклу'
+        text_en: 'An infinite loop: `break` does not stop the iterator function, only the loop body'
+    explanation: >
+      Тіло `for range` компілюється у функцію `yield`; `break` змушує її повернути `false`, а ітератор має тоді повернутися. Через це його `defer` спрацьовує до наступного рядка після циклу. Ітератор, що ігнорує `false` і викликає `yield` знову, спричинить run-time panic.
+    explanation_en: >
+      The body of the `for range` loop is turned into the `yield` function; `break` makes it return `false`, and the iterator must then return. That is why its `defer` runs before the line after the loop. An iterator that ignores `false` and calls `yield` again causes a run-time panic.
+    sources:
+      - https://go.dev/ref/spec#For_range
+      - https://pkg.go.dev/iter
+  - id: go-lang-022
+    level: senior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        func helper() {
+            if r := recover(); r != nil {
+                fmt.Println("helper recovered", r)
+            }
+        }
+
+        func main() {
+            defer func() {
+                fmt.Println("outer:", recover())
+            }()
+            defer func() {
+                helper()
+            }()
+            panic("boom")
+        }
+    options:
+      - text: 'Єдиний рядок `outer: boom`, бо `recover` у `helper` повертає `nil`'
+        text_en: 'A single line `outer: boom`, because `recover` in `helper` returns `nil`'
+        correct: true
+      - text: 'Єдиний рядок `helper recovered boom`, бо вона першою перехопила паніку'
+        text_en: 'A single line `helper recovered boom`, because it caught the panic first'
+      - text: 'Рядки `helper recovered boom` і `outer: <nil>`'
+        text_en: 'Lines `helper recovered boom` and `outer: <nil>`'
+      - text: Програма падає з panic, бо перехопити її можна лише в тій функції, що викликала `panic`
+        text_en: The program crashes with a panic, because it can be caught only in the function that called `panic`
+    explanation: >
+      `recover` зупиняє паніку лише тоді, коли його викликає безпосередньо відкладена функція. У `helper` виклик вкладений на один рівень, тому повертається `nil`, і паніка йде далі до наступного `defer`, який і перехоплює її.
+    explanation_en: >
+      `recover` stops a panic only when it is called directly by the deferred function. In `helper` the call is one level deeper, so it returns `nil`, and the panic continues to the next `defer`, which catches it.
+    sources:
+      - https://go.dev/ref/spec#Handling_panics
+  - id: go-lang-023
+    level: senior
+    type: multiple
+    text: Які з цих рядків не скомпілюються (Go 1.27)?
+    text_en: Which of these lines do not compile (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        type C struct{ n int }
+
+        func (c *C) Inc() { c.n++ }
+
+        type Incer interface{ Inc() }
+
+        func main() {
+            m := map[string]C{"a": {}}
+            s := []C{{}}
+            _, _ = m, s
+            // candidate lines go here
+        }
+    options:
+      - text: '`var _ Incer = C{}`'
+        text_en: '`var _ Incer = C{}`'
+        correct: true
+      - text: '`m["a"].Inc()`'
+        text_en: '`m["a"].Inc()`'
+        correct: true
+      - text: '`C{}.Inc()`'
+        text_en: '`C{}.Inc()`'
+        correct: true
+      - text: '`s[0].Inc()`'
+        text_en: '`s[0].Inc()`'
+      - text: '`var _ Incer = &C{}`'
+        text_en: '`var _ Incer = &C{}`'
+    explanation: >
+      Method set значення `C` не містить методів з pointer receiver, тож `C{}` не реалізує `Incer`, а `*C` реалізує. Виклик `x.Inc()` дозволений, лише якщо `x` адресований: елемент слайса такий, а елемент мапи й композитний літерал ні.
+    explanation_en: >
+      The method set of a `C` value does not contain pointer-receiver methods, so `C{}` does not implement `Incer`, while `*C` does. A call `x.Inc()` is allowed only if `x` is addressable: a slice element is, but a map element and a composite literal are not.
+    sources:
+      - https://go.dev/ref/spec#Method_sets
+      - https://go.dev/ref/spec#Calls
+  - id: go-lang-024
+    level: senior
+    type: single
+    text: Що виведе цей код (Go 1.27)?
+    text_en: What does this code print (Go 1.27)?
+    code:
+      lang: go
+      source: |
+        var x = initX()
+
+        func initX() int { fmt.Println("initX"); return y + 1 }
+
+        var y = initY()
+
+        func initY() int { fmt.Println("initY"); return 5 }
+
+        func init() { fmt.Println("init1", x, y) }
+        func init() { fmt.Println("init2") }
+
+        func main() { fmt.Println("main", x, y) }
+    options:
+      - text: 'Рядки `initY`, `initX`, `init1 6 5`, `init2`, `main 6 5`'
+        text_en: 'Lines `initY`, `initX`, `init1 6 5`, `init2`, `main 6 5`'
+        correct: true
+      - text: 'Рядки `initX`, `initY`, `init1 1 5`, `init2`, `main 1 5`'
+        text_en: 'Lines `initX`, `initY`, `init1 1 5`, `init2`, `main 1 5`'
+      - text: 'Рядки `initY`, `initX`, `init2`, `init1 6 5`, `main 6 5`'
+        text_en: 'Lines `initY`, `initX`, `init2`, `init1 6 5`, `main 6 5`'
+      - text: 'Помилка компіляції: `initX` посилається на `y` до його оголошення'
+        text_en: A compile error, because `initX` refers to `y` before its declaration
+    explanation: >
+      Змінні пакета ініціалізуються за залежностями, а не за порядком у файлі, і залежність через тіло функції, на яку є посилання, теж рахується. Тому `x` залежить від `y` через `initX`, і `y` ініціалізується першою. Функції `init` виконуються після цього в порядку появи.
+    explanation_en: >
+      Package variables are initialized by dependency, not by file order, and a dependency through the body of a referenced function counts too. So `x` depends on `y` via `initX`, and `y` is initialized first. The `init` functions run after that, in order of appearance.
+    sources:
+      - https://go.dev/ref/spec#Package_initialization
