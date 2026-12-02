@@ -1,0 +1,601 @@
+id: elasticsearch
+title: Elasticsearch
+title_en: Elasticsearch
+description: Мапінги, аналіз тексту, запити, релевантність, агрегації, шарди.
+description_en: Mappings, text analysis, queries, relevance, aggregations, shards.
+icon: elasticsearch
+questions:
+  - id: elasticsearch-001
+    level: junior
+    type: single
+    text: "Поле `title` має тип `text`, документ `{ \"title\": \"Quick Brown Fox\" }` проіндексовано й оновлено (refresh). Скільки документів поверне цей запит (Elasticsearch 9.5)?"
+    text_en: "The `title` field is mapped as `text`, and the document `{ \"title\": \"Quick Brown Fox\" }` is indexed and refreshed. How many documents does this query return (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET articles/_search
+        { "query": { "term": { "title": "Quick Brown Fox" } } }
+    options:
+      - text: "Жодного: `term` не аналізує запит, а в індексі лежать токени `quick`, `brown`, `fox`, тож цілого рядка там немає"
+        text_en: "None: `term` does not analyze the query, and the index holds the tokens `quick`, `brown`, `fox`, so the whole string is not there"
+        correct: true
+      - text: "Один: `term` теж застосовує аналізатор поля, тож рядок розбивається на ті самі токени й знаходить документ"
+        text_en: "One: `term` also applies the field analyzer, so the string is split into the same tokens and finds the document"
+      - text: "Один, але лише коли регістр запиту збігається з регістром оригінального тексту, а токени порівнюються за символами"
+        text_en: "One, but only when the query case matches the original text, because tokens are compared character by character"
+      - text: "Жодного: помилка `illegal_argument_exception`, бо запит `term` заборонено виконувати по полях типу `text`"
+        text_en: "None: an `illegal_argument_exception` error, because `term` queries are forbidden on `text` fields"
+    explanation: "Поле `text` розбивають аналізатором на токени у нижньому регістрі, а `term` шукає точне значення без аналізу, тож рядка `Quick Brown Fox` у словнику токенів немає. Запит не падає, просто нічого не знаходить; для `text` потрібен `match`, а `term` — для `keyword`."
+    explanation_en: "A `text` field is split by the analyzer into lowercase tokens, while `term` looks for an exact value without analysis, so `Quick Brown Fox` is not among the tokens. The query does not fail, it just finds nothing; use `match` for `text` and `term` for `keyword`."
+    sources:
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-term-query
+  - id: elasticsearch-002
+    level: junior
+    type: single
+    text: "Чому повнотекстовий пошук Elasticsearch швидко знаходить слово серед мільйонів документів, а не перебирає їх по черзі?"
+    text_en: "Why does Elasticsearch full-text search find a word among millions of documents quickly instead of scanning them one by one?"
+    options:
+      - text: "Після аналізу будується інвертований індекс, який зіставляє кожен токен зі списком документів, що його містять"
+        text_en: "After analysis it builds an inverted index that maps every token to the list of documents containing it"
+        correct: true
+      - text: "Документи зберігаються відсортованими за алфавітом їхнього тексту, тому потрібне слово шукається двійковим пошуком"
+        text_en: "Documents are stored sorted alphabetically by their text, so the needed word is found with a binary search"
+      - text: "Кожен документ має власний хеш усіх слів, і кластер порівнює хеш запиту з хешами всіх документів паралельно"
+        text_en: "Every document has its own hash of all words, and the cluster compares the query hash with all document hashes in parallel"
+      - text: "Результати кожного слова заздалегідь обчислюються для всіх можливих запитів і лежать у кеші вузла"
+        text_en: "Results for each word are precomputed for every possible query and sit in the node cache"
+    explanation: "Інвертований індекс — це структура, що зіставляє кожен токен з документами, які його містять, тому пошук слова зводиться до пошуку в словнику токенів, а не до читання всіх текстів."
+    explanation_en: "An inverted index is a data structure that maps each token to the documents that contain it, so a word lookup is a search in the token dictionary rather than a read of every text."
+    sources:
+      - https://www.elastic.co/docs/solutions/search/full-text/how-full-text-works
+  - id: elasticsearch-003
+    level: junior
+    type: multiple
+    text: "Які твердження про цей запит `bool` правильні? Поле `status` має тип `keyword`, а `title` — `text`."
+    text_en: "Which statements about this `bool` query are correct? The `status` field is `keyword`, and `title` is `text`."
+    code:
+      lang: json
+      source: |
+        { "query": { "bool": {
+          "must":     [ { "match": { "title": "search" } } ],
+          "filter":   [ { "term":  { "status": "published" } } ],
+          "must_not": [ { "term":  { "lang": "de" } } ],
+          "should":   [ { "match": { "title": "guide" } } ]
+        } } }
+    options:
+      - text: "Клауза `filter` обмежує набір документів, але не змінює їхній `_score`"
+        text_en: "The `filter` clause narrows the set of documents but does not change their `_score`"
+        correct: true
+      - text: "Клауза `must_not` виключає збіги й також виконується без підрахунку оцінки"
+        text_en: "The `must_not` clause excludes matches and also runs without computing a score"
+        correct: true
+      - text: "Бо в запиті є `must`, збіг зі `should` не обов'язковий: він лише підвищує оцінку документа"
+        text_en: "Because the query has a `must`, matching the `should` is not required: it only raises the document score"
+        correct: true
+      - text: "Документ без слова `guide` у `title` не потрапить у відповідь, бо `should` обов'язковий"
+        text_en: "A document without the word `guide` in `title` is not returned, because `should` is mandatory"
+      - text: "Клауза `must` лише відсіює документи й не впливає на `_score`, як і `filter`"
+        text_en: "The `must` clause only filters documents and does not affect `_score`, just like `filter`"
+    explanation: "`filter` і `must_not` працюють у контексті фільтра: оцінка не рахується. `must` і `should` додають до `_score`, але коли є `must` або `filter`, `should` за замовчуванням необов'язковий і лише піднімає релевантність."
+    explanation_en: "`filter` and `must_not` run in filter context, so no score is computed. `must` and `should` contribute to `_score`, but when a `must` or `filter` is present, `should` is optional by default and only raises relevance."
+    sources:
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-bool-query
+  - id: elasticsearch-004
+    level: junior
+    type: single
+    text: "Індекс має типове значення `refresh_interval`. Одразу після успішної відповіді на `PUT logs/_doc/1` виконано два запити. Що можна очікувати?"
+    text_en: "The index uses the default `refresh_interval`. Two requests run right after a successful response to `PUT logs/_doc/1`. What can you expect?"
+    code:
+      lang: json
+      source: |
+        PUT logs/_doc/1
+        { "msg": "disk full" }
+
+        GET logs/_doc/1
+        GET logs/_search
+        { "query": { "match": { "msg": "disk" } } }
+    options:
+      - text: "`GET` за id поверне документ, а пошук може його ще не побачити: сегмент стане доступним для пошуку після наступного refresh"
+        text_en: "`GET` by id returns the document, while the search may not see it yet: the segment becomes searchable after the next refresh"
+        correct: true
+      - text: "Обидва запити завжди побачать документ, бо підтвердження запису означає, що його вже внесено в усі пошукові структури"
+        text_en: "Both requests always see the document, because a write acknowledgement means it is already in all search structures"
+      - text: "Жоден запит не побачить документ, доки не буде виконано `flush`, який скидає буфер у новий сегмент на диск"
+        text_en: "Neither request sees the document until a `flush` runs, which dumps the buffer into a new segment on disk"
+      - text: "Пошук побачить документ, а `GET` за id ні, бо читання за id іде лише з уже оновлених сегментів"
+        text_en: "The search sees the document but `GET` by id does not, because reads by id use only already-refreshed segments"
+    explanation: "Elasticsearch майже реального часу: новий документ потрапляє в пошук після refresh (типово раз на секунду). `GET` за id працює в реальному часі, тому знаходить документ одразу. Якщо пошук потрібен негайно, використовують `refresh=wait_for`."
+    explanation_en: "Elasticsearch is near real-time: a new document becomes searchable after a refresh (by default about once per second). `GET` by id is real-time, so it finds the document immediately. If search must see it right away, use `refresh=wait_for`."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter
+      - https://www.elastic.co/docs/manage-data/data-store/near-real-time-search
+  - id: elasticsearch-005
+    level: junior
+    type: multiple
+    text: "Які твердження про первинні шарди й репліки правильні (Elasticsearch 9.5)?"
+    text_en: "Which statements about primary shards and replicas are correct (Elasticsearch 9.5)?"
+    options:
+      - text: "Кількість реплік індексу можна змінити в будь-який момент командою `PUT <index>/_settings`"
+        text_en: "The number of replicas of an index can be changed at any time with `PUT <index>/_settings`"
+        correct: true
+      - text: "Репліка не розміщується на вузлі зі своїм первинним шардом, тож на одному вузлі індекс із реплікою стає `yellow`"
+        text_en: "A replica is never placed on the node holding its primary shard, so on a single node an index with a replica turns `yellow`"
+        correct: true
+      - text: "Репліки не лише дублюють дані, а й обробляють читання, зокрема пошукові запити"
+        text_en: "Replicas do not only duplicate data, they also serve reads, including search requests"
+        correct: true
+      - text: "Кількість первинних шардів індексу можна змінити командою `PUT <index>/_settings`, поки індекс відкритий"
+        text_en: "The number of primary shards of an index can be changed with `PUT <index>/_settings` while the index is open"
+      - text: "Статус `yellow` означає, що первинний шард недоступний і частину даних уже втрачено"
+        text_en: "The `yellow` status means a primary shard is unavailable and some data has already been lost"
+    explanation: "Кількість реплік динамічна, а число первинних шардів задається під час створення індексу. `yellow` означає, що всі первинні шарди призначено, але хоча б одну репліку ні (на одному вузлі їй немає де жити); недоступний первинний шард дає `red`."
+    explanation_en: "The replica count is dynamic, while the number of primary shards is set when the index is created. `yellow` means all primaries are assigned but at least one replica is not (on one node it has nowhere to live); an unavailable primary gives `red`."
+    sources:
+      - https://www.elastic.co/docs/deploy-manage/distributed-architecture/shard-allocation-relocation-recovery
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules
+  - id: elasticsearch-006
+    level: junior
+    type: single
+    text: "Які токени створить типовий `standard` аналізатор для цього тексту (Elasticsearch 9.5)?"
+    text_en: "Which tokens will the default `standard` analyzer produce for this text (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        POST _analyze
+        { "analyzer": "standard", "text": "The Quick-Brown Foxes!" }
+    options:
+      - text: "`the`, `quick`, `brown`, `foxes`: розбиття за межами слів і нижній регістр, без стемінгу й без видалення стоп-слів"
+        text_en: "`the`, `quick`, `brown`, `foxes`: split on word boundaries and lowercased, with no stemming and no stop-word removal"
+        correct: true
+      - text: "`quick`, `brown`, `fox`: стоп-слово `the` вилучено, а множину `foxes` зведено до кореня `fox` стемером"
+        text_en: "`quick`, `brown`, `fox`: the stop word `the` is removed and the plural `foxes` is reduced to the stem `fox` by a stemmer"
+      - text: "`The`, `Quick-Brown`, `Foxes!`: текст ділиться лише за пробілами, а регістр і пунктуація зберігаються"
+        text_en: "`The`, `Quick-Brown`, `Foxes!`: the text is split on whitespace only, and case and punctuation are kept"
+      - text: "`the quick-brown foxes!`: увесь рядок лишається одним токеном, як у полі `keyword`"
+        text_en: "`the quick-brown foxes!`: the whole string stays one token, as in a `keyword` field"
+    explanation: "`standard` аналізатор ділить текст за правилами меж слів Unicode й переводить токени в нижній регістр. Стоп-слова за замовчуванням вимкнено, а стемінгу в ньому немає зовсім."
+    explanation_en: "The `standard` analyzer splits text by Unicode word-boundary rules and lowercases tokens. Stop words are disabled by default, and there is no stemming at all."
+    sources:
+      - https://www.elastic.co/docs/reference/text-analysis/analysis-standard-analyzer
+  - id: elasticsearch-007
+    level: junior
+    type: single
+    text: "Індекс `products` має поле `price` типу `float`. Що станеться з цим `_bulk` запитом (Elasticsearch 9.5)?"
+    text_en: "The `products` index has a `price` field of type `float`. What happens to this `_bulk` request (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        POST _bulk
+        { "index": { "_index": "products", "_id": "1" } }
+        { "name": "pen", "price": 1.5 }
+        { "index": { "_index": "products", "_id": "2" } }
+        { "name": "book", "price": "cheap" }
+    options:
+      - text: "HTTP 200 і `errors: true`: перший документ проіндексовано, а помилку другого видно лише в `items`"
+        text_en: "HTTP 200 and `errors: true`: the first document is indexed, and the second failure shows only in `items`"
+        correct: true
+      - text: "Увесь запит відхилено з HTTP 400, і жоден документ не потрапить в індекс, як у транзакції"
+        text_en: "The whole request is rejected with HTTP 400 and no document reaches the index, as in a transaction"
+      - text: "Обидва документи проіндексовано: Elasticsearch мовчки перетворить `\"cheap\"` на `0` або `null` і збереже значення в полі `price`"
+        text_en: "Both documents are indexed: Elasticsearch silently converts `\"cheap\"` to `0` or `null` and stores it in the `price` field"
+      - text: "Відповідь прийде з HTTP 207, а кожен невдалий елемент треба перевіряти за кодом статусу в заголовку"
+        text_en: "The response comes with HTTP 207, and each failed item must be checked by the status code in the header"
+    explanation: "`_bulk` виконує дії незалежно: транзакції немає, а сам запит відповідає 200, навіть коли частина дій не вдалася. Тому клієнт мусить перевіряти прапорець `errors` і статус кожного елемента в `items`."
+    explanation_en: "`_bulk` runs actions independently: there is no transaction, and the request itself answers 200 even when some actions fail. So the client must check the `errors` flag and the status of every entry in `items`."
+    sources:
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk
+  - id: elasticsearch-008
+    level: junior
+    type: multiple
+    text: "Документ `items/_doc/1` уже існує як `{ \"a\": 1, \"b\": 2 }`. Далі виконано другий запит. Які твердження правильні?"
+    text_en: "The document `items/_doc/1` already exists as `{ \"a\": 1, \"b\": 2 }`. A second request is then executed. Which statements are correct?"
+    code:
+      lang: json
+      source: |
+        PUT items/_doc/1
+        { "a": 5 }
+    options:
+      - text: "Документ замінено цілком: тепер він `{ \"a\": 5 }`, поле `b` зникло"
+        text_en: "The document is replaced entirely: it is now `{ \"a\": 5 }` and the field `b` is gone"
+        correct: true
+      - text: "Відповідь має `result: updated`, а `_version` документа зросла до 2"
+        text_en: "The response has `result: updated`, and the document `_version` has grown to 2"
+        correct: true
+      - text: "`PUT items/_create/1` для цього id тепер завершиться помилкою 409, бо документ існує"
+        text_en: "`PUT items/_create/1` for this id would now fail with a 409 error, because the document exists"
+        correct: true
+      - text: "Нове значення зіллється зі старим: `b` лишиться, а `a` стане 5"
+        text_en: "The new value is merged with the old one: `b` stays and `a` becomes 5"
+      - text: "Запит завершиться помилкою 409, бо `PUT` до наявного id без додаткових параметрів заборонений"
+        text_en: "The request fails with a 409 error, because `PUT` to an existing id without extra parameters is forbidden"
+    explanation: "Індексація з наявним id перезаписує документ цілком і піднімає версію; для часткових змін є `_update`. Помилку 409 дають лише `_create` або `op_type=create`, коли документ уже є."
+    explanation_en: "Indexing with an existing id overwrites the whole document and bumps its version; partial changes are what `_update` is for. A 409 comes only from `_create` or `op_type=create` when the document already exists."
+    sources:
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-index
+  - id: elasticsearch-009
+    level: middle
+    type: single
+    text: "Індекс `shop` створено без явного мапінгу (`dynamic` типовий), потім проіндексовано документ. Які типи отримають `qty` і `code` (Elasticsearch 9.5)?"
+    text_en: "The `shop` index is created without an explicit mapping (default `dynamic`), then this document is indexed. What types do `qty` and `code` get (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT shop/_doc/1
+        { "name": "pen", "qty": 3, "code": "42" }
+    options:
+      - text: "`qty` — `long`, а `code` — `text` із підполем `code.keyword`: рядок `\"42\"` числом не стає"
+        text_en: "`qty` is `long`, and `code` is `text` with a `code.keyword` subfield: the string `\"42\"` does not become a number"
+        correct: true
+      - text: "`qty` — `integer`, а `code` — `keyword`, бо короткі рядки без пробілів Elasticsearch вважає ідентифікаторами"
+        text_en: "`qty` is `integer`, and `code` is `keyword`, because Elasticsearch treats short strings without spaces as identifiers"
+      - text: "`qty` — `long`, а `code` — `long`, бо за замовчуванням рядки з цифр автоматично розпізнаються як числа"
+        text_en: "`qty` is `long`, and `code` is `long`, because strings made of digits are detected as numbers by default"
+      - text: "`qty` — `long`, а `code` — лише `keyword` без аналізу, бо повнотекстовий `text` вмикають окремим прапорцем"
+        text_en: "`qty` is `long`, and `code` is plain `keyword`, because full-text `text` is enabled by a separate flag"
+    explanation: "Динамічний мапінг: ціле число стає `long`, рядок — `text` із підполем `keyword`. Розпізнавання числових рядків (`numeric_detection`) за замовчуванням вимкнено."
+    explanation_en: "Dynamic mapping turns a whole number into `long` and a string into `text` with a `keyword` subfield. Detection of numeric strings (`numeric_detection`) is off by default."
+    sources:
+      - https://www.elastic.co/docs/manage-data/data-store/mapping/dynamic-mapping
+  - id: elasticsearch-010
+    level: middle
+    type: single
+    text: "У наявному індексі `users` поле `tag` має тип `keyword`, і потрібно змінити тип самого `tag` на `text`. Спроба `PUT users/_mapping` завершилась помилкою `cannot be changed from type [keyword] to [text]`. Що робити?"
+    text_en: "In the existing `users` index, the `tag` field is `keyword` and its own type must become `text`. Trying `PUT users/_mapping` failed with `cannot be changed from type [keyword] to [text]`. What should you do?"
+    code:
+      lang: json
+      source: |
+        PUT users/_mapping
+        { "properties": { "tag": { "type": "text" } } }
+    options:
+      - text: "Створити новий індекс із потрібним мапінгом, перенести дані через `_reindex` і перемкнути alias на новий індекс"
+        text_en: "Create a new index with the needed mapping, copy the data with `_reindex`, and switch the alias to the new index"
+        correct: true
+      - text: "Додати до того самого запиту `\"coerce\": true`, щоб Elasticsearch сам перетворив наявні значення на новий тип"
+        text_en: "Add `\"coerce\": true` to the same request so that Elasticsearch converts the existing values to the new type itself"
+      - text: "Закрити індекс командою `_close`, повторити `PUT _mapping` і знову відкрити індекс командою `_open`"
+        text_en: "Close the index with `_close`, repeat `PUT _mapping`, and open the index again with `_open`"
+      - text: "Видалити лише поле `tag` з мапінгу командою `DELETE users/_mapping/tag` і додати його заново з типом `text`"
+        text_en: "Delete only the `tag` field from the mapping with `DELETE users/_mapping/tag` and add it again as `text`"
+    explanation: "Тип наявного поля змінити не можна: дані вже лежать в індексі в старому форматі. Стандартний шлях — новий індекс, `_reindex` і перемикання alias, тож клієнти змін не помічають."
+    explanation_en: "The type of an existing field cannot be changed: the data is already stored in the old format. The standard route is a new index, `_reindex` and an alias switch, so clients do not notice the change."
+    sources:
+      - https://www.elastic.co/docs/manage-data/data-store/mapping/explicit-mapping
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-reindex
+  - id: elasticsearch-011
+    level: middle
+    type: single
+    text: "Поле `items` має типовий тип `object`, у документі два елементи. Скільки документів поверне запит і що змінить тип `nested` (Elasticsearch 9.5)?"
+    text_en: "The `items` field has the default `object` type, and the document holds two items. How many documents does the query return, and what would `nested` change (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT orders/_doc/1
+        { "items": [ { "name": "pen", "qty": 1 }, { "name": "book", "qty": 5 } ] }
+
+        GET orders/_search
+        { "query": { "bool": { "filter": [
+          { "term": { "items.name": "pen" } },
+          { "term": { "items.qty": 5 } }
+        ] } } }
+    options:
+      - text: "Один: масив об'єктів сплющується, тож `name` і `qty` збігаються незалежно; з `nested` пара полів перевірялась би в одному елементі"
+        text_en: "One: the object array is flattened, so `name` and `qty` match independently; with `nested` the pair is checked within one item"
+        correct: true
+      - text: "Жодного: `bool` перевіряє обидві умови в межах одного елемента масиву, тож `pen` із кількістю 5 немає"
+        text_en: "None: `bool` checks both conditions within one array element, so there is no `pen` with quantity 5"
+      - text: "Один, але лише якщо замінити `filter` на `must`: фільтр розбиває умови між різними елементами масиву"
+        text_en: "One, but only if `filter` is replaced with `must`: a filter splits the conditions across different array elements"
+      - text: "Помилка запиту: до масиву об'єктів потрібно застосовувати лише `nested`-запит, інакше шлях `items` не розпізнається"
+        text_en: "A query error: arrays of objects require a `nested` query, otherwise the `items` path is not recognized"
+    explanation: "Для типу `object` Lucene зберігає масив як плоскі списки значень (`items.name: [pen, book]`, `items.qty: [1, 5]`), зв'язок між полями втрачається. `nested` індексує кожен елемент окремим прихованим документом, а пошук іде запитом `nested`."
+    explanation_en: "For the `object` type, Lucene stores the array as flat value lists (`items.name: [pen, book]`, `items.qty: [1, 5]`), so the link between fields is lost. `nested` indexes each element as a separate hidden document and is searched with a `nested` query."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/nested
+  - id: elasticsearch-012
+    level: middle
+    type: single
+    text: "Поле `t` має тип `text`, у ньому лежить `the quick brown fox`. Користувач вводить запит `quick zebra fox`, і документ має повертатись, лише коли збіглися щонайменше два слова з трьох. Яка умова `match` це задає?"
+    text_en: "The `t` field is `text` and holds `the quick brown fox`. The user types the query `quick zebra fox`, and the document must be returned only when at least two of the three words match. Which `match` condition does that?"
+    code:
+      lang: json
+      source: |
+        { "query": { "match": { "t": { "query": "quick zebra fox", ... } } } }
+    options:
+      - text: "`\"minimum_should_match\": 2`: документ збігається за словами `quick` і `fox`, `zebra` відсутнє"
+        text_en: "`\"minimum_should_match\": 2`: the document matches on `quick` and `fox`, while `zebra` is absent"
+        correct: true
+      - text: "`\"operator\": \"and\"`: цей параметр вимагає лише два слова з трьох, а решту розглядає як необов'язкові"
+        text_en: "`\"operator\": \"and\"`: this parameter requires only two words out of three and treats the rest as optional"
+      - text: "`\"minimum_should_match\": \"100%\"`: так вимагається збіг двох слів, бо 100% рахується від слів, що є в індексі"
+        text_en: "`\"minimum_should_match\": \"100%\"`: this requires two words to match, because 100% is counted from the words present in the index"
+      - text: "`\"minimum_should_match\": 3`: так документ лишається, а збіг третього слова лише піднімає його оцінку"
+        text_en: "`\"minimum_should_match\": 3`: the document stays, and a match on the third word only raises its score"
+    explanation: "`match` розбиває запит на токени з'єднані через `or`, а `minimum_should_match` задає, скільки з них мусить збігтися. Два з трьох дають 2; `operator: and` і `100%` вимагають усі три токени, тож документ із `zebra` у запиті не повернеться."
+    explanation_en: "`match` splits the query into tokens joined by `or`, and `minimum_should_match` sets how many of them must match. Two of three means 2; `operator: and` and `100%` require all three tokens, so a document would not be returned for a query with `zebra`."
+    sources:
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-match-query
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-minimum-should-match
+  - id: elasticsearch-013
+    level: middle
+    type: single
+    text: "Індекс `articles` має явний мапінг `title: text` без додаткових полів. Що станеться з цим запитом (Elasticsearch 9.5)?"
+    text_en: "The `articles` index has an explicit mapping `title: text` with no extra fields. What happens to this query (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET articles/_search
+        { "size": 0,
+          "aggs": { "by_title": { "terms": { "field": "title" } } } }
+    options:
+      - text: "Помилка: для `text` fielddata вимкнено; агрегувати треба по `keyword`-підполю, наприклад `title.keyword`"
+        text_en: "An error: fielddata is disabled for `text`; aggregate on a `keyword` subfield such as `title.keyword`"
+        correct: true
+      - text: "Поверне по кошику на кожне унікальне значення `title`, бо `terms` рахує повні рядки полів, а не окремі слова"
+        text_en: "It returns one bucket per unique `title` value, because `terms` counts the full field strings rather than single words"
+      - text: "Поверне по кошику на кожен токен, бо `text` індексує слова, а агрегація читає токени індексу"
+        text_en: "It returns one bucket per token, because `text` indexes words and the aggregation reads the index tokens"
+      - text: "Помилка: `terms` працює лише з числовими полями, а для рядків слід застосовувати `significant_terms`"
+        text_en: "An error: `terms` works only with numeric fields, and strings require `significant_terms`"
+    explanation: "Для сортування й агрегацій потрібні значення документів по полях, а `text` їх за замовчуванням не дає: fielddata вимкнено, бо обсяг пам'яті був би великий. Тому для таких полів додають multi-field типу `keyword`."
+    explanation_en: "Sorting and aggregations need per-document field values, which `text` does not provide by default: fielddata is disabled because it would use a lot of memory. That is why such fields get a `keyword` multi-field."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/text
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/multi-fields
+  - id: elasticsearch-014
+    level: middle
+    type: single
+    text: "Поле `t` типу `text` містить `the quick brown fox`. Що повернуть ці два запити?"
+    text_en: "The `t` field of type `text` holds `the quick brown fox`. What do these two queries return?"
+    code:
+      lang: json
+      source: |
+        { "match_phrase": { "t": "quick fox" } }
+        { "match_phrase": { "t": { "query": "quick fox", "slop": 1 } } }
+    options:
+      - text: "Перший не знайде документ, бо між словами стоїть `brown`; другий знайде, бо `slop: 1` допускає одне слово між ними"
+        text_en: "The first finds nothing because `brown` sits between the words; the second finds it, as `slop: 1` allows one word in between"
+        correct: true
+      - text: "Обидва знайдуть документ, бо `match_phrase` ігнорує проміжні слова й перевіряє лише порядок двох токенів у полі"
+        text_en: "Both find the document, because `match_phrase` ignores intermediate words and only checks the order of the two tokens in the field"
+      - text: "Жоден не знайде документ, бо `slop` лише дозволяє міняти порядок слів і до пропущених слів стосунку не має"
+        text_en: "Neither finds the document, because `slop` only allows swapping word order and has nothing to do with skipped words"
+      - text: "Перший знайде документ, а другий ні, бо будь-який `slop` більший за 0 вимикає перевірку позицій токенів"
+        text_en: "The first finds the document and the second does not, because any `slop` above 0 disables token position checks"
+    explanation: "`match_phrase` вимагає, щоб токени йшли поруч у заданому порядку, а `slop` задає, на скільки позицій їх можна розсунути (чи переставити). Між `quick` і `fox` одне слово, тому потрібен `slop` щонайменше 1."
+    explanation_en: "`match_phrase` requires the tokens to follow each other in the given order, and `slop` sets how many positions they may be moved apart (or transposed). There is one word between `quick` and `fox`, so `slop` must be at least 1."
+    sources:
+      - https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-match-query-phrase
+  - id: elasticsearch-015
+    level: middle
+    type: multiple
+    text: "Застосунок індексує в `labels` довільні ключі користувачів (тисячі різних назв, динамічний мапінг за замовчуванням). Які твердження про вибух мапінгу (mapping explosion) правильні?"
+    text_en: "An application indexes arbitrary user keys into `labels` (thousands of distinct names, default dynamic mapping). Which statements about mapping explosion are correct?"
+    options:
+      - text: "Кожен новий ключ додає мапінг поля, а за типовим `index.mapping.total_fields.limit` 1000 індекс почне відхиляти документи"
+        text_en: "Each new key adds a field mapping, and with the default `index.mapping.total_fields.limit` of 1000 the index starts rejecting documents"
+        correct: true
+      - text: "Тип `flattened` відображає весь об'єкт одним полем, а пошук за ключами (`labels.k2`) при цьому лишається"
+        text_en: "The `flattened` type maps the whole object as one field, and searching by keys (`labels.k2`) is still possible"
+        correct: true
+      - text: "`dynamic: strict` відхиляє документи з полями, яких немає в мапінгу, тож нові ключі не можуть з'явитись неявно"
+        text_en: "`dynamic: strict` rejects documents with fields missing from the mapping, so new keys cannot appear implicitly"
+        correct: true
+      - text: "`dynamic: false` відхиляє документи з невідомими полями так само, як `strict`, і повертає помилку індексації"
+        text_en: "`dynamic: false` rejects documents with unknown fields just like `strict` and returns an indexing error"
+      - text: "Елементи мапінгу, які давно не використовуються, Elasticsearch сам прибирає з індексу під час злиття сегментів"
+        text_en: "Mapping entries that have not been used for a long time are removed from the index by Elasticsearch during segment merges"
+    explanation: "Мапінг зростає з кожним новим полем, тому для довільних ключів беруть `flattened` або `strict`. `dynamic: false` лише ігнорує нові поля: вони лишаються в `_source`, але не індексуються й за ними не шукають."
+    explanation_en: "The mapping grows with every new field, so arbitrary keys call for `flattened` or `strict`. `dynamic: false` only ignores new fields: they stay in `_source` but are not indexed and cannot be searched."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/mapping-limit
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/flattened
+      - https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dynamic
+  - id: elasticsearch-016
+    level: middle
+    type: multiple
+    text: "Які твердження про частковий запит `POST items/_update/1` з тілом `{ \"doc\": { \"k\": \"b\" } }` правильні (Elasticsearch 9.5)?"
+    text_en: "Which statements about the partial request `POST items/_update/1` with the body `{ \"doc\": { \"k\": \"b\" } }` are correct (Elasticsearch 9.5)?"
+    options:
+      - text: "Вміст `doc` зливається з наявним `_source`, а документ після цього індексується цілком як нова версія"
+        text_en: "`doc` is merged into the existing `_source`, and the document is then indexed as a whole as a new version"
+        correct: true
+      - text: "Якщо `k` уже дорівнює `b`, відповідь буде `noop`, а версія документа не зросте"
+        text_en: "If `k` already equals `b`, the response is `noop` and the document version does not grow"
+        correct: true
+      - text: "Для відсутнього документа запит поверне 404, якщо не задано `upsert` або `doc_as_upsert`"
+        text_en: "For a missing document the request returns 404 unless `upsert` or `doc_as_upsert` is set"
+        correct: true
+      - text: "Оновлюється лише змінений терм в інвертованому індексі, інші поля документа не переіндексуються"
+        text_en: "Only the changed term in the inverted index is updated, and other fields of the document are not reindexed"
+      - text: "Запит працює навіть тоді, коли поле `_source` вимкнено, бо дані беруться з інвертованого індексу"
+        text_en: "The request works even when the `_source` field is disabled, because data is taken from the inverted index"
+    explanation: "Update API лише економить мережевий обхід: документ усе одно переіндексується повністю, бо сегменти Lucene незмінні. Саме тому API потребує увімкненого `_source`. Незмінне значення визначається як `noop` (`detect_noop` типово `true`)."
+    explanation_en: "The update API only saves a network round trip: the document is still reindexed in full, because Lucene segments are immutable. That is why the API needs `_source` enabled. An unchanged value is detected as `noop` (`detect_noop` is `true` by default)."
+    sources:
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-update
+  - id: elasticsearch-017
+    level: senior
+    type: single
+    text: "Індекс створено з одним первинним шардом, і він виріс до 300 ГБ, тож потрібно 6 первинних шардів. Спроба `PUT my-index/_settings` зі `number_of_shards: 6` повертає помилку. Що правильно (Elasticsearch 9.5)?"
+    text_en: "An index was created with one primary shard and has grown to 300 GB, so 6 primary shards are needed. Trying `PUT my-index/_settings` with `number_of_shards: 6` returns an error. What is correct (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        PUT my-index/_settings
+        { "index": { "number_of_shards": 6 } }
+    options:
+      - text: "Число первинних шардів незмінне, бо від нього залежить маршрутизація документів; потрібен `_split` на read-only індексі або `_reindex` у новий"
+        text_en: "The primary shard count is fixed because document routing depends on it; use `_split` on a read-only index or `_reindex` into a new one"
+        correct: true
+      - text: "Помилку дає лише відкритий індекс: після `_close` команда `PUT _settings` змінить число шардів, а дані перерозподіляться самі"
+        text_en: "Only an open index gives the error: after `_close`, `PUT _settings` changes the shard count and data redistributes itself"
+      - text: "Додати п'ять реплік командою `number_of_replicas: 5`: репліки стануть повноцінними первинними шардами й прийматимуть запис"
+        text_en: "Add five replicas with `number_of_replicas: 5`: replicas become full primary shards and will accept writes"
+      - text: "Виконати `_shrink` до 6 шардів: ця команда перерозподіляє дані між будь-якою кількістю нових шардів"
+        text_en: "Run `_shrink` to 6 shards: this command redistributes data across any number of new shards"
+    explanation: "Шард документа визначається як `hash(_routing) % number_of_shards`, тому зміна кількості шардів перемішала б усі документи. `_split` створює новий індекс із кратною кількістю шардів (тут 1 → 6) і вимагає read-only джерела, `_shrink` лише зменшує кількість, а репліки не приймають запис."
+    explanation_en: "A document shard is computed as `hash(_routing) % number_of_shards`, so changing the shard count would reshuffle all documents. `_split` creates a new index with a multiple of the shards (here 1 to 6) and needs a read-only source, `_shrink` only reduces the count, and replicas do not accept writes."
+    sources:
+      - https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-indices-split
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/index-modules
+  - id: elasticsearch-018
+    level: senior
+    type: single
+    text: "Кластер із трьох data-вузлів щодня створює 30 нових індексів по 3 первинні шарди й 1 репліці, і кожен індекс важить близько 100 МБ. Через рік шардів десятки тисяч, пошуки повільні, heap майже повний, зміни кластера тривають довго. Що робити?"
+    text_en: "A cluster of three data nodes creates 30 new indices every day with 3 primary shards and 1 replica each, and every index weighs about 100 MB. After a year there are tens of thousands of shards, searches are slow, heap is nearly full and cluster changes take long. What should you do?"
+    options:
+      - text: "Укрупнити індекси: rollover/ILM за розміром, мало первинних шардів, орієнтир 10–50 ГБ на шард; дрібні злити через `_reindex`"
+        text_en: "Make indices larger: size-based rollover/ILM, few primary shards, a target of 10–50 GB per shard; merge small ones with `_reindex`"
+        correct: true
+      - text: "Підняти `cluster.max_shards_per_node`: тоді ліміт зніметься, а накладні витрати heap на кожен шард зменшаться пропорційно кількості вузлів"
+        text_en: "Raise `cluster.max_shards_per_node`: then the limit is lifted and the heap overhead of each shard shrinks in proportion to the node count"
+      - text: "Додати по дві репліки до кожного індексу: більше копій розподілить навантаження пошуку на всі шарди рівномірніше й прискорить зміни стану"
+        text_en: "Add two more replicas to every index: more copies spread the search load across all shards more evenly and speed up state changes"
+      - text: "Збільшити кількість первинних шардів у нових індексах до 10, щоб кожен вузол обробляв менше документів за запит і менше тримав у heap"
+        text_en: "Raise the number of primary shards in new indices to 10, so each node handles fewer documents per request and holds less in heap"
+    explanation: "Кожен шард — окремий індекс Lucene з постійними витратами пам'яті та роботи координатора. Тисячі малих шардів гірші за кілька великих, тому лікують укрупненням індексів. Підняття ліміту чи додавання шардів і реплік лише збільшує проблему."
+    explanation_en: "Every shard is a separate Lucene index with a fixed memory and coordination cost. Thousands of small shards are worse than a few large ones, so the cure is making indices larger. Raising the limit or adding shards and replicas only makes the problem worse."
+    sources:
+      - https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards
+  - id: elasticsearch-019
+    level: senior
+    type: single
+    text: "Експорт показує користувачеві 50 000 результатів сторінками, а між запитами в індекс надходять нові документи. Сторінки не повинні ні дублюватися, ні губити документи. Що вибрати (Elasticsearch 9.5)?"
+    text_en: "An export shows the user 50,000 results page by page, while new documents keep arriving in the index between requests. Pages must neither repeat nor lose documents. What should you choose (Elasticsearch 9.5)?"
+    options:
+      - text: "Відкрити PIT і гортати через `search_after` із тай-брейкером у `sort`: PIT фіксує стан індексу, тож сторінки узгоджені"
+        text_en: "Open a PIT and page with `search_after` and a tiebreaker in `sort`: the PIT freezes the index state, so pages stay consistent"
+        correct: true
+      - text: "Піднімати `from` і `size` до 50 000 після збільшення `index.max_result_window`: кожен запит бачить свіжий індекс, тож дублікатів не буде"
+        text_en: "Raise `from` and `size` up to 50,000 after increasing `index.max_result_window`: each request sees the fresh index, so there are no duplicates"
+      - text: "Відкривати `scroll` на кожен клік користувача: Elastic рекомендує його саме для глибокого посторінкового перегляду в реальному часі"
+        text_en: "Open a `scroll` on every user click: Elastic recommends it exactly for real-time deep pagination"
+      - text: "Використати `search_after` без PIT за значеннями сортування: refresh між запитами не змінює порядок результатів"
+        text_en: "Use `search_after` without a PIT on sort values: a refresh between requests does not change the order of results"
+    explanation: "`from + size` обмежено 10 000 і воно дороге за глибини. Без PIT refresh між запитами може змінити порядок, а нові документи зсунуть сторінки. PIT зберігає знімок індексу, а `_shard_doc` у сортуванні розв'язує рівні значення. `scroll` Elastic для глибокої пагінації вже не рекомендує."
+    explanation_en: "`from + size` is limited to 10,000 and is expensive when deep. Without a PIT, a refresh between requests can change the order, and new documents shift the pages. A PIT keeps an index snapshot, and `_shard_doc` in the sort breaks ties. Elastic no longer recommends `scroll` for deep pagination."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results
+  - id: elasticsearch-020
+    level: senior
+    type: multiple
+    text: "Індекс має 3 первинні шарди й велику кількість унікальних значень `author`. Які твердження про агрегацію `terms` по цьому полю правильні?"
+    text_en: "An index has 3 primary shards and many unique `author` values. Which statements about a `terms` aggregation on this field are correct?"
+    options:
+      - text: "Кожен шард віддає координатору лише власні топ-`shard_size` термів, тому підсумкові `doc_count` можуть бути наближеними"
+        text_en: "Each shard returns only its own top `shard_size` terms to the coordinator, so the final `doc_count` values can be approximate"
+        correct: true
+      - text: "Якщо `sum_other_doc_count` більше 0, частину термів було відкинуто, бо вони не вмістились у `size` чи `shard_size`"
+        text_en: "If `sum_other_doc_count` is greater than 0, some terms were dropped because they did not fit into `size` or `shard_size`"
+        correct: true
+      - text: "Збільшення `shard_size` підвищує точність вибору топових термів, але коштує пам'яті й мережевого трафіку"
+        text_en: "Increasing `shard_size` improves the accuracy of the top-term selection, but costs memory and network traffic"
+        correct: true
+      - text: "Агрегація завжди точна, бо кожен шард повертає координатору всі свої терми, а координатор лише об'єднує їх"
+        text_en: "The aggregation is always exact, because every shard returns all its terms and the coordinator only merges them"
+      - text: "`sum_other_doc_count` показує кількість унікальних термів, які не потрапили у відповідь, а не кількість документів"
+        text_en: "`sum_other_doc_count` shows the number of unique terms that did not make it into the response, not a document count"
+    explanation: "`terms` кожного шарда повертає обмежений топ, тому термін, що розкиданий між шардами, може втратити частину лічильника. `sum_other_doc_count` рахує документи (не терміни) поза відібраними кошиками, а `shard_size` типово дорівнює `size * 1.5 + 10`."
+    explanation_en: "Each shard of a `terms` aggregation returns a limited top, so a term spread across shards can lose part of its count. `sum_other_doc_count` counts documents (not terms) outside the selected buckets, and `shard_size` defaults to `size * 1.5 + 10`."
+    sources:
+      - https://www.elastic.co/docs/reference/aggregations/search-aggregations-bucket-terms-aggregation
+  - id: elasticsearch-021
+    level: senior
+    type: single
+    text: "Два воркери зменшують залишок товару: кожен читає документ, віднімає одиницю й записує назад. Обидва отримали `_seq_no: 10` і `_primary_term: 1`, воркер A записав першим. Що станеться з записом воркера B і що йому робити (Elasticsearch 9.5)?"
+    text_en: "Two workers decrease a stock level: each reads the document, subtracts one and writes it back. Both received `_seq_no: 10` and `_primary_term: 1`, and worker A wrote first. What happens to worker B's write and what should B do (Elasticsearch 9.5)?"
+    code:
+      lang: json
+      source: |
+        GET stock/_doc/7
+
+        PUT stock/_doc/7?if_seq_no=10&if_primary_term=1
+        { "sku": "pen", "qty": 41 }
+    options:
+      - text: "Буде 409 `version_conflict_engine_exception`, бо документ уже змінено; B перечитує документ, перераховує й повторює запис"
+        text_en: "409 `version_conflict_engine_exception`, because the document has changed; B re-reads it, recalculates and retries"
+        correct: true
+      - text: "Запис B успішний і перезапише зміну A: останній запис завжди виграє, а `if_seq_no` використовують лише для журналу змін"
+        text_en: "B's write succeeds and overwrites A's change: the last write always wins, and `if_seq_no` is used only for logging"
+      - text: "Elasticsearch зіллє зміни A і B на рівні полів, тож залишок буде 40, а повторювати запис не потрібно"
+        text_en: "Elasticsearch merges A's and B's changes at field level, so the stock will be 40 and no retry is needed"
+      - text: "Elasticsearch поверне 400, бо `if_seq_no` дозволений лише разом із параметром `version` і зовнішнім версіонуванням"
+        text_en: "Elasticsearch returns 400, because `if_seq_no` is allowed only together with `version` and external versioning"
+    explanation: "Умова `if_seq_no` та `if_primary_term` — оптимістичне блокування: запис виконується, лише якщо документ не змінювався після читання. Інакше буде 409, і клієнт повторює цикл читання й запису. Зовнішнє версіонування для цього не потрібне."
+    explanation_en: "`if_seq_no` and `if_primary_term` form optimistic locking: the write runs only if the document has not changed since it was read. Otherwise the result is 409 and the client repeats the read-write cycle. External versioning is not needed for this."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/rest-apis/optimistic-concurrency-control
+  - id: elasticsearch-022
+    level: senior
+    type: multiple
+    text: "На індексі з типовими налаштуваннями (`index.translog.durability: request`) вузол аварійно вимкнувся одразу після підтвердженої відповіді на запис, до наступного refresh. Які твердження правильні?"
+    text_en: "On an index with default settings (`index.translog.durability: request`) the node lost power right after an acknowledged write response, before the next refresh. Which statements are correct?"
+    options:
+      - text: "Підтверджену операцію не втрачено: до відповіді її записано у translog і виконано `fsync`, тож після відновлення її відтворять"
+        text_en: "The acknowledged operation is not lost: before the response it was written to the translog and `fsync` was performed, so it is replayed after recovery"
+        correct: true
+      - text: "Refresh робить новий сегмент видимим для пошуку, але записує його лише в кеш файлової системи, а не на диск"
+        text_en: "A refresh makes the new segment visible to search but writes it only to the filesystem cache, not to disk"
+        correct: true
+      - text: "Flush виконує Lucene commit і починає нове покоління translog, завдяки чому translog не розростається"
+        text_en: "A flush performs a Lucene commit and starts a new translog generation, which keeps the translog from growing"
+        correct: true
+      - text: "Операцію втрачено, бо без refresh дані лежать лише в пам'яті, а `fsync` на диск виконує саме refresh"
+        text_en: "The operation is lost, because without a refresh the data lives only in memory, and it is the refresh that performs `fsync` to disk"
+      - text: "Втрату приховує реплікація: з `durability: request` Elasticsearch не пише на диск, а покладається на репліки"
+        text_en: "Replication hides the loss: with `durability: request` Elasticsearch does not write to disk and relies on replicas"
+    explanation: "Durability забезпечує translog, а не refresh: за типового `request` відповідь надходить після `fsync` на primary і всіх призначених репліках. Refresh відповідає за видимість для пошуку, flush (Lucene commit) дає постійну точку й дозволяє обрізати translog."
+    explanation_en: "Durability comes from the translog, not from a refresh: with the default `request`, the response arrives after an `fsync` on the primary and every assigned replica. Refresh controls search visibility, while flush (a Lucene commit) creates a durable point and lets the translog be trimmed."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/translog
+      - https://www.elastic.co/docs/manage-data/data-store/near-real-time-search
+  - id: elasticsearch-023
+    level: senior
+    type: single
+    text: "Кластер має лише два master-eligible вузли (і кілька data-вузлів без ролі master). Обраний master раптово падає. Що відбувається і що потрібно змінити в топології (Elasticsearch 9.5)?"
+    text_en: "A cluster has only two master-eligible nodes (and several data nodes without the master role). The elected master suddenly crashes. What happens and what must change in the topology (Elasticsearch 9.5)?"
+    options:
+      - text: "Вузол, що лишився, не має більшості голосів, тож master не обирається, доки перший не повернеться; потрібні щонайменше три master-eligible"
+        text_en: "The remaining node has no majority of votes, so no master is elected until the first one returns; at least three master-eligible nodes are needed"
+        correct: true
+      - text: "Вузол, що лишився, одразу стає master, бо вирішує сам; ризик лише в тому, що старий master після повернення створить власний кластер"
+        text_en: "The remaining node becomes master at once on its own; the only risk is that the old master creates its own cluster after returning"
+      - text: "Data-вузли самі проводять вибори між собою й призначають master, тому кластер лишається повністю доступним для змін"
+        text_en: "Data nodes run an election among themselves and appoint a master, so the cluster stays fully available for changes"
+      - text: "Master призначає лічильник `minimum_master_nodes`, який потрібно поставити в 1, щоб одиничний вузол міг обрати себе"
+        text_en: "The master is appointed by the `minimum_master_nodes` counter, which must be set to 1 so a single node can elect itself"
+    explanation: "Кластер працює, лише поки доступно більше половини вузлів голосування. За двох master-eligible вузлів відмова будь-якого з них зупиняє вибори, тож потрібен третій, а розщеплення мозку Elasticsearch запобігає кворумом."
+    explanation_en: "The cluster works only while more than half of the voting nodes are available. With two master-eligible nodes, the failure of either stops elections, so a third is needed, and Elasticsearch prevents split brain through quorum."
+    sources:
+      - https://www.elastic.co/docs/deploy-manage/distributed-architecture/discovery-cluster-formation/modules-discovery-quorums
+  - id: elasticsearch-024
+    level: senior
+    type: single
+    text: "В індексі з одним шардом лежать три документи, і виконується запит `match` по `t` зі словом `elasticsearch`. Яким буде порядок результатів за `_score` (BM25, типові параметри)?"
+    text_en: "An index with one shard holds three documents, and a `match` query on `t` for the word `elasticsearch` runs. What is the result order by `_score` (BM25, default parameters)?"
+    code:
+      lang: json
+      source: |
+        PUT docs/_doc/1
+        { "t": "elasticsearch" }
+
+        PUT docs/_doc/2
+        { "t": "elasticsearch is a distributed search and analytics engine for many kinds of data" }
+
+        PUT docs/_doc/3
+        { "t": "elasticsearch elasticsearch elasticsearch is a distributed search and analytics engine for many kinds of data" }
+    options:
+      - text: "1, 3, 2: у короткому полі одна згадка важить більше, а після частоти слова приріст оцінки насичується і не втричі більший"
+        text_en: "1, 3, 2: in a short field one mention weighs more, and the score gain from term frequency saturates and is not triple"
+        correct: true
+      - text: "3, 1, 2: документ із найбільшою кількістю згадок слова завжди першим, бо оцінка зростає пропорційно частоті терму"
+        text_en: "3, 1, 2: the document with the most mentions always comes first, because the score grows proportionally to term frequency"
+      - text: "3, 2, 1: порядок визначає довжина поля, тож найдовший текст має найвищу оцінку, а найкоротший найнижчу"
+        text_en: "3, 2, 1: field length decides the order, so the longest text has the highest score and the shortest the lowest"
+      - text: "1, 2, 3: оцінки однакові, тож порядок збігається з порядком індексації документів, а частота терму не рахується"
+        text_en: "1, 2, 3: the scores are equal, so the order matches document indexing order, and term frequency is not counted"
+    explanation: "BM25 нормалізує довжину поля й обмежує вплив частоти терму (насичення). Документ 1 має одну згадку в полі довжиною 1 слово, тому випереджає навіть документ 3 із трьома згадками серед довгого тексту. Документ 2 з однією згадкою в довгому полі найнижчий; `explain` показує складники `tf` і довжини поля."
+    explanation_en: "BM25 normalizes by field length and caps the effect of term frequency (saturation). Document 1 has one mention in a one-word field, so it beats even document 3 with three mentions in a long text. Document 2, with one mention in a long field, is lowest; `explain` shows the `tf` and field-length components."
+    sources:
+      - https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity
+      - https://www.elastic.co/docs/solutions/search/full-text/how-full-text-works

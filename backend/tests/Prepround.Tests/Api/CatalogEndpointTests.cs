@@ -38,6 +38,11 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         ("backend", "php", ["php-lang", "laravel", "symfony", "php-orm", "composer-psr", "phpunit", "sql", "nosql", "api-design", "architecture"]),
         ("backend", "sql", ["sql"]),
         ("backend", "nosql", ["nosql"]),
+        ("backend", "redis", ["redis"]),
+        ("backend", "mongodb", ["mongodb"]),
+        ("backend", "elasticsearch", ["elasticsearch"]),
+        ("backend", "dynamodb", ["dynamodb"]),
+        ("backend", "cosmosdb", ["cosmosdb"]),
         ("backend", "architecture", ["architecture"]),
         ("backend", "messaging", ["messaging"]),
         ("backend", "api-design", ["api-design"]),
@@ -88,7 +93,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         Assert.Equal(".NET (C#)", Str(stacks[0].Stack, "title"));
 
         var topics = field["topics"]!.AsArray().Select(topic => topic!.AsObject()).ToList();
-        Assert.Equal(61, topics.Count);
+        Assert.Equal(66, topics.Count);
         Assert.All(topics, topic => Assert.Equal(["id", "title", "description", "questionCounts", "icon"], Names(topic)));
         var titles = topics.Select(topic => Str(topic, "title")).ToList();
         Assert.Equal(titles.Order(StringComparer.InvariantCulture), titles);
@@ -238,7 +243,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         var (_, body) = await GetCatalogAsync(db);
 
         var topicIds = Field(body)["topics"]!.AsArray().Select(topic => Str(topic!.AsObject(), "id")).ToList();
-        Assert.Equal(60, topicIds.Count);
+        Assert.Equal(65, topicIds.Count);
         Assert.DoesNotContain("azure", topicIds);
         var dotnet = Stack(body, "dotnet")["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()).ToList();
         Assert.Equal(Spec41[0].TopicIds.Where(id => id != "azure"), dotnet);

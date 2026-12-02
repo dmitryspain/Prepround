@@ -1,0 +1,596 @@
+id: cosmosdb
+title: Cosmos DB
+title_en: Cosmos DB
+description: Партиціювання, RU, узгодженість, індексація, change feed, мультирегіон.
+description_en: Partitioning, RUs, consistency, indexing, change feed, multi-region.
+icon: orbit
+questions:
+  - id: cosmosdb-001
+    level: junior
+    type: single
+    text: Що таке одиниця запиту (RU) в Azure Cosmos DB for NoSQL?
+    text_en: What is a request unit (RU) in Azure Cosmos DB for NoSQL?
+    options:
+      - text: Нормалізована міра вартості операції, що поєднує CPU, IOPS і пам'ять; пропускну здатність задають в RU за секунду
+        text_en: A normalized cost measure for an operation that combines CPU, IOPS and memory; throughput is set in RUs per second
+        correct: true
+      - text: Лічильник запитів до контейнера, у якому будь-яка операція коштує рівно 1 RU незалежно від розміру й складності
+        text_en: A counter of requests to the container in which every operation costs exactly 1 RU regardless of size and complexity
+      - text: Одиниця місця на диску, яку виділено контейнеру; 1 RU відповідає 1 ГБ даних, що зберігаються в ньому
+        text_en: A unit of disk space allocated to a container; 1 RU corresponds to 1 GB of data stored in it
+      - text: Кількість реплік регіону, що обслуговують читання; більше RU означає більше копій тих самих даних
+        text_en: The number of replicas in a region that serve reads; more RUs means more copies of the same data
+    explanation: >
+      RU — абстрактна «валюта» вартості: операції різної складності (запис, point read, запит) вимірюються в одній шкалі, що враховує CPU, IOPS і пам'ять. Вартість залежить від розміру елемента, індексації й складності запиту, тому однакової ціни в 1 RU немає.
+    explanation_en: >
+      An RU is an abstract cost currency: operations of different complexity (write, point read, query) are measured on one scale that accounts for CPU, IOPS and memory. The cost depends on item size, indexing and query complexity, so there is no flat 1 RU price.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/request-units
+  - id: cosmosdb-002
+    level: junior
+    type: single
+    text: Контейнер створено з ключем партиції `/tenantId`. Що станеться під час створення другого елемента, коли перший уже збережено?
+    text_en: A container is created with the partition key `/tenantId`. What happens when the second item is created after the first is already stored?
+    code:
+      lang: json
+      source: |
+        // item 1 (already stored)
+        { "id": "1", "tenantId": "acme", "name": "Anna" }
+        // item 2 (being created)
+        { "id": "1", "tenantId": "globex", "name": "Ivan" }
+    options:
+      - text: Вставка успішна, бо `id` має бути унікальним лише в межах однієї логічної партиції, а значення `tenantId` різні
+        text_en: The insert succeeds because `id` only has to be unique within one logical partition and the `tenantId` values differ
+        correct: true
+      - text: Cosmos DB повертає `409 Conflict`, бо `id` має бути унікальним в усьому контейнері незалежно від ключа партиції
+        text_en: Cosmos DB returns `409 Conflict` because `id` must be unique across the whole container regardless of the partition key
+      - text: Другий елемент замінює перший, бо створення за наявного `id` завжди працює як upsert
+        text_en: The second item replaces the first because creating with an existing `id` always works as an upsert
+      - text: Вставка успішна лише тоді, коли в контейнері вимкнено індексацію, бо індекс вимагає глобально унікального `id`
+        text_en: The insert succeeds only if indexing is turned off in the container, because the index requires a globally unique `id`
+    explanation: >
+      Елемент ідентифікує пара «ключ партиції + `id`», а не `id` сам по собі. Тут ключі різні, тож це два різні елементи. Конфлікт `409` виник би лише для того самого `id` у тій самій логічній партиції.
+    explanation_en: >
+      An item is identified by the pair of partition key and `id`, not by `id` alone. The keys differ here, so these are two different items. A `409` conflict would appear only for the same `id` in the same logical partition.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview#logical-partitions
+  - id: cosmosdb-003
+    level: junior
+    type: multiple
+    text: Які твердження про ключ партиції контейнера в Cosmos DB for NoSQL правильні?
+    text_en: Which statements about a container's partition key in Cosmos DB for NoSQL are correct?
+    options:
+      - text: Усі елементи з однаковим значенням ключа потрапляють в одну логічну партицію
+        text_en: All items that carry the same key value always land in the same logical partition
+        correct: true
+      - text: Ключ із великою кількістю різних значень розподіляє дані й навантаження між партиціями рівномірніше
+        text_en: A key with many distinct values spreads both data and load across the partitions more evenly
+        correct: true
+      - text: Значення ключа партиції має бути унікальним для кожного елемента контейнера, як первинний ключ
+        text_en: The partition key value must be unique for every item in the container, like a primary key
+      - text: Запит без ключа партиції в умові `WHERE` завжди відхиляється, тож ключ потрібно вказувати в кожному запиті
+        text_en: A query without the partition key in its `WHERE` clause is always rejected, so the key must be given in every query
+    explanation: >
+      Логічна партиція — це всі елементи з одним значенням ключа; різноманітність значень і дає рівномірний розподіл. Ключ не мусить бути унікальним (унікальна лише пара з `id`), а запити без нього допустимі, лише виконуються як cross-partition.
+    explanation_en: >
+      A logical partition is all items sharing one key value, and a variety of values is what gives an even spread. The key does not have to be unique (only the pair with `id` is), and queries without it are allowed but run cross-partition.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview
+  - id: cosmosdb-004
+    level: junior
+    type: multiple
+    text: Які твердження про системні властивості `_etag` і `_ts` елемента правильні?
+    text_en: Which statements about the system properties `_etag` and `_ts` of an item are correct?
+    code:
+      lang: json
+      source: |
+        {
+          "id": "1",
+          "pk": "a",
+          "_etag": "\"0000a1b2-0000-0100-0000-6560a1b20000\"",
+          "_ts": 1764662400
+        }
+    options:
+      - text: "`_etag` генерує система, і він змінюється після оновлення елемента, тож годиться для оптимістичної конкурентності"
+        text_en: "`_etag` is generated by the system and changes on update, so it is suited to optimistic concurrency"
+        correct: true
+      - text: "`_ts` показує час останнього оновлення, його встановлює система"
+        text_en: "`_ts` shows when the item was last updated, and the system sets it"
+        correct: true
+      - text: "`_ts` зберігає час створення елемента й не змінюється після жодних наступних оновлень чи замін"
+        text_en: "`_ts` stores the item's creation time and does not change on any later updates or replaces"
+      - text: "`_etag` задає клієнт під час запису, щоб позначити версію документа за власною схемою нумерації"
+        text_en: "`_etag` is set by the client on write to label the document version with its own numbering scheme"
+    explanation: >
+      Обидві властивості системні: `_etag` оновлюється зі зміною елемента, а `_ts` відображає останню модифікацію, а не створення. Клієнт їх не задає, а лише читає й передає `_etag` в умові `If-Match`.
+    explanation_en: >
+      Both properties are system-generated: `_etag` changes when the item changes, and `_ts` reflects the last modification, not creation. The client does not set them; it only reads `_etag` and passes it in an `If-Match` condition.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/resource-model#properties-of-an-item
+  - id: cosmosdb-005
+    level: junior
+    type: single
+    text: Новий прототип API має рідкісний, непередбачуваний трафік із довгими періодами без запитів. Який режим пропускної здатності Cosmos DB найкраще пасує?
+    text_en: A new prototype API has sparse, unpredictable traffic with long idle periods. Which Cosmos DB throughput mode fits best?
+    options:
+      - text: Serverless, де платять за фактично спожиті RU та сховище, без резервування RU/s
+        text_en: Serverless, where you pay for the RUs actually consumed plus storage, with no reserved RU/s
+        correct: true
+      - text: Provisioned throughput із ручними 10 000 RU/s, бо резерв забезпечує швидкість і знижує ціну в простої
+        text_en: Provisioned throughput with a manual 10,000 RU/s, because the reserve secures speed and lowers the price when idle
+      - text: Autoscale із високим максимумом, бо плата береться лише за RU, спожиті в конкретну мить, без мінімуму
+        text_en: Autoscale with a high maximum, because only the RUs consumed at a given moment are billed, with no minimum
+      - text: Provisioned throughput на рівні бази з однаковою часткою RU/s для кожного контейнера, бо це безкоштовна частина тарифу
+        text_en: Database-level provisioned throughput with an equal share of RU/s per container, because that part of the plan is free
+    explanation: >
+      Serverless розрахований на нерегулярний трафік і довгі простої: резерву немає, тож у тишу не платять за невикористане. За provisioned і autoscale RU/s (або принаймні їхня частина) тарифікуються незалежно від того, чи були запити.
+    explanation_en: >
+      Serverless targets intermittent traffic and long idle times: nothing is reserved, so you do not pay for unused capacity during quiet periods. With provisioned and autoscale, RU/s (or at least part of them) are billed whether or not requests arrive.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/serverless
+  - id: cosmosdb-006
+    level: junior
+    type: single
+    text: Яку гарантію в межах однієї клієнтської сесії дає рівень узгодженості Session?
+    text_en: What guarantee does the Session consistency level give within a single client session?
+    options:
+      - text: Читання бачить власні записи цієї сесії, а послідовні читання не повертаються до старішого стану
+        text_en: Reads see the session's own writes, and consecutive reads never go back to an older state
+        correct: true
+      - text: Лінеаризовність, за якої будь-який клієнт у будь-якому регіоні завжди читає останній підтверджений запис
+        text_en: Linearizability, where any client in any region always reads the latest committed write
+      - text: Відставання читання від запису не більше за заданий інтервал у версіях або секундах для всіх клієнтів
+        text_en: Read lag behind the write bounded by a set interval of versions or seconds for all clients
+      - text: Сесія може не бачити власних записів, але читачі різних сесій завжди бачать записи в одному порядку
+        text_en: A session may not see its own writes, but readers in different sessions always see writes in the same order
+    explanation: >
+      Session — це «read your writes» і монотонні читання в межах сесії клієнта. Лінеаризовність дає лише Strong, а обмежене відставання в версіях чи часі — Bounded staleness.
+    explanation_en: >
+      Session means read-your-writes and monotonic reads within a client session. Only Strong provides linearizability, and bounded lag in versions or time is Bounded staleness.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels#session-consistency
+  - id: cosmosdb-007
+    level: junior
+    type: single
+    text: Для контейнера не налаштовували TTL. Що буде з елементом нижче приблизно через годину?
+    text_en: No TTL was configured on the container. What happens to the item below after about an hour?
+    code:
+      lang: json
+      source: |
+        // container: no default TTL configured
+        { "id": "tmp-1", "pk": "a", "ttl": 60 }
+    options:
+      - text: Елемент лишиться, бо без TTL на рівні контейнера значення `ttl` елемента не діє
+        text_en: The item stays, because without TTL at the container level the item's `ttl` has no effect
+        correct: true
+      - text: Елемент буде видалено приблизно через 60 секунд після останнього оновлення, бо TTL елемента працює самостійно
+        text_en: The item is deleted about 60 seconds after its last update, because an item's TTL works on its own
+      - text: Запис відхилять помилкою, бо властивість `ttl` без налаштованого `defaultTtl` недопустима
+        text_en: The write is rejected with an error because a `ttl` property without a configured `defaultTtl` is invalid
+      - text: Елемент буде видалено через 60 хвилин, бо `ttl` на елементі задається в хвилинах
+        text_en: The item is deleted after 60 minutes, because an item's `ttl` is specified in minutes
+    explanation: >
+      TTL вмикається значенням на контейнері (`-1` або число секунд). Поки його немає, `ttl` елемента ні на що не впливає, а запис просто зберігається як звичайна властивість.
+    explanation_en: >
+      TTL is switched on by a value on the container (`-1` or a number of seconds). Until it exists, an item's `ttl` has no effect and is simply stored as an ordinary property.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/time-to-live
+  - id: cosmosdb-008
+    level: junior
+    type: single
+    text: Застосунок знає `id` і ключ партиції замовлення (`customerId`). Як у Cosmos DB for NoSQL прочитати цей елемент найдешевше за RU?
+    text_en: The application knows an order's `id` and partition key (`customerId`). How do you read this item at the lowest RU cost in Cosmos DB for NoSQL?
+    code:
+      lang: sql
+      source: |
+        SELECT * FROM c
+        WHERE c.id = "order-42" AND c.customerId = "c-7"
+    options:
+      - text: "Point read (читання за `id` і значенням ключа партиції): такі читання коштують менше RU, ніж запити"
+        text_en: "A point read (read by `id` and partition key value): such reads cost fewer RUs than queries"
+        correct: true
+      - text: "Запит із коду вище: Cosmos DB сама перетворює його на point read, тож вартість однакова"
+        text_en: "The query shown above: Cosmos DB turns it into a point read on its own, so the cost is the same"
+      - text: Запит `SELECT * FROM c` з подальшим відбором потрібного елемента на клієнті, бо повний перегляд читає з кешу
+        text_en: The query `SELECT * FROM c` with client-side filtering, because a full scan reads from the cache
+      - text: Запит лише за `id` без ключа партиції, бо `id` є унікальним ідентифікатором усього контейнера
+        text_en: A query by `id` alone without the partition key, because `id` uniquely identifies an item across the container
+    explanation: >
+      Point read напряму звертається до елемента за парою «`id` + ключ партиції» і коштує приблизно 1 RU для елемента близько 1 КБ. Запит навіть із тими самими умовами проходить через обробку запиту й коштує більше.
+    explanation_en: >
+      A point read goes straight to the item by the pair of `id` and partition key and costs about 1 RU for an item of roughly 1 KB. A query, even with the same conditions, goes through query processing and costs more.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/request-units
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/optimize-cost-reads-writes
+  - id: cosmosdb-009
+    level: middle
+    type: single
+    text: Контейнер має ключ партиції `/customerId` і багато фізичних партицій. Що відбувається під час виконання запиту без фільтра за `customerId`?
+    text_en: A container has the partition key `/customerId` and many physical partitions. What happens when the query runs without a filter on `customerId`?
+    code:
+      lang: sql
+      source: |
+        SELECT * FROM c WHERE c.status = "new"
+    options:
+      - text: Запит розсилається на всі партиції (fan-out), тож вартість у RU зростає разом з їхньою кількістю
+        text_en: The query fans out to all partitions, so its RU cost grows with the number of partitions
+        correct: true
+      - text: Cosmos DB відхиляє запит помилкою 400, доки в `WHERE` не з'явиться ключ партиції
+        text_en: Cosmos DB rejects the query with a 400 error until the partition key appears in the `WHERE` clause
+      - text: Запит іде на одну випадкову партицію, тому результат неповний, але вартість мінімальна
+        text_en: The query goes to one random partition, so the result is incomplete but the cost is minimal
+      - text: Запит виконується через глобальний вторинний індекс і зачіпає одну партицію, тож вартість від кількості партицій не залежить
+        text_en: The query runs through a global secondary index and touches one partition, so its cost does not depend on the partition count
+    explanation: >
+      Без ключа партиції в умові Cosmos DB мусить опитати всі фізичні партиції й злити результати. Запит коректний і повний, але дорожчий; зі збільшенням числа партицій вартість росте, тому часті запити варто прив'язувати до ключа.
+    explanation_en: >
+      Without the partition key in the filter, Cosmos DB has to query every physical partition and merge the results. The query is valid and complete but more expensive, and the cost grows with the partition count, so frequent queries should include the key.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview#choose-a-partition-key
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/query/pagination
+  - id: cosmosdb-010
+    level: middle
+    type: multiple
+    text: Які твердження про відповідь 429 (Request rate too large) у Cosmos DB правильні?
+    text_en: Which statements about the 429 (Request rate too large) response in Cosmos DB are correct?
+    options:
+      - text: Вона означає, що запити перевищили наявний бюджет RU/s, а заголовок `x-ms-retry-after-ms` підказує, скільки чекати
+        text_en: It means requests exceeded the available RU/s budget, and the `x-ms-retry-after-ms` header hints how long to wait
+        correct: true
+      - text: SDK типово самі повторюють такі запити, тож 429 можна бачити в метриках, не помічаючи їх у застосунку
+        text_en: The SDKs retry such requests on their own by default, so 429s can show in metrics without being visible in the application
+        correct: true
+      - text: Операцію, що отримала 429, уже виконано частково, тому повторювати її не можна, щоб не продублювати запис
+        text_en: An operation that received 429 has already been partly executed, so it must not be retried or the write would be duplicated
+      - text: Вона означає, що елемент перевищив максимальний розмір, і лише збільшення RU/s це виправляє
+        text_en: It means the item exceeded the maximum size, and only raising RU/s fixes it
+    explanation: >
+      429 — це тротлінг: сервер відхиляє запит до виконання й у заголовку радить паузу, а SDK за замовчуванням повторює запит сам. Тому повтор безпечний, а за постійних 429 збільшують RU/s або оптимізують запити й ключ.
+    explanation_en: >
+      429 is throttling: the server rejects the request before executing it and suggests a pause in a header, and the SDK retries by default. A retry is therefore safe, and with persistent 429s you raise RU/s or optimize queries and the key.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/conceptual-resilient-sdk-applications
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/performance-tips-dotnet-sdk-v3
+  - id: cosmosdb-011
+    level: middle
+    type: single
+    text: "Два клієнти прочитали той самий елемент із `_etag` `\"A\"`. Спершу перший замінив елемент з умовою `If-Match: \"A\"`, потім другий зробив заміну з тією самою умовою. Що отримає другий?"
+    text_en: "Two clients read the same item with `_etag` `\"A\"`. The first replaced the item with the condition `If-Match: \"A\"`, then the second did a replace with the same condition. What does the second one get?"
+    options:
+      - text: "`412 Precondition Failed`: `_etag` елемента вже змінився, тож треба перечитати елемент і повторити зміну"
+        text_en: "`412 Precondition Failed`: the item's `_etag` has already changed, so it must re-read the item and redo the change"
+        correct: true
+      - text: "`409 Conflict`, бо елемент із таким `id` уже існує, а `If-Match` лише перевіряє формат ETag"
+        text_en: "`409 Conflict`, because an item with that `id` already exists and `If-Match` only checks the ETag format"
+      - text: Успіх, бо остання заміна перемагає, а `If-Match` порівнює лише розмір елемента
+        text_en: Success, because the last replace wins and `If-Match` compares only the size of the item
+      - text: "`404 Not Found`, бо система видаляє попередню версію елемента одразу після першої заміни"
+        text_en: "`404 Not Found`, because the system deletes the previous version of the item right after the first replace"
+    explanation: >
+      `If-Match` із `_etag` — оптимістична конкурентність: запис проходить, лише якщо елемент не змінювався. Після першої заміни `_etag` інший, тож умова не виконується й сервер повертає 412.
+    explanation_en: >
+      `If-Match` with `_etag` is optimistic concurrency: the write goes through only if the item has not changed. After the first replace the `_etag` is different, so the condition fails and the server returns 412.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/database-transactions-optimistic-concurrency#optimistic-concurrency-control
+  - id: cosmosdb-012
+    level: middle
+    type: multiple
+    text: Які твердження про індексну політику контейнера Cosmos DB for NoSQL правильні?
+    text_en: Which statements about the indexing policy of a Cosmos DB for NoSQL container are correct?
+    code:
+      lang: json
+      source: |
+        {
+          "indexingMode": "consistent",
+          "includedPaths": [ { "path": "/*" } ],
+          "excludedPaths": [ { "path": "/payload/*" } ]
+        }
+    options:
+      - text: Виключення шляхів, за якими не шукають, зменшує затримку й вартість операцій запису
+        text_en: Excluding paths that are never queried lowers the latency and the RU cost of write operations
+        correct: true
+      - text: "`ORDER BY` за двома й більше властивостями потребує складеного (composite) індексу з тим самим порядком шляхів"
+        text_en: "`ORDER BY` on two or more properties needs a composite index whose paths follow the same order"
+        correct: true
+      - text: "`ORDER BY` за однією властивістю теж вимагає складеного індексу, інакше запит завершується помилкою"
+        text_en: "`ORDER BY` on a single property also requires a composite index, otherwise the query fails with an error"
+      - text: Індексну політику задають лише під час створення контейнера, а зміна потребує відтворення контейнера
+        text_en: The indexing policy is set only when the container is created, and changing it requires recreating the container
+    explanation: >
+      Кожен проіндексований шлях коштує RU на запис, тому зайві шляхи виключають. Сортування за кількома властивостями потребує composite-індексу, а за однією вистачає звичайного діапазонного. Політику можна змінювати в наявному контейнері, а індекс перебудовується у фоні.
+    explanation_en: >
+      Every indexed path costs RUs on write, so unneeded paths are excluded. Sorting on several properties needs a composite index, while a single property is served by the ordinary range index. The policy can be changed on an existing container and the index is rebuilt in the background.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/index-policy
+  - id: cosmosdb-013
+    level: middle
+    type: single
+    text: Потрібно збільшити лічильник `views` в елементі на 1, не читаючи документ і не пересилаючи його цілком. Що застосувати в Cosmos DB for NoSQL?
+    text_en: You need to increase the `views` counter in an item by 1 without reading the document or sending it back in full. What do you use in Cosmos DB for NoSQL?
+    code:
+      lang: json
+      source: |
+        { "id": "post-1", "authorId": "a-9", "views": 41, "title": "Hello" }
+    options:
+      - text: Partial document update (Patch) з операцією `incr` для шляху `/views`, і сервер змінює лише це поле
+        text_en: A partial document update (Patch) with the `incr` operation on path `/views`, so the server changes only that field
+        correct: true
+      - text: Replace із цілим документом, бо Patch уміє лише додавати нові поля й не змінює наявні
+        text_en: A full-document Replace, because Patch can only add new fields and never changes existing ones
+      - text: Запит `UPDATE c SET c.views = c.views + 1`, бо SQL-мова Cosmos DB підтримує оператор `UPDATE`
+        text_en: A query `UPDATE c SET c.views = c.views + 1`, because the Cosmos DB SQL language supports the `UPDATE` statement
+      - text: "Upsert з документом `{ \"views\": 1 }`, після чого Cosmos DB сама додасть значення до наявного поля"
+        text_en: "An upsert with the document `{ \"views\": 1 }`, after which Cosmos DB adds the value to the existing field on its own"
+    explanation: >
+      Partial document update надсилає лише операції (`set`, `incr`, `add`, `remove` тощо) і виконує їх на сервері без попереднього читання. SQL-мова запитів Cosmos DB призначена для читання й не має `UPDATE`, а upsert замінює документ цілком.
+    explanation_en: >
+      Partial document update sends only operations (`set`, `incr`, `add`, `remove` and so on) and runs them on the server with no prior read. The Cosmos DB SQL query language is for reading and has no `UPDATE`, and an upsert replaces the whole document.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/partial-document-update
+  - id: cosmosdb-014
+    level: middle
+    type: single
+    text: Контейнер має єдиний елемент (нижче). Скільки рядків поверне запит і що тут робить `JOIN`?
+    text_en: A container has a single item (below). How many rows does the query return and what does the `JOIN` do here?
+    code:
+      lang: sql
+      source: |
+        -- item: { "id": "p1", "sizes": [ {"label": "S"}, {"label": "M"}, {"label": "L"} ] }
+        SELECT p.id, s.label
+        FROM p
+        JOIN s IN p.sizes
+    options:
+      - text: 3 рядки, бо `JOIN` розгортає масив `sizes` цього елемента, даючи рядок на кожен розмір
+        text_en: 3 rows, because `JOIN` unrolls the `sizes` array of this item, producing one row per size
+        correct: true
+      - text: 1 рядок, бо `JOIN` приєднує елемент до іншого контейнера й повертає один зведений результат
+        text_en: 1 row, because `JOIN` attaches the item to another container and returns one combined result
+      - text: 0 рядків, бо `JOIN` без ключа партиції в умові не підтримується для запитів до масивів
+        text_en: 0 rows, because `JOIN` without the partition key in the condition is not supported for array queries
+      - text: 9 рядків, бо `JOIN` будує декартів добуток кожного розміру з кожним іншим розміром
+        text_en: 9 rows, because `JOIN` builds a Cartesian product of every size with every other size
+    explanation: >
+      У Cosmos DB `JOIN` працює всередині одного елемента: це самоз'єднання з його масивом, що дає по рядку на кожен елемент масиву. З'єднання між документами чи контейнерами запити не підтримують, тому дані моделюють із розрахунком на це.
+    explanation_en: >
+      In Cosmos DB, `JOIN` works inside a single item: it is a self-join with its array that yields one row per array element. Queries do not support joins across documents or containers, so data is modeled with that in mind.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/query/join
+  - id: cosmosdb-015
+    level: middle
+    type: single
+    text: Запит із `MaxItemCount = 100` повернув сторінку з 12 елементів і непорожній continuation token. Що це означає і що робити?
+    text_en: A query with `MaxItemCount = 100` returned a page of 12 items and a non-empty continuation token. What does it mean and what should you do?
+    options:
+      - text: Є ще результати, бо сторінка може бути меншою за максимум; запит повторюють із токеном, доки він не стане порожнім
+        text_en: There are more results, since a page can be smaller than the maximum; you repeat the query with the token until it becomes empty
+        correct: true
+      - text: Запит завершено, бо 12 елементів і є повним результатом, а токен лише ідентифікує сесію виконання
+        text_en: The query is complete, because the 12 items are the full result and the token merely identifies the execution session
+      - text: Сталася помилка, бо сторінка менша за `MaxItemCount` буває лише в разі пошкоджених даних у контейнері
+        text_en: An error occurred, because a page smaller than `MaxItemCount` only happens when the data in the container is corrupted
+      - text: Запит треба почати з нуля, бо токен можна використати лише після повного завершення попереднього запиту
+        text_en: The query must be started from scratch, because the token can only be used after the previous query has fully completed
+    explanation: >
+      `MaxItemCount` — верхня межа, а не гарантія розміру сторінки: через інші обмеження (наприклад, тротлінг) сторінка буває меншою або навіть порожньою. Непорожній continuation token означає, що результати ще є, і виконання продовжують із ним.
+    explanation_en: >
+      `MaxItemCount` is an upper bound, not a guaranteed page size: other limits (such as throttling) can make a page smaller or even empty. A non-empty continuation token means more results exist, and execution is resumed with it.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/query/pagination
+  - id: cosmosdb-016
+    level: middle
+    type: single
+    text: "У контейнері діє політика унікального ключа `/email`, а ключ партиції — `/tenantId`. Елемент `{ id: \"1\", tenantId: \"acme\", email: \"a@x.com\" }` уже збережено. Яку вставку буде відхилено?"
+    text_en: "The container has a unique key policy on `/email` and partition key `/tenantId`. The item `{ id: \"1\", tenantId: \"acme\", email: \"a@x.com\" }` is already stored. Which insert is rejected?"
+    code:
+      lang: json
+      source: |
+        {
+          "partitionKey": { "paths": ["/tenantId"], "kind": "Hash" },
+          "uniqueKeyPolicy": { "uniqueKeys": [ { "paths": ["/email"] } ] }
+        }
+    options:
+      - text: "`{ id: \"2\", tenantId: \"acme\", email: \"a@x.com\" }`: той самий `email` у тій самій логічній партиції"
+        text_en: "`{ id: \"2\", tenantId: \"acme\", email: \"a@x.com\" }`: the same `email` in the same logical partition"
+        correct: true
+      - text: "`{ id: \"2\", tenantId: \"globex\", email: \"a@x.com\" }`: той самий `email` в іншому тенанті, бо унікальність діє на весь контейнер"
+        text_en: "`{ id: \"2\", tenantId: \"globex\", email: \"a@x.com\" }`: the same `email` in another tenant, because uniqueness applies to the whole container"
+      - text: "`{ id: \"2\", tenantId: \"acme\", email: \"b@x.com\" }`: інший `email` у тому самому тенанті, бо ключ допускає один елемент на партицію"
+        text_en: "`{ id: \"2\", tenantId: \"acme\", email: \"b@x.com\" }`: a different `email` in the same tenant, because the key allows one item per partition"
+      - text: "`{ id: \"1\", tenantId: \"globex\", email: \"c@x.com\" }`: той самий `id` в іншому тенанті, бо `id` мусить бути унікальним у контейнері"
+        text_en: "`{ id: \"1\", tenantId: \"globex\", email: \"c@x.com\" }`: the same `id` in another tenant, because `id` must be unique in the container"
+    explanation: >
+      Унікальний ключ діє в межах логічної партиції: однакові `email` у різних тенантах дозволені, а дублікат у межах `acme` — ні. Така політика задається лише під час створення контейнера.
+    explanation_en: >
+      A unique key is scoped to a logical partition: the same `email` is allowed in different tenants, but a duplicate within `acme` is not. Such a policy can only be defined when the container is created.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/unique-keys
+  - id: cosmosdb-017
+    level: senior
+    type: single
+    text: Контейнер має 30 000 RU/s на трьох фізичних партиціях, дані й навантаження розподілені рівномірно. RU/s піднімають до 45 000, і Cosmos DB розбиває дві з трьох партицій, так що їх стає п'ять. Що правильно про результат?
+    text_en: A container has 30,000 RU/s over three physical partitions, with data and load spread evenly. RU/s are raised to 45,000, and Cosmos DB splits two of the three partitions so that there are five. What is correct about the result?
+    options:
+      - text: Кожна з п'яти партицій отримує по 9 000 RU/s, тож нерозбита партиція має вдвічі більше даних, ніж кожна з дочірніх, за тієї самої частки RU/s
+        text_en: Each of the five partitions gets 9,000 RU/s, so the unsplit partition holds twice the data of each child partition for the same RU/s share
+        correct: true
+      - text: Дві дочірні пари ділять по 10 000 RU/s своїх батьків, а нерозбита партиція лишається на 10 000 RU/s, тож розподіл пропорційний даним
+        text_en: Each child pair splits the 10,000 RU/s of its parent, and the unsplit partition stays at 10,000 RU/s, so the distribution follows the data
+      - text: Cosmos DB розподіляє RU/s між партиціями пропорційно обсягу даних, тож нерозбита партиція отримує найбільшу частку
+        text_en: Cosmos DB divides RU/s among partitions in proportion to data volume, so the unsplit partition receives the largest share
+      - text: Нові 15 000 RU/s діють лише на дві розбиті партиції, а нерозбита зберігає свої 10 000 RU/s без змін
+        text_en: The new 15,000 RU/s apply only to the two split partitions, and the unsplit one keeps its 10,000 RU/s unchanged
+    explanation: >
+      Пропускна здатність контейнера ділиться порівну між усіма фізичними партиціями: 45 000 / 5 = 9 000 RU/s кожній. Розбиття ділить дані батьківської партиції навпіл, а не RU/s окремо, тому нерозбита партиція має вдвічі більше даних за тієї самої частки RU/s.
+    explanation_en: >
+      The container's throughput is divided evenly among all physical partitions: 45,000 / 5 = 9,000 RU/s each. A split halves the parent partition's data, not its RU/s separately, so the unsplit partition holds twice the data for the same RU/s share.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/scaling-provisioned-throughput-best-practices
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/partitioning-overview
+  - id: cosmosdb-018
+    level: senior
+    type: single
+    text: SaaS використовує ключ `/tenantId`, а кілька великих тенантів наближаються до 20 ГБ однієї логічної партиції. Запити майже завжди містять `tenantId`, часто й `userId`. Що обрати?
+    text_en: A SaaS app uses the key `/tenantId`, and a few large tenants are approaching the 20 GB limit of a logical partition. Queries almost always include `tenantId` and often `userId`. What should you choose?
+    code:
+      lang: json
+      source: |
+        { "id": "orders", "partitionKey": { "paths": ["/tenantId"], "kind": "Hash" } }
+    options:
+      - text: "Ієрархічні ключі `/tenantId`, `/userId`: тенант виходить за 20 ГБ, а запити за `tenantId` йдуть лише на потрібні партиції"
+        text_en: "Hierarchical keys `/tenantId`, `/userId`: a tenant can exceed 20 GB, and queries by `tenantId` reach only the relevant partitions"
+        correct: true
+      - text: Збільшити RU/s контейнера, бо ліміт розміру логічної партиції зростає разом із виділеною пропускною здатністю контейнера
+        text_en: Increase the container's RU/s, because the logical partition size limit grows along with the provisioned throughput
+      - text: Перейти на ключ `/id`, бо запити за `tenantId` лишаться такими ж дешевими, а логічні партиції стануть значно меншими
+        text_en: Switch to the key `/id`, because queries by `tenantId` will stay just as cheap while the partitions get smaller
+      - text: Увімкнути TTL на всіх елементах, бо видалення старих даних автоматично вмикає розбиття логічної партиції на дві
+        text_en: Enable TTL on all items, because deleting old data triggers automatic splitting of the logical partition
+    explanation: >
+      Ієрархічні ключі розбивають значення на рівні, тож префікс (`tenantId`) може перевищити 20 ГБ, а запити за префіксом маршрутизуються лише до частини фізичних партицій. Ключ `/id` вилив би запити тенанта у fan-out, а ліміт 20 ГБ від RU/s не залежить.
+    explanation_en: >
+      Hierarchical keys split the value into levels, so a prefix (`tenantId`) can exceed 20 GB, and prefix queries are routed to only some physical partitions. A key of `/id` would turn tenant queries into fan-outs, and the 20 GB limit does not depend on RU/s.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/hierarchical-partition-keys
+  - id: cosmosdb-019
+    level: senior
+    type: single
+    text: Делегат change feed processor отримав пакет зі 100 змін, записав у зовнішню БД 60 і впав із винятком, не завершившись. Що станеться, коли processor створить новий потік обробки?
+    text_en: A change feed processor delegate received a batch of 100 changes, wrote 60 of them to an external database and crashed with an exception before finishing. What happens when the processor starts a new processing thread?
+    options:
+      - text: Той самий пакет знову піде в делегат із останньої збереженої в lease позиції, тож обробка має бути ідемпотентною
+        text_en: The same batch is sent to the delegate again from the last position stored in the lease, so processing must be idempotent
+        correct: true
+      - text: Пакет буде пропущено, бо позицію записано ще до виклику делегата, і далі прийдуть лише нові зміни
+        text_en: The batch is skipped, because the position was saved before the delegate was called, and only newer changes will arrive
+      - text: Надійдуть лише 40 необроблених змін, бо processor запам'ятовує, скільки елементів делегат устиг обробити
+        text_en: Only the 40 unprocessed changes arrive, because the processor remembers how many items the delegate managed to process
+      - text: Стрічку зміненого буде прочитано з початку контейнера, бо lease втрачається разом зі збійним потоком
+        text_en: The change feed is read again from the start of the container, because the lease is lost together with the failed thread
+    explanation: >
+      Позицію в lease container зберігають лише після успішної обробки пакета, тож після збою пакет доставляється повторно: гарантія — at-least-once. Тому побічні ефекти (запис у зовнішню БД) мають бути ідемпотентними, а не залежати від «рівно одного» виклику.
+    explanation_en: >
+      The position in the lease container is saved only after a batch is processed successfully, so after a failure the batch is redelivered: the guarantee is at-least-once. Side effects (the external write) must therefore be idempotent rather than rely on exactly one call.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/change-feed-processor
+  - id: cosmosdb-020
+    level: senior
+    type: multiple
+    text: Які твердження про change feed у режимі latest version правильні?
+    text_en: Which statements about the change feed in latest version mode are correct?
+    options:
+      - text: Порядок змін гарантовано в межах одного значення ключа партиції, а між різними значеннями він не визначений
+        text_en: The order of changes is guaranteed within one partition key value and is not defined across different values
+        correct: true
+      - text: Якщо елемент створили й оновили до читання, у стрічці з'явиться лише його остання версія
+        text_en: If an item was created and then updated before the read, only its latest version appears in the feed
+        correct: true
+      - text: Зміни одного transactional batch мають однаковий час модифікації, тож їхній порядок усередині пакета не гарантований
+        text_en: Changes from one transactional batch share the same modification time, so their order within the batch is not guaranteed
+        correct: true
+      - text: Порядок змін гарантований глобально для всього контейнера, незалежно від значення ключа партиції
+        text_en: The order of changes is guaranteed globally for the whole container, regardless of the partition key value
+      - text: Видалення елемента потрапляє в стрічку окремим записом, тож споживач бачить, що документ зник
+        text_en: Deleting an item appears in the feed as a separate record, so the consumer sees that the document is gone
+    explanation: >
+      Latest version показує лише останній стан змінених елементів: проміжні версії зливаються, а видалення не фіксується. Порядок гарантовано тільки в межах значення ключа партиції, а в межах transactional batch час спільний, тож порядок усередині не визначений.
+    explanation_en: >
+      Latest version shows only the final state of changed items: intermediate versions collapse and deletes are not captured. Order is guaranteed only within a partition key value, and within a transactional batch the time is shared, so the order inside it is undefined.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/change-feed
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/change-feed-modes
+  - id: cosmosdb-021
+    level: senior
+    type: single
+    text: Акаунт має регіон запису на сході США й другий регіон у Західній Європі, типовий рівень — Session. Його перемикають на Strong. Що змінюється?
+    text_en: An account has a write region in East US and a second region in West Europe, with Session as the default level. It is switched to Strong. What changes?
+    options:
+      - text: Записи реплікуються синхронно, тож затримка запису зростає з відстанню, а читання коштують близько вдвічі більше RU
+        text_en: Writes replicate synchronously, so write latency grows with distance, and reads cost about twice as many RUs
+        correct: true
+      - text: Лише затримка читань у віддаленому регіоні зростає, а записи й вартість у RU лишаються такими самими, як за Session
+        text_en: Only read latency in the remote region grows, while writes and RU cost stay exactly the same as under Session
+      - text: Затримка записів не змінюється, бо Strong діє тільки на читання, а вартість читань стає вдвічі меншою
+        text_en: Write latency does not change, because Strong affects only reads, and read cost becomes half as large
+      - text: Регіони перестають реплікувати дані між собою, і кожен регіон працює як незалежна копія
+        text_en: The regions stop replicating data between themselves, and each region works as an independent copy
+    explanation: >
+      За Strong запис підтверджується після синхронної реплікації між регіонами акаунта, тому затримка запису залежить від відстані між ними. Читання за Strong і Bounded staleness коштують приблизно вдвічі більше RU, ніж за слабших рівнів.
+    explanation_en: >
+      Under Strong, a write is acknowledged after synchronous replication across the account's regions, so write latency depends on the distance between them. Reads under Strong and Bounded staleness cost roughly twice as many RUs as under weaker levels.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/optimize-cost-reads-writes
+  - id: cosmosdb-022
+    level: senior
+    type: multiple
+    text: Які твердження про акаунт Cosmos DB for NoSQL із кількома регіонами запису правильні?
+    text_en: Which statements about a Cosmos DB for NoSQL account with multiple write regions are correct?
+    options:
+      - text: Політика розв'язання конфліктів за замовчуванням — last write wins за системною міткою `_ts`
+        text_en: The default conflict resolution policy is last write wins based on the system `_ts` timestamp
+        correct: true
+      - text: Для last write wins в API for NoSQL можна вказати власну числову властивість як шлях розв'язання
+        text_en: For last write wins in the API for NoSQL you can specify your own numeric property as the resolution path
+        correct: true
+      - text: Такий акаунт не може використовувати рівень узгодженості Strong
+        text_en: Such an account cannot use the Strong consistency level
+        correct: true
+      - text: За політики last write wins конфлікти потрапляють у conflicts feed, де їх розв'язує застосунок
+        text_en: With the last write wins policy, conflicts land in the conflicts feed where the application resolves them
+      - text: Конфлікти виникають лише тоді, коли два записи одного елемента надходять в одному регіоні
+        text_en: Conflicts occur only when two writes to the same item arrive in the same region
+    explanation: >
+      LWW типово порівнює `_ts`, а в API for NoSQL замість нього можна вказати власну числову властивість. Strong із кількома регіонами запису несумісний. У conflicts feed попадають лише конфлікти, які не вдалося розв'язати за політикою custom, а самі конфлікти виникають між регіонами.
+    explanation_en: >
+      LWW compares `_ts` by default, and in the API for NoSQL you can name your own numeric property instead. Strong is incompatible with multiple write regions. Only conflicts that a custom policy failed to resolve reach the conflicts feed, and conflicts themselves arise between regions.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/conflict-resolution-policies
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/consistency-levels#strong-consistency-and-multiple-write-regions
+  - id: cosmosdb-023
+    level: senior
+    type: single
+    text: "Сервіс має атомарно змінити два елементи: замовлення з ключем `c-7` і запис складу з ключем `w-3` (ключ партиції `/ownerId`). Що правильно?"
+    text_en: "A service must atomically change two items: an order with the key `c-7` and a stock record with the key `w-3` (partition key `/ownerId`). What is correct?"
+    code:
+      lang: json
+      source: |
+        { "id": "order-1", "ownerId": "c-7", "status": "paid" }
+        { "id": "stock-9", "ownerId": "w-3", "reserved": 5 }
+    options:
+      - text: Transactional batch діє лише в межах однієї логічної партиції, тож для двох різних ключів атомарності немає
+        text_en: A transactional batch works only within one logical partition, so there is no atomicity across two different keys
+        correct: true
+      - text: Transactional batch у контейнері охоплює будь-які ключі партицій і до 100 операцій, тож достатньо одного пакета на обидва елементи
+        text_en: A transactional batch in a container spans any partition keys with up to 100 operations, so a single batch is enough
+      - text: Bulk mode в SDK об'єднує паралельні операції в одну спільну транзакцію, тож обидва елементи оновляться разом або жоден
+        text_en: Bulk mode in the SDK combines parallel operations into one transaction, so both items are updated together
+      - text: Збережена процедура виконується атомарно на всіх партиціях контейнера одразу, тож змінює елементи будь-яких ключів
+        text_en: A stored procedure runs atomically across all partitions of the container, so it can change items with any keys
+    explanation: >
+      ACID-транзакції в Cosmos DB обмежені однією логічною партицією; transactional batch — це all-or-nothing у її межах (до 100 операцій). Bulk mode лише паралелізує незалежні запити, а збережена процедура теж виконується в одній партиції.
+    explanation_en: >
+      ACID transactions in Cosmos DB are limited to a single logical partition; a transactional batch is all-or-nothing within it (up to 100 operations). Bulk mode only parallelizes independent requests, and a stored procedure also runs within one partition.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/transactional-batch
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/database-transactions-optimistic-concurrency
+  - id: cosmosdb-024
+    level: senior
+    type: single
+    text: Stateless API у трьох інстансах за балансувальником, рівень Session. Інстанс A записав елемент, і наступне читання потрапило на інстанс B, який із власним клієнтом SDK прочитав стару версію. Що має зробити архітектура?
+    text_en: A stateless API runs as three instances behind a load balancer on the Session level. Instance A wrote an item, and the next read landed on instance B, which with its own SDK client read the old version. What should the architecture do?
+    options:
+      - text: Передати session token із відповіді запису в наступне читання, бо кожен клієнт SDK має власну сесію
+        text_en: Pass the session token from the write response into the next read, since every SDK client has its own session
+        correct: true
+      - text: Нічого не міняти, бо Session гарантує читання власних записів між усіма клієнтами акаунта в усіх регіонах
+        text_en: Nothing to change, because Session guarantees reading your own writes across all clients of the account in all regions
+      - text: Перемкнути акаунт на Eventual, бо за цього рівня кожне читання завжди повертає найновіший запис
+        text_en: Switch the account to Eventual, because at that level a read always returns the latest write
+      - text: Збільшити RU/s контейнера, бо стару версію повертає тротлінг запитів, а не відсутність токена сесії
+        text_en: Increase the container's RU/s, because the old version is returned by throttling and not by a missing session token
+    explanation: >
+      Session діє в межах клієнтської сесії, яку SDK відстежує сам, тому інший інстанс не знає про запис. Токен сесії, отриманий із відповіді запису, передають далі й вказують у читанні, щоб воно побачило цей запис.
+    explanation_en: >
+      Session applies within a client session that the SDK tracks itself, so another instance knows nothing about the write. The session token from the write response is passed on and set on the read so that it sees that write.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-manage-consistency#utilize-session-tokens

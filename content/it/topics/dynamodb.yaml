@@ -1,0 +1,652 @@
+id: dynamodb
+title: DynamoDB
+title_en: DynamoDB
+description: Ключі, індекси, ємність, умовні записи, транзакції, Streams.
+description_en: Keys, indexes, capacity, conditional writes, transactions, Streams.
+icon: amazondynamodb
+questions:
+  - id: dynamodb-001
+    level: junior
+    type: single
+    text: "Таблиця DynamoDB створена з таким описом ключа. Що він означає?"
+    text_en: "A DynamoDB table is created with the key definition below. What does it mean?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Orders",
+          "KeySchema": [
+            { "AttributeName": "customerId", "KeyType": "HASH" },
+            { "AttributeName": "orderId", "KeyType": "RANGE" }
+          ]
+        }
+    options:
+      - text: "Один клієнт може мати багато замовлень: унікальною має бути лише пара `customerId` + `orderId`"
+        text_en: "One customer can have many orders: only the pair `customerId` + `orderId` must be unique"
+        correct: true
+      - text: "Значення `customerId` має бути унікальним у всій таблиці, тож в одного клієнта лишається єдине замовлення, а `orderId` лише впорядковує елементи"
+        text_en: "`customerId` must be unique across the whole table, so each customer keeps a single order, and `orderId` only orders the items"
+      - text: "Значення `orderId` має бути унікальним у всій таблиці, а `customerId` використовується лише для фільтрації"
+        text_en: "`orderId` must be unique across the whole table, and `customerId` is used only for filtering"
+      - text: "Обидва атрибути стають окремими індексами, тож запит можна робити за будь-яким із них окремо"
+        text_en: "Both attributes become separate indexes, so you can query by either one on its own"
+    explanation: "Складений первинний ключ — це ключ партиції (`HASH`) плюс ключ сортування (`RANGE`). Елементи з однаковим ключем партиції дозволені, якщо відрізняється ключ сортування, а всередині партиції вони зберігаються впорядковано."
+    explanation_en: "A composite primary key is a partition key (`HASH`) plus a sort key (`RANGE`). Items may share a partition key as long as the sort key differs, and inside a partition they are stored in sort-key order."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html#HowItWorks.CoreComponents.PrimaryKey
+  - id: dynamodb-002
+    level: junior
+    type: multiple
+    text: "Що правильно про такий запит `Query` до таблиці з ключем партиції `customerId` і ключем сортування `orderId`? Оберіть усі правильні твердження."
+    text_en: "What is true about this `Query` on a table with partition key `customerId` and sort key `orderId`? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Orders",
+          "KeyConditionExpression": "customerId = :c AND orderId > :o",
+          "ExpressionAttributeValues": {
+            ":c": { "S": "c-17" },
+            ":o": { "S": "2026-01" }
+          }
+        }
+    options:
+      - text: "Запит читає лише елементи з `customerId = c-17`, а не всю таблицю"
+        text_en: "The query reads only items with `customerId = c-17`, not the whole table"
+        correct: true
+      - text: "Умова на `orderId` звужує вибірку всередині цієї партиції за ключем сортування"
+        text_en: "The `orderId` condition narrows the selection inside that partition by sort key"
+        correct: true
+      - text: "Елементи повертаються впорядкованими за значенням ключа сортування `orderId`"
+        text_en: "Items are returned ordered by the sort key value `orderId`"
+        correct: true
+      - text: "Умову на ключ партиції можна замінити нерівністю, наприклад `customerId > :c`"
+        text_en: "The partition key condition can be replaced with an inequality such as `customerId > :c`"
+      - text: "У `KeyConditionExpression` можна вказати й неключовий `status`"
+        text_en: "`KeyConditionExpression` may also name a non-key `status`"
+    explanation: "`Query` завжди прив'язаний до одного значення ключа партиції, яке задають лише рівністю. Умова на ключ сортування (`>`, `BETWEEN`, `begins_with`) обмежує діапазон у цій партиції, а результат повертається впорядкованим за ключем сортування. Неключові атрибути можна відсіювати лише через `FilterExpression`."
+    explanation_en: "`Query` is always tied to one partition key value, given by equality only. A sort key condition (`>`, `BETWEEN`, `begins_with`) limits the range inside that partition, and results come back ordered by the sort key. Non-key attributes can only be narrowed with `FilterExpression`."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Query.html
+  - id: dynamodb-003
+    level: junior
+    type: single
+    text: "Застосунок записав елемент (запис підтверджено) і одразу викликає `GetItem` без додаткових параметрів. Що гарантує DynamoDB?"
+    text_en: "An application wrote an item (the write was acknowledged) and immediately calls `GetItem` with no extra parameters. What does DynamoDB guarantee?"
+    options:
+      - text: "Відповідь може містити попередню версію, бо читання за замовчуванням зрештою узгоджене; `ConsistentRead: true` дає останній підтверджений запис"
+        text_en: "The response may hold the previous version, because reads are eventually consistent by default; `ConsistentRead: true` returns the latest acknowledged write"
+        correct: true
+      - text: "Відповідь завжди містить нову версію, бо `GetItem` за замовчуванням читає з лідера партиції, а `ConsistentRead` лише прискорює відповідь"
+        text_en: "The response always holds the new version, because `GetItem` reads from the partition leader by default and `ConsistentRead` only speeds the response up"
+      - text: "Відповідь завжди містить нову версію, якщо в таблиці немає жодного вторинного індексу, а інакше може бути застарілою"
+        text_en: "The response always holds the new version if the table has no secondary index, and may be stale otherwise"
+      - text: "Відповідь не гарантована взагалі: поки запис не реплікується в усі регіони, `GetItem` повертає помилку `ItemNotFound`"
+        text_en: "No response is guaranteed: until the write replicates to every Region, `GetItem` returns an `ItemNotFound` error"
+    explanation: "Eventually consistent read може повернути дані без щойно підтвердженого запису, а strongly consistent read повертає найновіші підтверджені дані. Strongly consistent читання коштує вдвічі більше, і воно недоступне для глобальних вторинних індексів."
+    explanation_en: "An eventually consistent read may miss a write that was just acknowledged, while a strongly consistent read returns the latest acknowledged data. Strongly consistent reads cost twice as much and are not available on global secondary indexes."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+  - id: dynamodb-004
+    level: junior
+    type: single
+    text: "У таблиці `Users` (ключ `userId`) уже є елемент `{ userId: \"u1\", name: \"Anna\", age: 20 }`. Що буде в елементі після такого `PutItem`?"
+    text_en: "The `Users` table (key `userId`) already holds `{ userId: \"u1\", name: \"Anna\", age: 20 }`. What does the item look like after this `PutItem`?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Users",
+          "Item": {
+            "userId": { "S": "u1" },
+            "name": { "S": "Anna B" }
+          }
+        }
+    options:
+      - text: "`{ userId: \"u1\", name: \"Anna B\" }`: елемент із тим самим ключем замінюється цілком, атрибут `age` зникає"
+        text_en: "`{ userId: \"u1\", name: \"Anna B\" }`: the item with the same key is replaced entirely, and `age` disappears"
+        correct: true
+      - text: "`{ userId: \"u1\", name: \"Anna B\", age: 20 }`: `PutItem` оновлює лише ті атрибути, які передано в запиті"
+        text_en: "`{ userId: \"u1\", name: \"Anna B\", age: 20 }`: `PutItem` updates only the attributes passed in the request"
+      - text: "`{ userId: \"u1\", name: \"Anna B\", age: null }`: відсутній атрибут записується як `NULL`"
+        text_en: "`{ userId: \"u1\", name: \"Anna B\", age: null }`: the missing attribute is written as `NULL`"
+      - text: "Помилка: елемент із таким ключем уже існує, тож для зміни потрібен `UpdateItem`"
+        text_en: "An error: an item with this key already exists, so `UpdateItem` is required to change it"
+    explanation: "`PutItem` створює елемент або повністю замінює наявний із тим самим первинним ключем. Щоб змінити лише частину атрибутів, використовують `UpdateItem`; щоб заборонити заміну, додають умову `attribute_not_exists`."
+    explanation_en: "`PutItem` creates an item or fully replaces an existing one with the same primary key. To change only some attributes, use `UpdateItem`; to forbid replacement, add an `attribute_not_exists` condition."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_PutItem.html
+  - id: dynamodb-005
+    level: junior
+    type: single
+    text: "Елемент мав вигляд `{ userId: \"u3\", hits: 5, tmp: \"t\", tags: {\"a\"} }`, де `tags` — набір рядків. Який вигляд він матиме після `UpdateItem`?"
+    text_en: "An item was `{ userId: \"u3\", hits: 5, tmp: \"t\", tags: {\"a\"} }`, where `tags` is a string set. What does it look like after this `UpdateItem`?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Users",
+          "Key": { "userId": { "S": "u3" } },
+          "UpdateExpression": "SET title = :t ADD hits :one, tags :b REMOVE tmp",
+          "ExpressionAttributeValues": {
+            ":t": { "S": "Hi" },
+            ":one": { "N": "1" },
+            ":b": { "SS": ["b"] }
+          }
+        }
+    options:
+      - text: "`{ userId: \"u3\", hits: 6, tags: {\"a\", \"b\"}, title: \"Hi\" }`: `tmp` видалено, число збільшено, набір доповнено"
+        text_en: "`{ userId: \"u3\", hits: 6, tags: {\"a\", \"b\"}, title: \"Hi\" }`: `tmp` removed, number incremented, set extended"
+        correct: true
+      - text: "`{ userId: \"u3\", hits: 1, tags: {\"b\"}, title: \"Hi\" }`: `ADD` записує передане значення замість додавання, тож лічильник скидається до 1"
+        text_en: "`{ userId: \"u3\", hits: 1, tags: {\"b\"}, title: \"Hi\" }`: `ADD` writes the passed value instead of adding, so the counter resets to 1"
+      - text: "`{ userId: \"u3\", hits: 6, tags: {\"b\"}, title: \"Hi\" }`: `ADD` для набору замінює його вміст новим набором"
+        text_en: "`{ userId: \"u3\", hits: 6, tags: {\"b\"}, title: \"Hi\" }`: `ADD` on a set replaces its contents with the new set"
+      - text: "Помилка: в одному виразі не можна поєднувати секції `SET`, `ADD` і `REMOVE`"
+        text_en: "An error: one expression cannot combine the `SET`, `ADD` and `REMOVE` clauses"
+    explanation: "Вираз може містити кілька секцій одночасно. `SET` задає значення, `REMOVE` видаляє атрибут, а `ADD` додає число до числового атрибута або елементи до набору (на відсутній атрибут `ADD` створює його з переданого значення)."
+    explanation_en: "An expression can contain several clauses at once. `SET` assigns a value, `REMOVE` deletes an attribute, and `ADD` adds a number to a numeric attribute or elements to a set (on a missing attribute `ADD` creates it from the given value)."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html
+  - id: dynamodb-006
+    level: junior
+    type: single
+    text: "Такий `UpdateItem` повертає `ValidationException` ще до зміни даних. Яка причина і як це виправити?"
+    text_en: "This `UpdateItem` returns a `ValidationException` before changing any data. What is the cause and how do you fix it?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Users",
+          "Key": { "userId": { "S": "u1" } },
+          "UpdateExpression": "SET name = :v",
+          "ExpressionAttributeValues": { ":v": { "S": "Anna" } }
+        }
+    options:
+      - text: "`name` є зарезервованим словом; у виразі беруть псевдонім `#n` і передають `\"ExpressionAttributeNames\": { \"#n\": \"name\" }`"
+        text_en: "`name` is a reserved word; use an alias `#n` in the expression and pass `\"ExpressionAttributeNames\": { \"#n\": \"name\" }`"
+        correct: true
+      - text: "Атрибута `name` ще немає в елементі, тому спершу його треба створити окремим `PutItem`, а потім викликати `UpdateItem` повторно"
+        text_en: "The `name` attribute does not exist in the item yet, so it must first be created with a separate `PutItem` before calling `UpdateItem`"
+      - text: "Імена атрибутів у виразі треба брати в подвійні лапки, як у SQL: `SET \"name\" = :v`, і тоді вираз пройде"
+        text_en: "Attribute names in the expression must be wrapped in double quotes, as in SQL: `SET \"name\" = :v`, and then it passes"
+      - text: "Значення `:v` має бути описане в `ExpressionAttributeNames`, а не в `ExpressionAttributeValues`"
+        text_en: "The `:v` value has to be declared in `ExpressionAttributeNames`, not in `ExpressionAttributeValues`"
+    explanation: "Імена на кшталт `name`, `status` чи `views` входять до списку зарезервованих слів DynamoDB і не можуть стояти у виразі напряму. Псевдонім із `#` підставляє справжнє ім'я через `ExpressionAttributeNames`, а `SET` сам створює відсутній атрибут."
+    explanation_en: "Names such as `name`, `status` or `views` are on the DynamoDB reserved word list and cannot appear in an expression directly. A `#` alias substitutes the real name through `ExpressionAttributeNames`, and `SET` creates a missing attribute on its own."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ExpressionAttributeNames.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ReservedWords.html
+  - id: dynamodb-007
+    level: junior
+    type: single
+    text: "`Query` до таблиці з тисячами замовлень клієнта повернув такий фрагмент відповіді. Як отримати решту результатів?"
+    text_en: "A `Query` on a table with thousands of a customer's orders returned the response fragment below. How do you get the remaining results?"
+    code:
+      lang: json
+      source: |
+        {
+          "Count": 342,
+          "LastEvaluatedKey": {
+            "customerId": { "S": "c-17" },
+            "orderId": { "S": "2026-03-14#9" }
+          }
+        }
+    options:
+      - text: "Повторити той самий `Query`, передавши цей ключ як `ExclusiveStartKey`, і так доки `LastEvaluatedKey` не зникне"
+        text_en: "Repeat the same `Query` passing this key as `ExclusiveStartKey`, until `LastEvaluatedKey` disappears"
+        correct: true
+      - text: "Нічого: `LastEvaluatedKey` позначає останній елемент таблиці, тож усі дані клієнта вже отримано"
+        text_en: "Nothing: `LastEvaluatedKey` marks the last item in the table, so all of the customer's data has been received"
+      - text: "Повторити запит із `Limit` більшим за 342: тоді сервер поверне всі решта елементи одним викликом без пагінації"
+        text_en: "Repeat the query with a `Limit` above 342: the server will then return all remaining items in one call, with no paging"
+      - text: "Повторити той самий запит без змін: сервер сам продовжить із місця, де зупинився минулого разу"
+        text_en: "Repeat the same query unchanged: the server resumes from where it stopped last time"
+    explanation: "Одна відповідь `Query` обмежена 1 МБ даних (або `Limit`). Якщо є `LastEvaluatedKey`, результат неповний, і його передають у наступний запит як `ExclusiveStartKey`. Збільшення `Limit` не обходить ліміт 1 МБ, а сервер не зберігає стан між запитами."
+    explanation_en: "One `Query` response is capped at 1 MB of data (or `Limit`). A present `LastEvaluatedKey` means the result is incomplete, and it is passed to the next request as `ExclusiveStartKey`. Raising `Limit` does not bypass the 1 MB cap, and the server keeps no state between requests."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html
+  - id: dynamodb-008
+    level: junior
+    type: single
+    text: "Профіль користувача зберігається одним елементом, у якому список подій зростає з кожним записом. Що станеться, коли розмір елемента перевищить 400 КБ?"
+    text_en: "A user profile is stored as one item whose event list grows with every write. What happens once the item exceeds 400 KB?"
+    options:
+      - text: "Запис відхиляється з `ValidationException`, тому ріст виносять в окремі елементи під тим самим ключем партиції"
+        text_en: "The write is rejected with a `ValidationException`, so growth is moved into separate items under the same partition key"
+        correct: true
+      - text: "DynamoDB автоматично розбиває елемент на кілька частин і зберігає їх у різних партиціях, а читання склеює їх назад"
+        text_en: "DynamoDB automatically splits the item into several parts and stores them in different partitions, stitching them back on read"
+      - text: "Запис проходить, але наступне читання повертає лише перші 400 КБ елемента, а решту даних відкидає"
+        text_en: "The write succeeds, but the next read returns only the first 400 KB of the item and drops the rest"
+      - text: "Елемент стискається на стороні сервісу, тож ліміт діє лише для несжатих даних, а стиснутий розмір не обмежений"
+        text_en: "The item is compressed by the service, so the limit applies only to uncompressed data and the compressed size is unbounded"
+    explanation: "Максимальний розмір елемента — 400 КБ, а запис більшого елемента завершується `ValidationException`. Рішення — перенести ріст в окремі елементи (наприклад, по одному на подію під спільним ключем партиції), стиснути значення на стороні клієнта або винести великі дані в S3."
+    explanation_en: "The maximum item size is 400 KB, and writing a larger item fails with a `ValidationException`. The fix is to move growth into separate items (for example one per event under a shared partition key), compress values on the client, or offload large data to S3."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html
+  - id: dynamodb-009
+    level: middle
+    type: single
+    text: "Адміністратор викликає такий `UpdateItem` для ключа `u-404`, якого в таблиці `Users` немає. Що станеться?"
+    text_en: "An administrator calls this `UpdateItem` for key `u-404`, which does not exist in the `Users` table. What happens?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Users",
+          "Key": { "userId": { "S": "u-404" } },
+          "UpdateExpression": "SET banned = :t",
+          "ExpressionAttributeValues": { ":t": { "BOOL": true } }
+        }
+    options:
+      - text: "Створиться новий елемент `{ userId: \"u-404\", banned: true }`; уникнути цього можна умовою `attribute_exists(userId)`"
+        text_en: "A new item `{ userId: \"u-404\", banned: true }` is created; a condition `attribute_exists(userId)` avoids that"
+        correct: true
+      - text: "Запит завершиться помилкою `ResourceNotFoundException`, бо `UpdateItem` змінює лише вже наявні в таблиці елементи"
+        text_en: "The request fails with `ResourceNotFoundException`, because `UpdateItem` only modifies items already present in the table"
+      - text: "Запит завершиться успішно, але нічого не запише: порожній результат збігу ключа просто пропускається"
+        text_en: "The request succeeds but writes nothing: an empty key match is simply skipped"
+      - text: "Створиться елемент лише з ключем `userId`, а атрибут `banned` буде проігноровано, доки елемент не з'явиться"
+        text_en: "An item with only the `userId` key is created, and `banned` is ignored until the item properly exists"
+    explanation: "`UpdateItem` працює як upsert: якщо елемента з таким ключем немає, його буде створено з атрибутами з виразу. Захиститися від випадкового створення можна умовою `attribute_exists` на ключовий атрибут, тоді запит завершиться `ConditionalCheckFailedException`."
+    explanation_en: "`UpdateItem` behaves like an upsert: if no item with that key exists, it is created with the attributes from the expression. A `attribute_exists` condition on the key attribute guards against accidental creation, and the request then fails with `ConditionalCheckFailedException`."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html
+  - id: dynamodb-010
+    level: middle
+    type: single
+    text: "Двоє клієнтів прочитали документ із `ver = 1` і незалежно викликають такий `UpdateItem` (клієнт A — `:body = \"A\"`, клієнт B — `:body = \"B\"`; `:v = 1`, `:nv = 2`). A встиг першим. Що відбудеться з B і що робити далі?"
+    text_en: "Two clients read a document with `ver = 1` and independently call the `UpdateItem` below (client A with `:body = \"A\"`, client B with `:body = \"B\"`; `:v = 1`, `:nv = 2`). A got there first. What happens to B and what should it do next?"
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Docs",
+          "Key": { "docId": { "S": "d1" } },
+          "UpdateExpression": "SET body = :body, ver = :nv",
+          "ConditionExpression": "ver = :v",
+          "ExpressionAttributeValues": {
+            ":body": { "S": "..." },
+            ":v": { "N": "1" },
+            ":nv": { "N": "2" }
+          }
+        }
+    options:
+      - text: "B отримає `ConditionalCheckFailedException`: йому слід перечитати документ, застосувати зміну до версії 2 і повторити"
+        text_en: "B gets a `ConditionalCheckFailedException`: it should reread the document, apply its change to version 2 and retry"
+        correct: true
+      - text: "B успішно перезапише `body`, бо `UpdateItem` атомарний на рівні елемента, а умова лише записується в журнал запиту й не блокує запис"
+        text_en: "B overwrites `body` successfully, because `UpdateItem` is atomic per item and the condition is only recorded in the request log and blocks nothing"
+      - text: "B дочекається завершення запису A (елемент блокується), а потім його умова перевіриться повторно"
+        text_en: "B waits until A's write completes (the item is locked), and then its condition is checked again"
+      - text: "B отримає `TransactionConflictException`, бо два записи одного елемента не можуть виконуватися одночасно"
+        text_en: "B gets a `TransactionConflictException`, because two writes to one item cannot run at the same time"
+    explanation: "Умова обчислюється атомарно разом із записом: після запису A значення `ver` уже 2, тож умова B хибна, зміна не застосовується, а сервіс повертає `ConditionalCheckFailedException`. Це оптимістичне блокування: втрати оновлення уникають повторною спробою зі свіжими даними."
+    explanation_en: "The condition is evaluated atomically together with the write: after A's write `ver` is already 2, so B's condition is false, the change is not applied, and the service returns `ConditionalCheckFailedException`. This is optimistic locking: a lost update is avoided by retrying with fresh data."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBMapper.OptimisticLocking.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html
+  - id: dynamodb-011
+    level: middle
+    type: single
+    text: "У provisioned-таблиці один `Query` повертає 10 елементів по 1 КБ із однієї партиції (разом 10 КБ) зі `ConsistentRead: true`. Скільки read capacity units він споживає?"
+    text_en: "On a provisioned table, one `Query` returns 10 items of 1 KB each from one partition (10 KB in total) with `ConsistentRead: true`. How many read capacity units does it consume?"
+    options:
+      - text: "3 RCU: для `Query` розміри всіх елементів підсумовують і округлюють до 4 КБ, тобто 10 КБ → 12 КБ"
+        text_en: "3 RCU: for `Query` the sizes of all items are summed and rounded up to 4 KB, so 10 KB → 12 KB"
+        correct: true
+      - text: "10 RCU: розмір кожного елемента окремо округлюється до 4 КБ, як у `BatchGetItem`"
+        text_en: "10 RCU: each item size is rounded up to 4 KB separately, as in `BatchGetItem`"
+      - text: "2.5 RCU: загальні 10 КБ діляться на 4 КБ без жодного округлення"
+        text_en: "2.5 RCU: the total of 10 KB is divided by 4 KB with no rounding at all"
+      - text: "6 RCU: strongly consistent читання коштує вдвічі більше, тож результат 3 RCU подвоюється"
+        text_en: "6 RCU: a strongly consistent read costs twice as much, so the 3 RCU result is doubled"
+    explanation: "Одна одиниця читання — це один strongly consistent read до 4 КБ. Для `Query` розмір усіх повернутих елементів підсумовується й округлюється до наступних 4 КБ, тому 10 КБ дають 12 КБ і 3 RCU. Окремі `GetItem`, а також `BatchGetItem` округлюють кожен елемент окремо; вдвічі дешевше лише eventually consistent читання."
+    explanation_en: "One read unit is one strongly consistent read of up to 4 KB. For `Query`, the size of all returned items is summed and rounded up to the next 4 KB, so 10 KB becomes 12 KB and 3 RCU. Separate `GetItem` calls and `BatchGetItem` round each item on its own; only eventually consistent reads cost half."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html
+  - id: dynamodb-012
+    level: middle
+    type: multiple
+    text: "Клієнт має 10 замовлень, і лише останнє з них зі `status = OPEN`. Що правильно про цей `Query`? Оберіть усі правильні твердження."
+    text_en: "A customer has 10 orders, and only the last one has `status = OPEN`. What is true about this `Query`? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "TableName": "Orders",
+          "KeyConditionExpression": "customerId = :c",
+          "FilterExpression": "#s = :open",
+          "ExpressionAttributeNames": { "#s": "status" },
+          "ExpressionAttributeValues": {
+            ":c": { "S": "c-17" },
+            ":open": { "S": "OPEN" }
+          },
+          "Limit": 5
+        }
+    options:
+      - text: "`Limit` рахує оцінені елементи до фільтра, тож відповідь може бути порожньою, але з `LastEvaluatedKey`"
+        text_en: "`Limit` counts evaluated items before the filter, so the response can be empty yet carry a `LastEvaluatedKey`"
+        correct: true
+      - text: "Читання оплачується за всі оцінені елементи, незалежно від того, скільки з них пройшло фільтр"
+        text_en: "Reads are charged for all evaluated items, regardless of how many of them pass the filter"
+        correct: true
+      - text: "Ключові атрибути не можна вказувати у `FilterExpression`, їм місце в `KeyConditionExpression`"
+        text_en: "Key attributes cannot appear in `FilterExpression`; they belong in `KeyConditionExpression`"
+        correct: true
+      - text: "Фільтр зменшує споживання read capacity, бо відкинуті фільтром елементи в оплату не потрапляють"
+        text_en: "The filter lowers read capacity consumption because items discarded by it are not charged"
+      - text: "`Limit: 5` гарантує, що відповідь міститиме 5 елементів зі `status = OPEN`, якщо стільки їх існує"
+        text_en: "`Limit: 5` guarantees up to 5 items with `status = OPEN` in the response, if they exist"
+    explanation: "`FilterExpression` застосовується вже після зчитування елементів за ключовою умовою, тому ємність витрачається на всі зчитані елементи. `Limit` обмежує кількість оцінених елементів ще до фільтра, тож перша сторінка тут може бути порожньою, і потрібно йти далі за `LastEvaluatedKey`. Якщо фільтр завжди відсіює більшість даних, краще змінити ключ або індекс."
+    explanation_en: "`FilterExpression` is applied after the items are read by the key condition, so capacity is spent on every item read. `Limit` caps the number of evaluated items before the filter, so the first page here can be empty and you must continue with `LastEvaluatedKey`. If a filter always discards most of the data, change the key or the index instead."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.FilterExpression.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Limit.html
+  - id: dynamodb-013
+    level: middle
+    type: single
+    text: "`BatchWriteItem` для 25 елементів повернув HTTP 200 з непорожнім `UnprocessedItems` (нижче). Як правильно діяти?"
+    text_en: "A `BatchWriteItem` for 25 items returned HTTP 200 with a non-empty `UnprocessedItems` (below). What is the right way to proceed?"
+    code:
+      lang: json
+      source: |
+        {
+          "UnprocessedItems": {
+            "Orders": [
+              { "PutRequest": { "Item": { "customerId": { "S": "c-1" }, "orderId": { "S": "o-8" } } } },
+              { "PutRequest": { "Item": { "customerId": { "S": "c-1" }, "orderId": { "S": "o-9" } } } }
+            ]
+          }
+        }
+    options:
+      - text: "Надіслати лише ці елементи окремим запитом і повторювати з експоненційною затримкою між спробами"
+        text_en: "Send only these items in a new request and retry with exponential backoff between attempts"
+        correct: true
+      - text: "Вважати всю партію відкоченою й повторити усі 25 елементів, бо `BatchWriteItem` атомарний"
+        text_en: "Treat the whole batch as rolled back and resend all 25 items, because `BatchWriteItem` is atomic"
+      - text: "Нічого не робити: `UnprocessedItems` лише інформує про елементи, які сервер дописує у фоні"
+        text_en: "Do nothing: `UnprocessedItems` is informational and lists items the server finishes in the background"
+      - text: "Виправити формат цих елементів: вони потрапили в `UnprocessedItems`, бо не пройшли перевірку схеми"
+        text_en: "Fix the format of these items: they landed in `UnprocessedItems` because they failed schema validation"
+    explanation: "`BatchWriteItem` не атомарний: окремі запити можуть виконатися, а інші повернутися в `UnprocessedItems` (наприклад, через обмеження пропускної здатності). Їх надсилають повторно окремим запитом, наростаючи паузу, а не повторюючи всю партію. Для атомарності потрібні транзакції."
+    explanation_en: "`BatchWriteItem` is not atomic: some requests may succeed while others come back in `UnprocessedItems` (for example because of throughput limits). Resend only those in a new request with growing delays rather than repeating the whole batch. Atomicity requires transactions."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html
+  - id: dynamodb-014
+    level: middle
+    type: multiple
+    text: "Для таблиці ввімкнено TTL на атрибуті `expiresAt`. Що правильно? Оберіть усі правильні твердження."
+    text_en: "TTL is enabled on a table using the `expiresAt` attribute. What is true? Select all that apply."
+    options:
+      - text: "Значення `expiresAt` має бути числом: часом у секундах від Unix epoch"
+        text_en: "The `expiresAt` value must be a number: a time in seconds since the Unix epoch"
+        correct: true
+      - text: "Елемент видаляється не миттєво після спливу терміну, і до видалення його ще можна оновити"
+        text_en: "An item is not deleted the instant it expires, and until it is removed it can still be updated"
+        correct: true
+      - text: "Автоматичне видалення за TTL не споживає write capacity таблиці"
+        text_en: "Automatic deletion through TTL does not consume the table's write capacity"
+        correct: true
+      - text: "Елемент гарантовано зникає протягом хвилини після моменту `expiresAt`"
+        text_en: "The item is guaranteed to disappear within a minute after the `expiresAt` moment"
+      - text: "Атрибут може бути рядком у форматі ISO 8601, наприклад `2026-12-31T00:00:00Z`"
+        text_en: "The attribute can be an ISO 8601 string such as `2026-12-31T00:00:00Z`"
+    explanation: "TTL читає лише числовий атрибут зі значенням у секундах від epoch, а видалення робить фоновий процес «зазвичай протягом кількох днів» після терміну; безкоштовно щодо write throughput. Через це застосунок, якому потрібна точність, сам відфільтровує протерміновані елементи в запитах."
+    explanation_en: "TTL reads only a numeric attribute holding epoch seconds, and a background process deletes items typically within a few days after the time passes, without consuming write throughput. An application that needs precision therefore filters expired items out of its own queries."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/howitworks-ttl.html
+  - id: dynamodb-015
+    level: middle
+    type: multiple
+    text: "Порівнюють локальний (LSI) і глобальний (GSI) вторинні індекси. Що правильно? Оберіть усі правильні твердження."
+    text_en: "A local secondary index (LSI) and a global secondary index (GSI) are being compared. What is true? Select all that apply."
+    options:
+      - text: "LSI можна створити лише під час створення таблиці, пізніше його не додати й не видалити"
+        text_en: "An LSI can only be created when the table is created and can be neither added nor deleted later"
+        correct: true
+      - text: "GSI можна додати до вже наявної таблиці з даними й видалити, коли він стане непотрібним"
+        text_en: "A GSI can be added to an already existing table with data and deleted when it is no longer needed"
+        correct: true
+      - text: "Читання з GSI можливе лише в режимі eventually consistent, strongly consistent недоступне"
+        text_en: "Reads from a GSI are possible only in eventually consistent mode; strongly consistent is unavailable"
+        correct: true
+      - text: "LSI має власний ключ партиції, відмінний від ключа таблиці, і розподіляє дані по інших партиціях"
+        text_en: "An LSI has its own partition key different from the table's and spreads data across other partitions"
+      - text: "GSI гарантує унікальність значень свого ключа, як і первинний ключ таблиці"
+        text_en: "A GSI enforces uniqueness of its key values, just like the table's primary key"
+    explanation: "LSI має той самий ключ партиції, що й таблиця, інший ключ сортування, і його задають лише під час створення таблиці. GSI має власні ключі, додається й видаляється будь-коли, але читання з нього не бувають strongly consistent, а його ключі не обов'язково унікальні."
+    explanation_en: "An LSI shares the table's partition key, has a different sort key, and is defined only at table creation. A GSI has its own keys and can be added or removed at any time, but reads from it are never strongly consistent and its keys need not be unique."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html
+  - id: dynamodb-016
+    level: middle
+    type: single
+    text: "У таблиці `Orders` мільйони завершених замовлень і кілька тисяч відкритих. Для відкритих замовлень застосунок записує атрибут `openSince` і видаляє його при закритті. Що міститиме такий GSI і що це дає?"
+    text_en: "The `Orders` table holds millions of closed orders and a few thousand open ones. For open orders the application writes an `openSince` attribute and removes it on close. What will this GSI contain and what does that give you?"
+    code:
+      lang: json
+      source: |
+        {
+          "IndexName": "open-orders",
+          "KeySchema": [
+            { "AttributeName": "customerId", "KeyType": "HASH" },
+            { "AttributeName": "openSince", "KeyType": "RANGE" }
+          ],
+          "Projection": { "ProjectionType": "ALL" }
+        }
+    options:
+      - text: "Лише елементи, у яких є `openSince`: індекс малий, а `Query` по ньому віддає тільки відкриті замовлення клієнта"
+        text_en: "Only items that have `openSince`: the index stays small, and a `Query` on it returns only that customer's open orders"
+        correct: true
+      - text: "Усі елементи таблиці: закриті замовлення потрапляють в індекс із порожнім `openSince` і стоять наприкінці"
+        text_en: "Every item of the table: closed orders enter the index with an empty `openSince` and sit at the end"
+      - text: "Лише відкриті замовлення, але запис закритого замовлення без `openSince` відхиляється, бо ключовий атрибут індексу обов'язковий"
+        text_en: "Only open orders, but writing a closed order without `openSince` is rejected, because the index key attribute is mandatory"
+      - text: "Усі елементи; атрибут `openSince` потрібен лише для сортування, тож `Query` по індексу бачить і закриті замовлення"
+        text_en: "All items; `openSince` is only used for sorting, so a `Query` on the index sees the closed orders as well"
+    explanation: "DynamoDB записує елемент в індекс лише тоді, коли в ньому є всі атрибути ключа цього індексу (sparse index). Видалення `openSince` при закритті прибирає елемент з індексу. Тому індекс залишається малим і дешевим для запитів про відкриті замовлення."
+    explanation_en: "DynamoDB writes an item to an index only when it has all of that index's key attributes (a sparse index). Removing `openSince` on close drops the item from the index, so the index stays small and cheap to query for open orders."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-indexes-general-sparse-indexes.html
+  - id: dynamodb-017
+    level: senior
+    type: single
+    text: "У таблиці з ключами `PK`/`SK` лежать елементи трьох типів (нижче; усього в клієнта c-17 їх набагато більше). Потрібно одним запитом отримати профіль клієнта й два його найновіших замовлення. Що правильно?"
+    text_en: "A table with `PK`/`SK` keys holds items of several types (below; customer c-17 has many more). You need the customer profile and the two latest orders in one request. What is right?"
+    code:
+      lang: json
+      source: |
+        [
+          { "PK": "CUSTOMER#c-17", "SK": "PROFILE" },
+          { "PK": "CUSTOMER#c-17", "SK": "ORDER#2026-10-01#o-60" },
+          { "PK": "CUSTOMER#c-17", "SK": "ORDER#2026-11-03#o-91" },
+          { "PK": "CUSTOMER#c-17", "SK": "ORDER#2026-11-20#o-95" }
+        ]
+    options:
+      - text: "Один `Query` по `PK = CUSTOMER#c-17` із `ScanIndexForward: false` і `Limit: 3`: `PROFILE` за порядком ключа стоїть після `ORDER#`, тож іде першим"
+        text_en: "One `Query` on `PK = CUSTOMER#c-17` with `ScanIndexForward: false` and `Limit: 3`: `PROFILE` sorts after `ORDER#`, so it comes first"
+        correct: true
+      - text: "Два окремих запити, бо `Query` повертає лише однотипні елементи, а різні типи сутностей слід читати окремо й об'єднувати в коді"
+        text_en: "Two separate requests, because `Query` returns only same-typed items and different entity types must be read separately and merged in code"
+      - text: "`Scan` із `FilterExpression` на `begins_with(PK, \"CUSTOMER#c-17\")`: фільтр за префіксом ключа читає лише потрібну партицію"
+        text_en: "A `Scan` with a `FilterExpression` on `begins_with(PK, \"CUSTOMER#c-17\")`: a key-prefix filter reads only the needed partition"
+      - text: "Окремі таблиці для профілів і замовлень з `BatchGetItem` по двох таблицях: DynamoDB об'єднає результати як `JOIN`"
+        text_en: "Separate tables for profiles and orders with `BatchGetItem` across both: DynamoDB merges the results like a `JOIN`"
+    explanation: "DynamoDB не має `JOIN`, тому в single-table design сутності, які читають разом, кладуть під спільний ключ партиції з префіксами в ключі сортування. `Query` повертає такі елементи в порядку ключа сортування за один запит. `Scan` із фільтром читає всю таблицю, а `BatchGetItem` потребує повних ключів."
+    explanation_en: "DynamoDB has no `JOIN`, so single-table design places entities that are read together under a shared partition key with prefixes in the sort key. `Query` returns such items in sort-key order in one request. A `Scan` with a filter reads the whole table, and `BatchGetItem` needs full keys."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-modeling-nosql.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.html
+  - id: dynamodb-018
+    level: senior
+    type: multiple
+    text: "Переказ коштів виконується одним `TransactWriteItems` (скорочено нижче). Що правильно? Оберіть усі правильні твердження."
+    text_en: "A funds transfer runs as one `TransactWriteItems` call (abbreviated below). What is true? Select all that apply."
+    code:
+      lang: json
+      source: |
+        {
+          "ClientRequestToken": "transfer-7f3a",
+          "TransactItems": [
+            { "Update": { "TableName": "Accounts", "Key": { "id": { "S": "a1" } },
+                "UpdateExpression": "SET balance = balance - :amt",
+                "ConditionExpression": "balance >= :amt" } },
+            { "Update": { "TableName": "Accounts", "Key": { "id": { "S": "a2" } },
+                "UpdateExpression": "SET balance = balance + :amt" } }
+          ]
+        }
+    options:
+      - text: "Якщо умова не виконана, жодна зміна не застосовується, а `TransactionCanceledException` містить причини скасування для кожної дії"
+        text_en: "If the condition fails, no change is applied, and `TransactionCanceledException` carries cancellation reasons for each action"
+        correct: true
+      - text: "Повтор запиту з тим самим токеном і тими самими параметрами протягом 10 хвилин не виконує записи вдруге"
+        text_en: "Resending the request with the same token and parameters within 10 minutes does not perform the writes a second time"
+        correct: true
+      - text: "Кожен елемент транзакції коштує приблизно вдвічі більше write units, ніж звичайний запис, бо є дві фази"
+        text_en: "Each item in the transaction costs about twice the write units of a plain write, due to two phases"
+        correct: true
+      - text: "В одній транзакції можна двічі звернутися до одного й того самого елемента, наприклад `Update` і `Delete`"
+        text_en: "One transaction may target the same item twice, for example with an `Update` and a `Delete`"
+      - text: "Повтор із тим самим токеном, але іншою сумою, тихо виконається як новий запит із новими параметрами"
+        text_en: "A resend with the same token but a different amount quietly runs as a new request with the new parameters"
+    explanation: "Транзакція виконується за схемою «все або нічого» і скасовується з розбивкою причин. `ClientRequestToken` робить повтор ідемпотентним 10 хвилин; з іншими параметрами сервіс відповідає `IdempotentParameterMismatchException`. Кожен елемент обробляється двічі (підготовка й підтвердження), а дві дії над одним елементом заборонені."
+    explanation_en: "The transaction is all-or-nothing and is cancelled with a per-action breakdown. `ClientRequestToken` makes a retry idempotent for 10 minutes; with different parameters the service answers `IdempotentParameterMismatchException`. Each item is processed twice (prepare and commit), and two actions on one item are forbidden."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html
+  - id: dynamodb-019
+    level: senior
+    type: single
+    text: "Provisioned-таблиця має 2000 WCU, а її GSI — 200 WCU. Під час масового імпорту запити `PutItem` у базову таблицю дають `ProvisionedThroughputExceededException`, хоча споживання таблиці далеко від 2000 WCU. У чому причина?"
+    text_en: "A provisioned table has 2000 WCU and its GSI has 200 WCU. During a bulk import, `PutItem` requests to the base table fail with `ProvisionedThroughputExceededException` although the table's consumption is far below 2000 WCU. What is the cause?"
+    options:
+      - text: "GSI не встигає застосовувати зміни, і нестача його write capacity тротлить записи в базову таблицю; ємність індексу треба підняти"
+        text_en: "The GSI cannot keep up with updates, and its lack of write capacity throttles writes to the base table; the index capacity must be raised"
+        correct: true
+      - text: "GSI оновлюється асинхронно, тож його ємність ніяк не впливає на запис у базову таблицю, а причина — у «гарячому» ключі партиції самої таблиці"
+        text_en: "The GSI is updated asynchronously, so its capacity cannot affect writes to the base table, and the cause is a hot partition key in the table itself"
+      - text: "Індекс має обмеження в 1000 WCU на всю таблицю, тому імпорт потрібно ділити на кілька таблиць і індексів"
+        text_en: "An index is limited to 1000 WCU for the whole table, so the import has to be split across several tables and indexes"
+      - text: "Помилка свідчить про перевищення ліміту 400 КБ на елемент, бо проєкція `ALL` подвоює розмір запису в індекс"
+        text_en: "The error indicates the 400 KB item limit was exceeded, because an `ALL` projection doubles the size of the index write"
+    explanation: "Кожен запис у базову таблицю, що змінює індексований атрибут, породжує запис у GSI. Якщо write capacity індексу замала, його черга переповнюється, і DynamoDB тротлить записи в базову таблицю (back-pressure). Рекомендація — ємність запису GSI не менша за таблиці, або on-demand режим."
+    explanation_en: "Every base-table write that touches an indexed attribute produces a write to the GSI. If the index's write capacity is too small, it backs up and DynamoDB throttles writes to the base table (back-pressure). The guidance is to give the GSI write capacity at least equal to the table's, or use on-demand mode."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html
+  - id: dynamodb-020
+    level: senior
+    type: single
+    text: "Таблиця для SaaS має LSI, а ключ партиції — `tenantId`. Один великий тенант росте, і нові записи для нього раптово дають `ItemCollectionSizeLimitExceededException`, тоді як інші тенанти пишуть без проблем. Що це означає?"
+    text_en: "A SaaS table has an LSI and its partition key is `tenantId`. One large tenant keeps growing, and new writes for it suddenly fail with `ItemCollectionSizeLimitExceededException`, while other tenants write fine. What does this mean?"
+    options:
+      - text: "Досягнуто ліміт 10 ГБ для всіх елементів з одним `tenantId` разом з LSI; тенанта розбивають на кілька значень ключа партиції"
+        text_en: "The 10 GB limit for all items sharing one `tenantId`, including the LSI, was reached; the tenant is split across several partition key values"
+        correct: true
+      - text: "Вичерпано ємність таблиці; помилка тимчасова, і достатньо повторити запис із експоненційною затримкою та джитером"
+        text_en: "Table capacity is exhausted; the error is temporary and retrying the write with exponential backoff and jitter is enough"
+      - text: "Досягнуто ліміт 10 ГБ на всю таблицю з LSI; потрібно створити другу таблицю й балансувати записи між ними"
+        text_en: "The 10 GB limit for the whole table with an LSI was reached; a second table is needed with writes balanced between them"
+      - text: "Один елемент тенанта перевищив 400 КБ, тож його треба розбити на кілька менших елементів"
+        text_en: "A single tenant item exceeded 400 KB, so it must be split into several smaller items"
+    explanation: "Для таблиць із LSI сумарний розмір усіх елементів (разом з їхніми проєкціями в LSI) з одним значенням ключа партиції — item collection — не може перевищувати 10 ГБ. Таблиця загалом необмежена, тому розділяють ключ партиції (наприклад, `tenantId#shard`). LSI не можна видалити без перестворення таблиці."
+    explanation_en: "For tables with an LSI, the total size of all items sharing one partition key value (the item collection), including their LSI projections, cannot exceed 10 GB. The table as a whole is unbounded, so the partition key is split (for example `tenantId#shard`). An LSI cannot be dropped without recreating the table."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html
+  - id: dynamodb-021
+    level: senior
+    type: single
+    text: "Одна позиція конфігурації акції читається близько 20 000 разів на секунду (елемент менший за 4 КБ). Запити частково тротляться, хоча таблиця в режимі on-demand і решту таблиці майже не читають. Що правильно?"
+    text_en: "A single promotion-config item is read about 20,000 times per second (the item is under 4 KB). Requests are partly throttled even though the table is on-demand and the rest of the table is barely read. What is right?"
+    options:
+      - text: "Усі читання б'ються в одну партицію з межею 3000 read units/с; кеш перед таблицею (наприклад, DAX) знімає такі читання"
+        text_en: "All reads hit one partition capped at 3000 read units/s; a cache in front of the table (for example DAX) absorbs such reads"
+        correct: true
+      - text: "Режим on-demand обмежує таблицю 3000 read units/с загалом; потрібно перейти на provisioned із більшою ємністю"
+        text_en: "On-demand mode caps the whole table at 3000 read units/s; you need to switch to provisioned with higher capacity"
+      - text: "Eventually consistent читання не мають ліміту на партицію, тож достатньо прибрати `ConsistentRead`"
+        text_en: "Eventually consistent reads have no per-partition limit, so removing `ConsistentRead` is enough"
+      - text: "Додавши GSI на цей елемент, читання автоматично розійдуться по всіх партиціях індексу, тож ліміт зникне сам собою"
+        text_en: "By adding a GSI over this item, reads will automatically spread across the index's partitions, so the limit disappears"
+    explanation: "Кожна партиція здатна обслужити до 3000 read units і 1000 write units на секунду, а один елемент завжди лежить в одній партиції, тому збільшення ємності таблиці чи режим не знімають ліміт. Повторні читання одного ключа типово виносять у кеш перед таблицею, наприклад DAX або локальний кеш застосунку."
+    explanation_en: "A partition can serve up to 3000 read units and 1000 write units per second, and one item always lives in a single partition, so neither table capacity nor mode removes the limit. Repeated reads of one key are typically moved into a cache in front of the table, such as DAX or an application-local cache."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html
+  - id: dynamodb-022
+    level: senior
+    type: multiple
+    text: "Споживач обробляє DynamoDB Streams таблиці замовлень (ввімкнено стрім із `NEW_AND_OLD_IMAGES`). Що правильно? Оберіть усі правильні твердження."
+    text_en: "A consumer processes the DynamoDB Stream of an orders table (stream enabled with `NEW_AND_OLD_IMAGES`). What is true? Select all that apply."
+    options:
+      - text: "Для кожного окремого елемента записи потоку йдуть у тому порядку, у якому елемент змінювався"
+        text_en: "For each individual item, stream records appear in the order in which that item was modified"
+        correct: true
+      - text: "Записи зберігаються в потоці до 24 годин, після чого видаляються автоматично"
+        text_en: "Records are kept in the stream for up to 24 hours and are then removed automatically by the service"
+        correct: true
+      - text: "Кожен запис потоку з'являється в ньому рівно один раз"
+        text_en: "Each stream record appears in the stream exactly once"
+        correct: true
+      - text: "Потік гарантує єдиний глобальний порядок змін між елементами з різними ключами"
+        text_en: "The stream guarantees a single global order of changes across items with different keys"
+      - text: "Споживач, що був вимкнений три дні, після перезапуску дочитає з потоку всі пропущені записи"
+        text_en: "A consumer that was down for three days reads all missed records from the stream after restarting"
+    explanation: "Стрім гарантує порядок змін окремого елемента, але не між різними елементами, бо вони можуть потрапляти в різні шарди. Кожен запис з'являється в потоці один раз, проте споживач може отримати його повторно після збою, тому обробка має бути ідемпотентною. Дані доступні лише 24 години."
+    explanation_en: "The stream guarantees the order of changes to a single item, but not across items, because they may land in different shards. Each record appears in the stream once, yet a consumer may see it again after a failure, so processing must be idempotent. Data is available for only 24 hours."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html
+  - id: dynamodb-023
+    level: senior
+    type: single
+    text: "Global table у режимі MREC має репліки в двох регіонах. Користувачі в обох регіонах майже одночасно зменшують `stock` одного й того самого елемента на 1 звичайним `UpdateItem` без умови. Що буде?"
+    text_en: "A global table in MREC mode has replicas in two Regions. Users in both Regions almost simultaneously decrement `stock` of the same item by 1 with a plain `UpdateItem` without a condition. What happens?"
+    options:
+      - text: "Репліки зійдуться до запису з пізнішою внутрішньою міткою часу, тож одне зменшення втрачається без жодної помилки"
+        text_en: "The replicas converge on the write with the later internal timestamp, so one decrement is lost without any error"
+        correct: true
+      - text: "Зміни складуться, і `stock` зменшиться на 2, бо DynamoDB об'єднує операції `ADD` і `SET` з різних регіонів і застосовує обидві"
+        text_en: "The changes add up and `stock` drops by 2, because DynamoDB merges `ADD` and `SET` operations from different Regions and applies both"
+      - text: "Один із клієнтів отримає `ConditionalCheckFailedException`, і йому потрібно повторити запит"
+        text_en: "One client gets a `ConditionalCheckFailedException` and has to retry the request"
+      - text: "Обидві зміни відхиляються, доки репліки не синхронізуються, і клієнти отримують `ThrottlingException`"
+        text_en: "Both changes are rejected until the replicas sync, and clients receive a `ThrottlingException`"
+    explanation: "У MREC запис підтверджується локально й реплікується асинхронно, а конфлікти вирішуються за принципом «останній записувач виграє» за внутрішньою міткою часу на рівні елемента, тож другий інкремент може бути затертий. Щоб цього уникнути, пишуть елемент із одного регіону або обирають MRSC, де конфліктний запис отримує `ReplicatedWriteConflictException`."
+    explanation_en: "In MREC a write is acknowledged locally and replicated asynchronously, and conflicts are resolved per item with last-writer-wins by internal timestamp, so the second decrement can be overwritten. To avoid this, write the item from a single Region or choose MRSC, where a conflicting write gets a `ReplicatedWriteConflictException`."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html
+  - id: dynamodb-024
+    level: senior
+    type: single
+    text: "GSI створено з multi-attribute ключем (нижче). Який запит до цього індексу допустимий?"
+    text_en: "A GSI is created with a multi-attribute key (below). Which query on this index is valid?"
+    code:
+      lang: json
+      source: |
+        {
+          "IndexName": "matches-by-tournament",
+          "KeySchema": [
+            { "AttributeName": "tournamentId", "KeyType": "HASH" },
+            { "AttributeName": "region", "KeyType": "HASH" },
+            { "AttributeName": "round", "KeyType": "RANGE" }
+          ],
+          "Projection": { "ProjectionType": "ALL" }
+        }
+    options:
+      - text: "`tournamentId = :t AND #region = :r AND round >= :min`: рівність на всіх атрибутах ключа партиції, діапазон на ключі сортування"
+        text_en: "`tournamentId = :t AND #region = :r AND round >= :min`: equality on all partition key attributes, a range on the sort key"
+        correct: true
+      - text: "`tournamentId = :t`: достатньо першого атрибута ключа партиції, а `region` перевіряється вже серед знайдених елементів"
+        text_en: "`tournamentId = :t`: the first partition key attribute is enough, and `region` is checked among the found items"
+      - text: "`tournamentId = :t AND #region > :r`: нерівність на другому атрибуті ключа партиції впорядковує партиції"
+        text_en: "`tournamentId = :t AND #region > :r`: an inequality on the second partition key attribute orders the partitions"
+      - text: "`#region = :r AND round >= :min`: індекс обирає партицію за будь-якою підмножиною атрибутів її ключа"
+        text_en: "`#region = :r AND round >= :min`: the index picks the partition by any subset of its key attributes"
+    explanation: "Кілька атрибутів ключа партиції разом утворюють одне складене значення, за яким розподіляються дані, тож у запиті всі вони мають бути задані рівністю: підмножина чи нерівність на них недопустимі. Діапазонні умови дозволені лише на ключі сортування, причому нерівність має стояти останньою."
+    explanation_en: "The partition key attributes together form one composite value used to distribute data, so a query must specify all of them with equality: a subset or an inequality on them is not allowed. Range conditions are allowed only on the sort key, and an inequality must come last."
+    sources:
+      - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.DesignPattern.MultiAttributeKeys.html

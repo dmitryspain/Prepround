@@ -51,6 +51,31 @@ directions:
         icon: redis
         symbol: Ns
         topics: [nosql]
+      - id: redis
+        title: Redis
+        icon: redis
+        symbol: Rd
+        topics: [redis]
+      - id: mongodb
+        title: MongoDB
+        icon: mongodb
+        symbol: Mg
+        topics: [mongodb]
+      - id: elasticsearch
+        title: Elasticsearch
+        icon: elasticsearch
+        symbol: Es
+        topics: [elasticsearch]
+      - id: dynamodb
+        title: DynamoDB
+        icon: amazondynamodb
+        symbol: Dy
+        topics: [dynamodb]
+      - id: cosmosdb
+        title: Cosmos DB
+        icon: orbit
+        symbol: Cs
+        topics: [cosmosdb]
       - id: architecture
         title: Патерни
         title_en: Patterns

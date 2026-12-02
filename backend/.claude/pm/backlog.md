@@ -23,10 +23,12 @@
   4. ~~**PRP-045**~~ — done 2026-11-30, PASS з 1 кола (обидві групи), +72, каталог 1116, у проді.
   5. ~~**PRP-046**~~ — done 2026-11-30, PASS з 1 кола (групи A, B, C), +84, каталог 1200, у проді.
   6. ~~**PRP-047**~~ — done 2026-11-30, PASS з 1 кола (групи A, B), +72, каталог 1272, у проді.
-  7. ~~**PRP-058**~~ — глибина Go, done 2026-12-02, PASS, +60, каталог 1332. Наступна — Vue 5 (картку дає PM), далі PHP 6.
+  7. ~~**PRP-058**~~ — глибина Go, done 2026-12-02, PASS, +60, каталог 1332. Наступна — PRP-059.
+  8. ~~**PRP-059**~~ — 5 тем NoSQL, done 2026-12-02, +120, каталог 1452. Наступна — Vue 5 (картку дає PM), далі PHP 6.
+  9. ~~**PRP-060**~~ — done 2026-12-02, у проді.
 - **PRP-036 (2026-11-28):** .NET — 10 тем по 24 питання, PASS, **у проді 2026-11-28** (+120 питань, каталог 852 uk/en). Тести іконок полагоджено 2026-11-28 (507 / failed 0). Далі — глибина інших стеків.
 - **PRP-037 (2026-11-28):** глибина Java — 6 тем × 24 uk+en, PASS, у проді; каталог 924. Наступна в черзі — React: PRP-038.
-- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → ~~React 10~~ (PRP-038) (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → ~~Node.js 6~~ (PRP-045) → ~~Python 7~~ (PRP-046) → ~~Angular 6~~ (PRP-047) → **Go 5 (PRP-058, todo)** → Vue 5 → PHP 6. Разом 51 тема / +612.
+- **Черга глибини (24 на тему, рахунок — теми, що лишаться після попередніх):** ~~Java 6~~ (PRP-037) → ~~React 10~~ (PRP-038) (разом javascript, typescript, html-css, frontend-testing, web-performance для Node/Angular/Vue) → ~~Node.js 6~~ (PRP-045) → ~~Python 7~~ (PRP-046) → ~~Angular 6~~ (PRP-047) → ~~Go 5~~ (PRP-058) → **NoSQL 5 нових тем (PRP-059, todo; рішення власника 2026-12-02)** → Vue 5 → PHP 6. Разом 51 тема / +612.
 - **PRP-035 у проді (2026-11-26):** логотип під час тесту веде на `/` з підтвердженням виходу; клітинки таблиці без номера й легенди, «N питань».
 - **PRP-034 у проді (2026-11-26):** головна `/` і налаштування `/setup` на окремих сторінках, вибір стеку кліком, перемикач мови з макета, за замовчуванням Aurora + акцент 350.
 - **PRP-033 у проді (2026-11-26):** міграцію `CatalogIcons` і значення icon/symbol застосовано в Neon через SQL Editor (без прод-імпорту — інших змін контенту не було), обидва репо запушено, сайт перевірено.
@@ -34,7 +36,7 @@
   - **Done:** PRP-049…054, 056, 057; PRP-048 A; PRP-055, кроки 1–4, 6, 7.
   - **Головна сесія:** PRP-055, крок 8 (метрики); tester для `shared/account-menu` (вхід із шапки, без картки).
   - **Власник:** перенесення й видалення з реальним входом (PRP-055, крок 5; видалення — лише тестовим акаунтом); PRP-048 B (`prepround.net`) → PRP-055, крок 9.
-  - Черга глибини (Vue 5 → PHP 6) від етапу 6 не залежить: спільних файлів немає.
+  - Черга (Vue 5 → PHP 6) від етапу 6 не залежить: спільних файлів немає.
 - ~~Render Build Filters (`backend/.claude/**`, `backend/tests/**`)~~ — задано 2026-12-02 (Ignored Paths).
 - **Відкладено, не брати:** PRP-008 (iOS).
 - **Закрито:** етапи 1, 2, 2a, 3, 4a, 5 — картки в `backlog-archive.md`.
@@ -130,6 +132,9 @@
 - **Відкладено без дати:** iOS (PRP-008 і колишній етап «iPhone власника»), у `PreproundWeb/ios`. Див. розділ «Відкладено: iOS».
 
 ## Ідеї (ще не картки)
+
+- **Інші БД окремими темами (власник, 2026-12-02: не зараз):** Cassandra, векторний пошук, ClickHouse, Neo4j.
+- **`validate` / тест фронту: для кожного `icon` є svg** (P3, хвіст PRP-033, згадано в PRP-059).
 
 - ~~**Синхронізація між пристроями через вхід Google**~~ → етап 6, ADR 007, PRP-048…PRP-056 (2026-11-30).
 - **Після етапу 6 (ADR 007):** власний лічильник `DailyStats` (якщо Cloudflare WA через адблоки покаже неправдоподібно мало `/result`; найдешевше — лічити `POST /api/tests` на сервері); другий спосіб входу — passkeys (`Fido2.AspNet`) або GitHub OAuth через `UserIdentities`; кнопка входу в шапці; розбір питань в історії з сервера; автоочищення неактивних акаунтів (немає cron на Render Free — не обіцяти в політиці, доки немає механізму); пропозиції питань із модерацією — окремий ADR (схвалене → YAML у `content/`, не прямо в `Questions`).
@@ -813,6 +818,110 @@
   - джерело, що переїхало між версіями документації, виправляти в копії файлу, а не FAIL-ити.
 - **Контракт API:** без змін
 - **Поза скоупом:** правки наявних питань, спільні теми, нові теми (Go testing, gRPC у Go), chi/Fiber/ent/sqlc, інші стеки (далі Vue 5), глибина 30.
+
+### PRP-059 · Нові теми NoSQL: redis, mongodb, elasticsearch, dynamodb, cosmosdb (24 питання кожна)
+- **Статус:** done
+- **Результат (2026-12-02):** 5 тем по 24 uk+en, каталог 1452 / 66 тем / 27 стеків; dotnet test 612 / failed 0. redis PASS з 1 кола, mongodb з 2; dynamodb, elasticsearch, cosmosdb — за готовими правками tester (dynamodb-018 critical, elasticsearch-019, cosmosdb-017 major).
+- **Хвости:** дефект «`code` показує правильну відповідь» (mongodb-022/024, elasticsearch-019) — додати в бриф і перевірку tester; без запуску: Sentinel (redis-018), кластерні й хмарні питання — `reports/PRP-059-*`; мобільну ширину головної не дивились; minor: elasticsearch-012 `...` у JSON.
+- **Виконавець:** content-author (одна тема на запуск, `model: sonnet`), tester (`sonnet`, групи нижче), головна сесія (field.yaml, spec, зняття `draft`)
+- **Пріоритет:** P1
+- **Область:** content (тести backend править tester)
+- **Залежить від:** рішення власника 2026-12-02. PRP-060 (svg) — не блокує авторів, але має бути **в проді до прод-імпорту**. Знімок `--base` — `content/` до початку хвилі.
+- **Навіщо:** на співбесідах питають конкретну БД, а тема `nosql` дає лише загальні 24 питання про Redis і MongoDB; Elasticsearch і Cosmos DB не покрито зовсім, DynamoDB має 3 питання в `aws`.
+- **Обсяг:** 5 нових файлів × 24 питання (8/8/8) uk+en, **+120, каталог 1332 → 1452**, тем 61 → 66, стеків 22 → 27.
+- **Наявна тема `nosql` (001…024) лишається:** питання не переносити, id і тексти не змінювати; склад стеків python, nodejs, php теж не змінюється.
+
+- **Що зробити:**
+  1. **Автор створює** `content/it/topics/<тема>.yaml`: шапка з таблиці, `draft: true` після `icon` (англійська в тому ж файлі, тож `draft_en` не потрібен), id `<тема>-001`…`-024`. Знімає `draft` лише головна сесія.
+
+     | id | title = title_en | description | description_en | icon | symbol стеку |
+     |---|---|---|---|---|---|
+     | `redis` | Redis | Структури даних, персистентність, витіснення, реплікація, Streams, Cluster. | Data structures, persistence, eviction, replication, Streams, Cluster. | `redis` | Rd |
+     | `mongodb` | MongoDB | Документи, індекси, агрегації, моделювання, реплікація, шардування. | Documents, indexes, aggregation, modeling, replication, sharding. | `mongodb` | Mg |
+     | `elasticsearch` | Elasticsearch | Мапінги, аналіз тексту, запити, релевантність, агрегації, шарди. | Mappings, text analysis, queries, relevance, aggregations, shards. | `elasticsearch` | Es |
+     | `dynamodb` | DynamoDB | Ключі, індекси, ємність, умовні записи, транзакції, Streams. | Keys, indexes, capacity, conditional writes, transactions, Streams. | `amazondynamodb` | Dy |
+     | `cosmosdb` | Cosmos DB | Партиціювання, RU, узгодженість, індексація, change feed, мультирегіон. | Partitioning, RUs, consistency, indexing, change feed, multi-region. | `orbit` | Cs |
+
+     `validate` (правило 13) перевіряє лише форму: icon `^[a-z0-9]+$`, symbol 1–3 символи; існування svg не перевіряє ніхто, без файлу логотип мовчки порожній. `orbit` — піктограма Lucide: Cosmos DB у simple-icons немає.
+  2. **Баланс:** `level` 8/8/8, `multiple` 6–9. `code` (команди, JSON, псевдокод; нейтральний щодо мови застосунку): redis ≥ 10, mongodb ≥ 10, elasticsearch ≥ 10, dynamodb ≥ 8, cosmosdb ≥ 8. Код клієнтських SDK не пишемо. `lang`: redis — `text`, mongodb — `javascript`, elasticsearch — `json`, dynamodb — `json`, cosmosdb — `sql` або `json`.
+  3. **Версії (перевірено 2026-12-02):** Redis **8.10** (локально 8.10.3; 8.12.0 — GA 2026-11-22, нове з 8.12 — `SEXPIRE`, `BLESS`, `ZMOVE`, новий енкодинг sorted set — не беремо), MongoDB **9.0** (9.0.8), Elasticsearch **9.5** (9.5.7), DynamoDB — керований сервіс за документацією на 2026-12-02 (DynamoDB Local 3.3.2), Azure Cosmos DB **for NoSQL** (API for MongoDB, Cassandra, Gremlin, Table і vCore / DocumentDB не беремо). Версія в умові — лише коли від неї залежить відповідь. Preview-функції в правильну відповідь не беремо.
+     - MongoDB 9.0 (release notes + compatibility): ліміт пам'яті операції 1 ГБ або 20 % пам'яті, `QueryKilledError`, коли поле стає multikey під час запиту, server-side JS у UTC, ліміт одночасних транзакцій. `nosql-018/-019/-023` пишуть «8.2» — це не чіпаємо.
+     - DynamoDB: multi-attribute ключі GSI (до 4 атрибутів, 2026), MRSC global tables, warm throughput, ліміти 400 КБ / 100 елементів і 4 МБ у транзакції / 1 МБ Query. Квоти, які збільшують заявкою, і ціни — не питаємо.
+  4. **Джерела (`sources`)**: `redis.io/docs/latest/…` · `www.mongodb.com/docs/manual/…` (зараз це 9.0; `/docs/v9.0/` туди переадресовує) · `www.elastic.co/docs/…` (**не** старе `/guide/…/8.x/`) · `docs.aws.amazon.com/amazondynamodb/latest/{developerguide,APIReference}/…` · `learn.microsoft.com/en-us/azure/cosmos-db/…`. Блоги вендорів — лише якщо документація факту не містить.
+  5. **Підтеми** (на кожному рівні 8; автор бере з переліку, одна концепція — одне питання):
+     - **redis** — **J:** list і `LPUSH`/`BRPOP` як черга, hash (`HSET`, `HINCRBY`), set-операції `SINTER`/`SDIFF`, `GETEX`/`GETDEL`, pub/sub без зберігання, bitmap чи HyperLogLog «для чого», pipelining «що це», `TYPE`/`WRONGTYPE`. **M:** `WATCH` (оптимістичне блокування), RDB проти AOF (вибір, перезапис AOF), Streams і consumer groups (`XREADGROUP`/`XACK`/PEL), TTL окремих полів hash (`HEXPIRE`), pipelining проти `MULTI`, `ZADD` з `GT`/`NX`, `ZRANGE … BYSCORE` (sliding window), keyspace notifications, активне й ліниве видалення протермінованого, Lua `KEYS`/`ARGV` й атомарність. **S:** асинхронна реплікація, `WAIT` і втрата записів, Sentinel (кворум проти більшості, split brain, `min-replicas-to-write`), Cluster `MOVED`/`ASK`, hot key / big key, `UNLINK` проти `DEL`, `allkeys-lfu` під сканування, copy-on-write під час `BGSAVE`, client-side caching (`CLIENT TRACKING`), `XAUTOCLAIM` після падіння споживача, замок і fencing token (лише межа гарантій, не звільнення замка), cache stampede.
+     - **mongodb** — **J:** `find` з операторами й проекцією, `updateOne` з `$set`/`$push`/`$inc`, upsert, BSON і `ObjectId`, capped/TTL-індекс «для чого», запит у масиві (`$elemMatch`), `unique`-індекс, `deleteOne`/`deleteMany`, sort/skip/limit. **M:** multikey-індекс, ESR для складеного індексу, covered query і `explain`, partial проти sparse, `$lookup`, `$unwind`, `arrayFilters`, schema validation, посилання проти вкладення при необмеженому зростанні, TTL-індекс (фоновий потік, не миттєво), `findOneAndUpdate` для черги, розміщення `$project`/`$facet`. **S:** `w: "majority"` + read concern, causal consistency, read preference secondary і застаріле читання, вибори й мовчазні записи (retryable writes), change streams і resume token, zone/hashed sharding (не вибір ключа), `TransientTransactionError` / `UnknownTransactionCommitResult`, write conflict, bucket / time series, ліміт 16 МБ, `allowDiskUse` і ліміт 9.0, індекси й working set, oplog window.
+     - **elasticsearch** — **J:** індекс/документ/shard/replica, `text` проти `keyword`, інвертований індекс, `match` проти `term`, `bool` (`must`/`filter`/`should`/`must_not`), `refresh` і майже реальний час, аналізатор, `_bulk` загалом, статус green/yellow/red. **M:** dynamic mapping і mapping explosion, зміна типу поля = reindex + alias, `nested` проти `object`, multi-fields, query проти filter context, `minimum_should_match`, `terms`-агрегація на `text`, `multi_match`, частковий update, index template, `match_phrase`/`slop`, власний аналізатор, synonyms, `_source` і `fields`. **S:** кількість первинних шардів і чому вона незмінна (split/shrink), oversharding, `search_after` + PIT проти `from/size` (10 000), приблизність `terms` (`shard_size`, `sum_other_doc_count`), BM25 (тф, довжина) і `explain`, `routing`, `if_seq_no`/`if_primary_term`, refresh/translog/flush і надійність, ILM / data streams, heap і circuit breaker, ES як вторинне сховище (синхронізація), split brain і master quorum, scroll. ES|QL — не більше 1 питання, векторного пошуку немає.
+     - **dynamodb** — **J:** типи ключів (partition / sort), `GetItem` проти `Query` проти `Scan`, eventually / strongly consistent read, `PutItem` замінює цілком, `UpdateExpression` (`SET`/`ADD`/`REMOVE`), ліміт 400 КБ, on-demand проти provisioned, набори й зарезервовані слова (`ExpressionAttributeNames`), пагінація `LastEvaluatedKey`. **M:** умовні записи (`attribute_not_exists`), оптимістичне блокування версією, розрахунок RCU/WCU, `FilterExpression` не зменшує RCU, `Limit` до фільтра, `BatchWriteItem` і `UnprocessedItems`, TTL (не миттєво), LSI проти GSI, проекції, sparse index, `begins_with`/`BETWEEN`, composite sort key. **S:** single-table design й adjacency list, `TransactWriteItems` (скасування, ідемпотентність токеном, вартість), GSI back-pressure, ліміт 10 ГБ item collection з LSI, adaptive capacity й hot key на **читанні** (DAX, кеш), Streams (порядок, 24 год, `BatchGet`-повтори), global tables MREC (last writer wins) проти MRSC, multi-attribute GSI, паралельний Scan, міграція / backfill GSI, великі елементи в S3, PITR, warm throughput.
+     - **cosmosdb** — **J:** ієрархія account → database → container → item, що таке RU, partition key «для чого», point read проти запиту, `id` унікальний у межах логічної партиції, системні поля (`_etag`, `_ts`), serverless / provisioned / autoscale, п'ять рівнів узгодженості, TTL загалом. **M:** логічна (20 ГБ) й фізична партиція, cross-partition query, `429` і `x-ms-retry-after-ms`, оптимістична конкурентність `If-Match`, індексна політика (include/exclude, composite для `ORDER BY`), `Patch` проти `Replace`, `JOIN` у межах документа, continuation token, TTL `-1` і на документі, unique key policy, transactional batch, session token. **S:** hot partition і розподіл RU між фізичними, ієрархічні ключі (subpartitioning), synthetic key, зміна ключа = міграція контейнера, change feed (processor, lease, latest version проти all versions and deletes, at-least-once), вартість і межі Strong / Bounded staleness у мультирегіоні, multi-region writes і LWW/конфлікти, materialized view, analytical / backup — не питаємо, large item, bulk проти batch, масштабування вниз після великих RU, retry `449`.
+  6. **Не дублювати `nosql-001…024` ні суттю, ні пасткою** (таблиця — `reports/PRP-059-pm.md`). Зокрема закрито:
+     - **redis:** `TTL` −1/−2; sorted set як leaderboard; OOM за `noeviction` і `volatile-*` без TTL; `SET`/`PERSIST` скидає TTL; помилка в `MULTI` без відкату; `MGET` і hash tag; `SET NX EX`; `INCR` відсутнього; базові типи; `KEYS` проти `SCAN`; AOF `everysec`; Lua `BUSY`; `DEL` чужого замка; cache-aside і «видаляти, а не писати».
+     - **mongodb:** авто `_id`; вкладення коментарів; відкат `w: 1`; вибір shard key; `replaceOne`; `$match`/`$group`/`$sort`; префікс складеного індексу; атомарність документа й ліміт часу транзакції.
+  7. **Межі з іншими темами** (переглянь `text` сусіда перед написанням):
+     - **dynamodb ↔ aws:** `aws` має обов'язкові атрибути = ключ, GSI за `customerId` проти `FilterExpression`, «гарячу» дату й sharding ключа на запис. Цих фактів і сценаріїв не повторюємо; IAM, Lambda-тригери як сервіс, VPC endpoint — в `aws`.
+     - **cosmosdb ↔ azure / messaging:** RBAC, managed identity, Functions-тригери й Durable — в `azure`; outbox — у `messaging` (change feed лише як механізм Cosmos).
+     - **redis ↔ aspnet-core / celery / django / laravel:** `IDistributedCache`, keyed services, `visibility_timeout`, throttling DRF, `retry_after` — там; у redis лише поведінка сервера й команд. Streams питаємо не через порівняння з Kafka/RabbitMQ (`messaging`).
+     - **elasticsearch ↔ sql:** B-tree, plans, `LIKE`, full-text PostgreSQL — у `sql`. Загальний CAP, CQRS, шаблони кешу — `architecture`/`nosql`.
+     - **між собою:** optimistic concurrency, TTL, hot partition, change feed/streams схожі: у кожній темі питання про специфіку свого продукту з іншим сценарієм.
+  8. **Запуск** (лише локальні образи; агенти нічого не тягнуть; головна сесія тягне до хвилі й прибирає після):
+
+     | Тема | Образ | Стан | Чим перевіряти | Не доводить |
+     |---|---|---|---|---|
+     | redis | `redis:8.10` | є (8.10.3) | `redis-cli` у `docker exec` | реплікація, Sentinel, Cluster — за джерелом (одновузловий `--cluster-enabled yes` лише для `CROSSSLOT`); `redis:7-alpine` — лише для порівняння |
+     | mongodb | `mongo:9.0` | є (9.0.8) | `mongosh` у `docker exec`; транзакції й change streams — `--replSet rs0` + `rs.initiate()` з одним вузлом | відкат, вибори, шардування, затримка secondary; `mongo:8` не доказ для 9.0 |
+     | elasticsearch | `elasticsearch:9.5.7` | **тягти** (arm64, ~603 МБ стиснуто) | `curl` у `docker exec`; `-m 2g -e discovery.type=single-node -e xpack.security.enabled=false -e ES_JAVA_OPTS="-Xms512m -Xmx512m"` | реплікація, вибори, масштаб; для скорингу — 1 шард |
+     | dynamodb | `amazon/dynamodb-local:3.3.2` | **тягти** (arm64, ~239 МБ) | `-jar DynamoDBLocal.jar -inMemory -disableTelemetry`; клієнт — `@aws-sdk/client-dynamodb` у `node:24-alpine`, ключі фіктивні | ємність і throttling, узгодженість, конфлікти транзакцій (`TransactionConflict`), паралельний Scan, розміри колекцій, партиції, TTL, global tables |
+     | cosmosdb | `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest` | **тягти** (arm64 є, GA з 2026-06, ~578 МБ) | `@azure/cosmos` у `node:24-alpine` через `--protocol http` | RU і `429`, рівні узгодженості, фізичні партиції, автентифікація, індексна політика, тригери/процедури (не заплановано) |
+
+     - Своя мережа `docker network create prp059-<роль>-<тема>`, без публікації портів, `docker run --rm`, у кожного разового запуску `timeout` усередині контейнера (на macOS команди `timeout` немає). Після теми контейнер зупинити, мережу видалити. **Elasticsearch і Cosmos одночасно не запускати** (VM Docker 8 ГБ); агент ніколи не тримає двох таких контейнерів.
+     - **Ліцензії:** Redis 8 — RSALv2/SSPLv1/AGPLv3; MongoDB — SSPL; Elasticsearch-образ — Elastic License 2.0; DynamoDB Local і емулятор Cosmos — умови AWS / Microsoft для розробки й тестів. Використовуємо лише локально для перевірки фактів: не змінюємо, не поширюємо й не надаємо як сервіс, у репо, CI й прод образів не додаємо. Cosmos: перший запуск з прийняттям EULA робить головна сесія, якщо образ його вимагає.
+     - Не завантажилось або не стартує — питання перевіряємо за джерелом і пишемо це у звіті; хвилю це не блокує.
+  9. **Порядок:** до 3 авторів одночасно: 1) redis, mongodb, dynamodb → 2) elasticsearch, cosmosdb (послідовно за запуском контейнера; автори можуть писати паралельно). Звіт автора — `reports/PRP-059-<тема>-author.md`.
+  10. **Завершення (головна сесія, після PASS усіх 5 тем; раніше `field.yaml` не чіпати, інакше в каталозі з'явиться порожня клітинка):**
+      - зняти `draft: true` у 5 файлах;
+      - `field.yaml`, напрям `backend`, одразу після стеку `nosql`, у порядку redis, mongodb, elasticsearch, dynamodb, cosmosdb (id стеку = id теми, `topics: [<тема>]`, `icon`/`symbol` з таблиці). Backend стає 16 клітинок = 2 повні ряди по 8, висота таблиці на ноутбуці не зростає, тому окремого напряму не створюємо. Наявні стеки не змінюються;
+      - `spec.md` 4.1 (рядок однойменних стеків) і 4.2 (61 → 66, 5 рядків після `nosql`: id, назва, description);
+      - tester оновлює тести (група C), тоді коміт;
+      - прод: **спершу** push фронту з PRP-060, далі прод-імпорт. **До цього прод-імпорт із `content/` не запускати**: рядки тем-чернеток імпортуються (без питань) і стали б видимі в «додати тему» з нулем. Терміновий імпорт — лише з коміту до хвилі.
+- **Дозволені пакети:** нових немає в репо; npm-клієнти з п. 8 лише в тимчасовому контейнері
+- **Критерії приймання:**
+  - [ ] `validate ../content; echo $?` → `0`: 27 стеків, 66 тем, 1452 питання (en 1452), без чернеток (після п. 10)
+  - [ ] `content-lint.py redis mongodb elasticsearch dynamodb cosmosdb --urls; echo $?` → `0`
+  - [ ] у кожному файлі: `grep -c '^  - id:'` → 24; рівні 8/8/8; `grep -c '^    text_en:'` → 24; `multiple` 6–9; `code` не менше, ніж у п. 2; `title_en`, `description_en` є
+  - [ ] `git diff --stat` для `content/`: змінено лише 5 нових файлів і `field.yaml` (лише додані рядки)
+  - [ ] dev-імпорт: сумарно `Питання: додано 120, оновлено 0`
+  - [ ] `curl -sk 'https://localhost:7120/api/catalog?lang=en' | jq` (і uk): 5 тем з `questionCounts` 8/8/8, 5 нових стеків у `backend` одразу після `nosql` з `icon` і `symbol`; склад 22 наявних стеків незмінний
+  - [ ] `dotnet test` на знімку після п. 10 → `failed: 0`
+  - [ ] фактчек: PASS усіх тем; кожне питання має доказ (офіційне джерело або запуск за п. 8)
+- **Для tester:** **A** — redis, mongodb; **B** — elasticsearch; dynamodb; **C** — cosmosdb і фінальні тести. Перед A і B: `validate` → `import --include-drafts`, **без `dotnet test`**: тести з переліком тем (нижче) від нових файлів законно впадуть до групи C.
+  - **Група C, тести:** `CatalogEndpointTests` (стеки, 61 → 66), `CatalogIconsEndpointTests` (`CardStacks`, `CardTopicIcons`), `ImportIconsTests`, `ImportCommandTests` (22 → 27, 61 → 66); після п. 10, на замороженій копії.
+  - Дублі за п. 6–7: читати `text`, `code` і пояснення `nosql` і 3 питання DynamoDB в `aws`; та сама пастка в новій обгортці — FAIL.
+  - Поведінка за пам'яттю про стару версію (Redis 6/7, MongoDB ≤ 8, ES 7/8 `type`, scroll як типова пагінація, старі ліміти DynamoDB/Cosmos) — FAIL. Вивід емулятора, що суперечить документації сервісу, доказом не є.
+  - Хибний варіант, що буквально правдивий; `multiple` з «залежить» — FAIL. Числові ліміти — лише документовані «жорсткі».
+- **Контракт API:** без змін (spec 5 не чіпаємо)
+- **Поза скоупом:** правки `nosql`, `aws`, `azure`; зміна складу стеків; Cassandra, ClickHouse, Neo4j, векторний пошук (також вектори в Redis/ES/Cosmos/MongoDB/DynamoDB), OpenSearch, Valkey; клієнтські SDK; перейменування `nosql`.
+
+### PRP-060 · Фронт: чотири іконки для тем NoSQL
+- **Статус:** done
+- **Результат (2026-12-02):** 4 іконки в проді (PreproundWeb), ng test 608, огляд 1384 px у Chrome.
+- **Виконавець:** coder (tester — пропорційно: лише критерії нижче)
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** —; має бути в проді до прод-імпорту PRP-059
+- **Навіщо:** клітинка бере `public/tech/<icon>.svg`; без файлу логотип порожній. `redis.svg` уже є.
+- **Що зробити** (`PreproundWeb/public/tech/`):
+  1. `mongodb.svg`, `elasticsearch.svg`, `amazondynamodb.svg` — з simple-icons **13.21.0** (CC0; `https://unpkg.com/simple-icons@13.21.0/icons/<slug>.svg`; у новіших версіях `amazondynamodb` вже немає). `orbit.svg` — з Lucide 1.83.0 (ISC; `https://unpkg.com/lucide-static@1.83.0/icons/orbit.svg`). Файли без `style` і кольорових `fill`, за зразком наявних (`redis.svg`; `boxes.svg` для Lucide).
+  2. `README.md`: додати `orbit` до переліку піктограм Lucide.
+  Код `src` не змінюється: slug уже проходить `iconSlug`, довга назва («Elasticsearch») обрізається трьома крапками (`cell-name`), сітка прийме 16 клітинок Backend (2 ряди по 8).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] 4 файли є, `xmllint --noout` → `0`; `grep -lE 'style=|fill="#' ` по них — порожньо; `viewBox="0 0 24 24"`
+  - [ ] `git diff --stat` — лише `public/tech/`
+  - [ ] `npx ng test --watch=false && npm run build` → `0`; файли є в `dist/web/browser/tech/`
+- **Для tester:** після `field.yaml` (PRP-059, п. 10) головна сесія дивиться в Chrome 1440×800: 5 логотипів намальовано, Backend — 2 ряди, DevOps видно без прокрутки; 390×844 — 3 колонки.
+- **Контракт API:** без змін
+- **Поза скоупом:** зміни `src`, інші іконки, перевірка існування svg у `validate`.
 
 ## Етап 6 · Акаунти (ADR 007, accepted 2026-11-30)
 

@@ -1,0 +1,619 @@
+id: redis
+title: Redis
+title_en: Redis
+description: Структури даних, персистентність, витіснення, реплікація, Streams, Cluster.
+description_en: Data structures, persistence, eviction, replication, Streams, Cluster.
+icon: redis
+questions:
+  - id: redis-001
+    level: junior
+    type: single
+    text: Що поверне остання команда (Redis 8)?
+    text_en: What does the last command return (Redis 8)?
+    code:
+      lang: text
+      source: |
+        LPUSH jobs a b c
+        RPOP jobs
+    options:
+      - text: "`a`: `LPUSH` додає в голову, а `RPOP` бере з хвоста, тож першим виходить найстаріший"
+        text_en: "`a`: `LPUSH` adds at the head and `RPOP` takes from the tail, so the oldest comes out first"
+        correct: true
+      - text: "`c`: `RPOP` повертає останній доданий елемент, тож список поводиться як стек LIFO"
+        text_en: "`c`: `RPOP` returns the most recently added element, so the list behaves like a LIFO stack"
+      - text: "`b`: `RPOP` бере середній елемент, бо `LPUSH` розкладає значення по обидва боки"
+        text_en: "`b`: `RPOP` takes the middle element because `LPUSH` places values on both sides"
+      - text: "`a`, `b`, `c`: без аргументу count `RPOP` віддає весь список"
+        text_en: "`a`, `b`, `c`: without a count argument `RPOP` returns the whole list"
+    explanation: >
+      `LPUSH jobs a b c` додає елементи по черзі в голову, тож список стає `c, b, a`. `RPOP` забирає з хвоста, і першим виходить `a`. Саме тому пара `LPUSH` і `RPOP` (або блокувальний `BRPOP`) працює як черга FIFO; без count команда повертає один елемент.
+    explanation_en: >
+      `LPUSH jobs a b c` adds the elements one by one at the head, so the list becomes `c, b, a`. `RPOP` removes from the tail, so `a` comes out first. That is why `LPUSH` with `RPOP` (or the blocking `BRPOP`) behaves as a FIFO queue; without a count the command returns a single element.
+    sources:
+      - https://redis.io/docs/latest/commands/rpop/
+      - https://redis.io/docs/latest/develop/data-types/lists/
+  - id: redis-002
+    level: junior
+    type: single
+    text: Що поверне остання команда?
+    text_en: What does the last command return?
+    code:
+      lang: text
+      source: |
+        HSET user:1 name Anna visits 1
+        HINCRBY user:1 visits 2
+        HGET user:1 visits
+    options:
+      - text: "`\"3\"`: `HINCRBY` збільшує числове значення поля на вказану величину"
+        text_en: "`\"3\"`: `HINCRBY` increments the numeric value of the field by the given amount"
+        correct: true
+      - text: "`\"2\"`: `HINCRBY` записує вказане число замість поточного значення"
+        text_en: "`\"2\"`: `HINCRBY` stores the given number in place of the current value"
+      - text: "`\"1\"`: `HINCRBY` змінює лише копію значення, а `HGET` бачить старе"
+        text_en: "`\"1\"`: `HINCRBY` changes only a copy of the value and `HGET` sees the old one"
+      - text: "Помилка: поле створене як рядок, тож `HINCRBY` до нього не застосовується"
+        text_en: "An error: the field was created as a string, so `HINCRBY` cannot be applied to it"
+    explanation: >
+      Hash у Redis зберігає значення полів як рядки, але `HINCRBY` розуміє в них цілі числа й атомарно додає величину: `1 + 2 = 3`. Помилка виникла б лише тоді, коли значення поля не є цілим числом.
+    explanation_en: >
+      A Redis hash stores field values as strings, but `HINCRBY` interprets them as integers and atomically adds the amount: `1 + 2 = 3`. An error would occur only if the field value were not an integer.
+    sources:
+      - https://redis.io/docs/latest/commands/hincrby/
+      - https://redis.io/docs/latest/develop/data-types/hashes/
+  - id: redis-003
+    level: junior
+    type: single
+    text: Що поверне остання команда?
+    text_en: What does the last command return?
+    code:
+      lang: text
+      source: |
+        SADD a 1 2 3
+        SADD b 2 3 4
+        SDIFF a b
+    options:
+      - text: "`1`: елемент, який є в `a`, але відсутній у `b`"
+        text_en: "`1`: the element that is in `a` but not in `b`"
+        correct: true
+      - text: "`1` і `4`: елементи, які є лише в одній із множин"
+        text_en: "`1` and `4`: the elements present in only one of the sets"
+      - text: "`2` і `3`: елементи, які є в обох множинах"
+        text_en: "`2` and `3`: the elements present in both sets"
+      - text: "`4`: елемент, який є в `b`, але відсутній у `a`"
+        text_en: "`4`: the element that is in `b` but not in `a`"
+    explanation: >
+      `SDIFF a b` повертає елементи першої множини, яких немає в наступних, тобто лише `1`. Елементи `2` і `3` повернула б `SINTER`, а симетричної різниці в Redis окремою командою немає.
+    explanation_en: >
+      `SDIFF a b` returns the elements of the first set that are absent from the following ones, so only `1`. `SINTER` would return `2` and `3`, and Redis has no dedicated symmetric-difference command.
+    sources:
+      - https://redis.io/docs/latest/commands/sdiff/
+  - id: redis-004
+    level: junior
+    type: single
+    text: Що повернуть команди `GETDEL token` і наступна за нею `GET token`?
+    text_en: What do the command `GETDEL token` and the following `GET token` return?
+    code:
+      lang: text
+      source: |
+        SET token abc
+        GETDEL token
+        GET token
+    options:
+      - text: "`abc`, потім `nil`: `GETDEL` повертає значення й одразу видаляє ключ"
+        text_en: "`abc`, then `nil`: `GETDEL` returns the value and deletes the key right away"
+        correct: true
+      - text: "`1`, потім `nil`: `GETDEL` повертає кількість видалених ключів"
+        text_en: "`1`, then `nil`: `GETDEL` returns the number of deleted keys"
+      - text: "`abc`, потім `abc`: ключ видаляється лише після другого читання"
+        text_en: "`abc`, then `abc`: the key is deleted only after the second read"
+      - text: "`OK`, потім `nil`: `GETDEL` повертає підтвердження, як `SET`"
+        text_en: "`OK`, then `nil`: `GETDEL` returns an acknowledgement, like `SET`"
+    explanation: >
+      `GETDEL` атомарно читає значення й видаляє ключ, тож токен можна використати рівно один раз. Кількість видалених ключів повертає `DEL`, а не `GETDEL`.
+    explanation_en: >
+      `GETDEL` atomically reads the value and deletes the key, so a token can be used exactly once. It is `DEL`, not `GETDEL`, that returns the number of deleted keys.
+    sources:
+      - https://redis.io/docs/latest/commands/getdel/
+  - id: redis-005
+    level: junior
+    type: multiple
+    text: Які твердження про Pub/Sub у Redis 8 правильні?
+    text_en: Which statements about Pub/Sub in Redis 8 are correct?
+    options:
+      - text: Повідомлення без підписників ніде не зберігається, а `PUBLISH` повертає `0`
+        text_en: A message with no subscribers is not stored anywhere, and `PUBLISH` returns `0`
+        correct: true
+      - text: Клієнт, що відключився й підписався знову, не отримає повідомлень за час відсутності
+        text_en: A client that disconnected and subscribed again misses the messages sent while it was away
+        correct: true
+      - text: Redis тримає в пам'яті кілька останніх повідомлень каналу й віддає їх новому підписнику
+        text_en: Redis keeps several of the latest channel messages in memory and hands them to a new subscriber
+      - text: Підписник мусить підтвердити отримання, інакше Redis повторить доставку повідомлення
+        text_en: A subscriber has to acknowledge receipt, otherwise Redis redelivers the message
+      - text: Повідомлення лежить у черзі каналу, доки його не прочитає хоча б один підписник
+        text_en: A message stays in the channel queue until at least one subscriber reads it
+    explanation: >
+      Pub/Sub працює за схемою fire and forget із семантикою «щонайбільше раз»: повідомлення отримують лише ті, хто підписаний у момент `PUBLISH`, а відповідь команди показує кількість отримувачів. Якщо потрібні збереження й повторне читання, використовують Streams.
+    explanation_en: >
+      Pub/Sub is fire and forget with at-most-once semantics: only clients subscribed at the moment of `PUBLISH` receive the message, and the command reply is the number of receivers. When storage and re-reading are needed, Streams are used.
+    sources:
+      - https://redis.io/docs/latest/develop/pubsub/
+      - https://redis.io/docs/latest/commands/publish/
+  - id: redis-006
+    level: junior
+    type: single
+    text: Що повернуть дві останні команди?
+    text_en: What do the last two commands return?
+    code:
+      lang: text
+      source: |
+        SET n 5
+        TYPE n
+        TYPE missing
+    options:
+      - text: "`string` і `none`: число лежить рядком, а для відсутнього ключа тип `none`"
+        text_en: "`string` and `none`: the number is kept as a string, and a missing key is `none`"
+        correct: true
+      - text: "`integer` і `none`: Redis має окремий тип ключа для цілих чисел, як і для списків"
+        text_en: "`integer` and `none`: Redis has a separate key type for integers, as it has for lists"
+      - text: "`string` і `nil`: відсутній ключ не має типу, тож команда повертає порожню відповідь"
+        text_en: "`string` and `nil`: a missing key has no type, so the command returns an empty reply"
+      - text: "`string` і помилка: `TYPE` працює лише з наявними ключами й для решти видає `ERR`"
+        text_en: "`string` and an error: `TYPE` works only with existing keys and replies `ERR` otherwise"
+    explanation: >
+      Число, записане через `SET`, має тип `string`: окремого цілого типу ключів немає, а `INCR` просто інтерпретує рядок як число. Для відсутнього ключа `TYPE` повертає `none`, а не помилку.
+    explanation_en: >
+      A number written with `SET` has the type `string`: there is no separate integer key type, and `INCR` simply interprets the string as a number. For a missing key `TYPE` returns `none`, not an error.
+    sources:
+      - https://redis.io/docs/latest/commands/type/
+  - id: redis-007
+    level: junior
+    type: single
+    text: Потрібно щодня рахувати унікальних відвідувачів сайту (мільйони ідентифікаторів), займаючи мінімум пам'яті й допускаючи похибку менше одного відсотка. Що обрати в Redis?
+    text_en: You need to count the unique visitors of a site every day (millions of identifiers) using minimal memory and tolerating an error below one percent. What should you use in Redis?
+    options:
+      - text: HyperLogLog (`PFADD`, `PFCOUNT`), який дає приблизну кількість у межах кількох кілобайтів
+        text_en: HyperLogLog (`PFADD`, `PFCOUNT`), which gives an approximate count within a few kilobytes
+        correct: true
+      - text: Set (`SADD`, `SCARD`), який зберігає кожен ідентифікатор і має точний, але зростаючий розмір
+        text_en: A set (`SADD`, `SCARD`), which stores every identifier and is exact but grows in size
+      - text: List (`LPUSH`, `LLEN`), де довжина списку збігається з кількістю унікальних відвідувачів
+        text_en: A list (`LPUSH`, `LLEN`), where the list length equals the number of unique visitors
+      - text: Hash з полем на кожного відвідувача й підрахунком через `HLEN`
+        text_en: A hash with a field per visitor, counted with `HLEN`
+    explanation: >
+      HyperLogLog оцінює кількість унікальних елементів приблизно за 12 КБ незалежно від їхнього числа, зі стандартною похибкою близько 0,81 %. Set і hash точні, але ростуть разом із кількістю відвідувачів, а список порахує й повторні візити.
+    explanation_en: >
+      HyperLogLog estimates the number of unique elements in about 12 KB regardless of their number, with a standard error of about 0.81%. A set and a hash are exact but grow with the number of visitors, and a list would also count repeated visits.
+    sources:
+      - https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/
+  - id: redis-008
+    level: junior
+    type: single
+    text: Що дає pipelining у Redis?
+    text_en: What does pipelining give you in Redis?
+    options:
+      - text: Клієнт надсилає кілька команд підряд, не чекаючи відповіді на кожну, і так економить мережеві round trip
+        text_en: The client sends several commands in a row without waiting for each reply, saving network round trips
+        correct: true
+      - text: Команди з конвеєра виконуються як одна атомарна транзакція, яку можна скасувати
+        text_en: The commands in the pipeline run as one atomic transaction that can be cancelled
+      - text: Сервер розподіляє команди з конвеєра між кількома ядрами для паралельного виконання
+        text_en: The server spreads the pipelined commands over several cores to run them in parallel
+      - text: Redis пропускає відповіді на команди запису, і клієнт дізнається про помилки лише наприкінці
+        text_en: Redis skips the replies to write commands, and the client learns about errors only at the end
+    explanation: >
+      Pipelining зменшує вплив затримки мережі: запити відправляються пачкою, а відповіді повертаються в тому самому порядку. Атомарності чи відкату він не дає, і команди інших клієнтів можуть виконатися між командами конвеєра.
+    explanation_en: >
+      Pipelining reduces the effect of network latency: requests are sent as a batch and replies come back in the same order. It provides neither atomicity nor rollback, and commands of other clients may run between the pipelined ones.
+    sources:
+      - https://redis.io/docs/latest/develop/using-commands/pipelining/
+  - id: redis-009
+    level: middle
+    type: single
+    text: Клієнт A виконує команди зверху вниз. Між `GET` і `MULTI` інший клієнт встигає виконати `SET balance 90`. Що відбудеться з `EXEC` і з підсумковим `GET`?
+    text_en: Client A runs the commands from top to bottom. Between `GET` and `MULTI` another client manages to run `SET balance 90`. What happens to `EXEC` and to the final `GET`?
+    code:
+      lang: text
+      source: |
+        SET balance 100
+        WATCH balance
+        GET balance
+        # another client runs: SET balance 90
+        MULTI
+        SET balance 70
+        EXEC
+        GET balance
+    options:
+      - text: "`EXEC` повертає `nil` і нічого не виконує, а `GET balance` дає `90`"
+        text_en: "`EXEC` returns `nil` and runs nothing, and `GET balance` gives `90`"
+        correct: true
+      - text: "`EXEC` виконує `SET balance 70`, бо остання команда завжди перемагає, і `GET` дає `70`"
+        text_en: "`EXEC` runs `SET balance 70` because the last command always wins, and `GET` gives `70`"
+      - text: "Інший клієнт чекає, доки `EXEC` зніме блокування, тож `GET` дає `70`"
+        text_en: "The other client waits until `EXEC` releases the lock, so `GET` gives `70`"
+      - text: "`EXEC` виконується частково: `SET balance 70` пропускається, але решта команд транзакції діє"
+        text_en: "`EXEC` runs partially: `SET balance 70` is skipped but the rest of the transaction takes effect"
+    explanation: >
+      `WATCH` реалізує оптимістичне блокування (check-and-set): він нічого не блокує, а лише запам'ятовує зміни ключа. Якщо спостережуваний ключ змінили до `EXEC`, уся транзакція скасовується й `EXEC` повертає `nil`, а клієнт має повторити спробу.
+    explanation_en: >
+      `WATCH` implements optimistic locking (check-and-set): it blocks nothing and only tracks changes to the key. If the watched key was modified before `EXEC`, the whole transaction is aborted and `EXEC` returns `nil`, and the client has to retry.
+    sources:
+      - https://redis.io/docs/latest/develop/using-commands/transactions/#optimistic-locking-using-check-and-set
+  - id: redis-010
+    level: middle
+    type: multiple
+    text: Які твердження про персистентність RDB і AOF у Redis 8 правильні?
+    text_en: Which statements about RDB and AOF persistence in Redis 8 are correct?
+    options:
+      - text: Після аварійної зупинки RDB-знімок може не містити записів, зроблених після останнього збереження
+        text_en: After a crash, an RDB snapshot may lack the writes made after the last save
+        correct: true
+      - text: Фоновий перепис AOF створює новий файл із мінімальним набором команд, що відтворює поточні дані
+        text_en: A background AOF rewrite produces a new file with the minimal set of commands that recreates the current data
+        correct: true
+      - text: На великих наборах даних RDB дає швидший перезапуск, ніж відтворення AOF
+        text_en: On large datasets RDB restarts faster than replaying an AOF
+        correct: true
+      - text: Увімкнений AOF вимикає RDB-знімки, тож обидва механізми разом не працюють
+        text_en: Enabling AOF turns RDB snapshots off, so the two mechanisms cannot work together
+      - text: Під час переписування AOF сервер відхиляє всі команди запису до завершення
+        text_en: While the AOF is being rewritten the server rejects all write commands until it finishes
+    explanation: >
+      RDB компактний і швидко завантажується, але втрачає дані після останнього знімка; AOF журналює записи й фоново стискається переписом. Обидва механізми можна ввімкнути разом, а під час переписування Redis і далі приймає записи й дописує їх у старий файл.
+    explanation_en: >
+      RDB is compact and loads quickly but loses data since the last snapshot; AOF logs writes and is compacted in the background by a rewrite. Both mechanisms can be enabled together, and during a rewrite Redis keeps accepting writes and appends them to the old file.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/
+  - id: redis-011
+    level: middle
+    type: single
+    text: Споживач `c1` прочитав повідомлення з групи й не викликав `XACK`. Що покаже сумарна форма `XPENDING`?
+    text_en: Consumer `c1` read a message from the group and did not call `XACK`. What does the summary form of `XPENDING` show?
+    code:
+      lang: text
+      source: |
+        XADD orders * id 1
+        XGROUP CREATE orders g 0
+        XREADGROUP GROUP g c1 COUNT 1 STREAMS orders >
+        XPENDING orders g
+    options:
+      - text: Одне повідомлення в PEL, закріплене за `c1`, доки його не підтвердять `XACK`
+        text_en: One message in the PEL, assigned to `c1` until it is acknowledged with `XACK`
+        correct: true
+      - text: Нуль повідомлень, бо `XREADGROUP` сам підтверджує кожне доставлене повідомлення
+        text_en: Zero messages, because `XREADGROUP` acknowledges every delivered message itself
+      - text: Нуль повідомлень, бо прочитане повідомлення видаляється зі stream
+        text_en: Zero messages, because a message that has been read is removed from the stream
+      - text: Одне повідомлення, яке Redis автоматично передасть наступному споживачеві групи після таймауту
+        text_en: One message, which Redis will automatically hand to the next consumer of the group after a timeout
+    explanation: >
+      Доставлене через `XREADGROUP` повідомлення потрапляє в PEL споживача й лишається там, доки його не підтвердять `XACK`. Автоматично до іншого споживача воно не переходить: для цього потрібні `XCLAIM` або `XAUTOCLAIM`.
+    explanation_en: >
+      A message delivered through `XREADGROUP` enters the consumer's PEL and stays there until it is acknowledged with `XACK`. It does not move to another consumer on its own: that takes `XCLAIM` or `XAUTOCLAIM`.
+    sources:
+      - https://redis.io/docs/latest/commands/xpending/
+      - https://redis.io/docs/latest/develop/data-types/streams/
+  - id: redis-012
+    level: middle
+    type: single
+    text: Що правильно про цей код у Redis 8, якщо сплив час `100` секунд?
+    text_en: What is correct about this code in Redis 8 once `100` seconds have passed?
+    code:
+      lang: text
+      source: |
+        HSET session:1 user anna token t1
+        HEXPIRE session:1 100 FIELDS 1 token
+        TTL session:1
+    options:
+      - text: "`TTL` повертає `-1`; через 100 с зникне лише поле `token`, а `user` і ключ залишаться"
+        text_en: "`TTL` returns `-1`; after 100 s only the `token` field disappears while `user` and the key remain"
+        correct: true
+      - text: "`TTL` повертає `100`; через 100 с видаляється весь hash"
+        text_en: "`TTL` returns `100`; after 100 s the whole hash is deleted"
+      - text: "`TTL` повертає `-1`, але через 100 с видаляється весь hash, бо термін поля поширюється на ключ"
+        text_en: "`TTL` returns `-1`, but after 100 s the whole hash is deleted because the field expiry extends to the key"
+      - text: "`HEXPIRE` повертає помилку: термін життя можна задати лише для ключа цілком"
+        text_en: "`HEXPIRE` returns an error: an expiration can be set only for a whole key"
+    explanation: >
+      `HEXPIRE` задає термін життя окремому полю hash, а `TTL` стосується ключа й повертає `-1`, бо в самого ключа терміну немає. Після спливу часу зникає лише поле `token`; ключ видалиться лише тоді, коли в hash не залишиться жодного поля.
+    explanation_en: >
+      `HEXPIRE` sets an expiration on a single hash field, while `TTL` concerns the key and returns `-1` because the key itself has no expiration. After the time passes only the `token` field is removed; the key is deleted only when the hash has no fields left.
+    sources:
+      - https://redis.io/docs/latest/commands/hexpire/
+  - id: redis-013
+    level: middle
+    type: single
+    text: Що поверне останній `ZRANGE` (Redis 8)?
+    text_en: What does the final `ZRANGE` return (Redis 8)?
+    code:
+      lang: text
+      source: |
+        ZADD best 100 anna
+        ZADD best GT 80 anna
+        ZADD best GT 120 anna
+        ZADD best GT 90 bob
+        ZRANGE best 0 -1 WITHSCORES
+    options:
+      - text: "`bob 90`, `anna 120`: `GT` оновлює існуючий елемент лише більшою оцінкою, а нові елементи додає"
+        text_en: "`bob 90`, `anna 120`: `GT` updates an existing member only with a greater score and adds new ones"
+        correct: true
+      - text: "`anna 120`: `GT` лише оновлює наявні елементи й не додає нових"
+        text_en: "`anna 120`: `GT` only updates existing members and never adds new ones to the set"
+      - text: "`anna 80`, `bob 90`: остання передана оцінка завжди замінює попередню"
+        text_en: "`anna 80`, `bob 90`: the last score passed always replaces the previous one, like a plain overwrite"
+      - text: "`bob 90`, `anna 100`: після першого додавання оцінку елемента змінити вже не можна"
+        text_en: "`bob 90`, `anna 100`: once a member is added, its score can no longer be changed"
+    explanation: >
+      `GT` не дозволяє зменшувати оцінку наявного елемента, тому `80` ігнорується, а `120` приймається. На нові елементи `GT` не впливає, тож `bob` додається з `90`. Так зручно зберігати рекорд гравця: оцінка тільки росте.
+    explanation_en: >
+      `GT` forbids lowering the score of an existing member, so `80` is ignored and `120` is accepted. `GT` has no effect on new members, so `bob` is added with `90`. This is handy for storing a player's record: the score only grows.
+    sources:
+      - https://redis.io/docs/latest/commands/zadd/
+  - id: redis-014
+    level: middle
+    type: single
+    text: Лімітер запитів зберігає в sorted set `hits` час кожного запиту в оцінці, а зараз `1090`, вікно триває 60 с. Яка пара команд видалить старі записи й порахує запити всередині вікна?
+    text_en: A rate limiter stores the time of each request as the score in a sorted set `hits`, the current time is `1090` and the window lasts 60 s. Which pair of commands removes old entries and counts the requests inside the window?
+    code:
+      lang: text
+      source: |
+        ZADD hits 1000 r1 1010 r2 1050 r3 1085 r4
+    options:
+      - text: "`ZREMRANGEBYSCORE hits -inf 1030`, потім `ZCARD hits`"
+        text_en: "`ZREMRANGEBYSCORE hits -inf 1030`, then `ZCARD hits`"
+        correct: true
+      - text: "`ZREMRANGEBYSCORE hits 1030 +inf`, потім `ZCARD hits`: видаляємо все, що новіше за межу вікна"
+        text_en: "`ZREMRANGEBYSCORE hits 1030 +inf`, then `ZCARD hits`: remove everything newer than the window edge"
+      - text: "`ZREMRANGEBYRANK hits 0 59`, потім `ZCARD hits`: прибираємо перші шістдесят елементів за позицією"
+        text_en: "`ZREMRANGEBYRANK hits 0 59`, then `ZCARD hits`: remove the first sixty members by position"
+      - text: "`EXPIRE hits 60` після кожного запиту й `ZCARD hits`: ключ сам прибере старі елементи"
+        text_en: "`EXPIRE hits 60` after every request and `ZCARD hits`: the key will drop old members by itself"
+    explanation: >
+      Оцінка тут є часом, тож усе, що не новіше за `1090 - 60 = 1030`, видаляють діапазоном за оцінкою (`-inf` до `1030`). Лишаються `r3` і `r4`, і `ZCARD` повертає `2`. `EXPIRE` діє на весь ключ, а не на окремі елементи, тому ковзного вікна не дає.
+    explanation_en: >
+      The score is the time here, so everything not newer than `1090 - 60 = 1030` is removed with a score range (`-inf` to `1030`). `r3` and `r4` remain and `ZCARD` returns `2`. `EXPIRE` acts on the whole key, not on individual members, so it gives no sliding window.
+    sources:
+      - https://redis.io/docs/latest/commands/zremrangebyscore/
+      - https://redis.io/docs/latest/develop/data-types/sorted-sets/
+  - id: redis-015
+    level: middle
+    type: multiple
+    text: Які твердження про видалення протермінованих ключів у Redis правильні?
+    text_en: Which statements about removing expired keys in Redis are correct?
+    options:
+      - text: Ключ, до якого звернулася команда й виявилося, що його термін минув, видаляється одразу, а читання дає `nil`
+        text_en: A key that a command touches and finds expired is removed immediately, and the read returns `nil`
+        correct: true
+      - text: Фоновий процес поступово перевіряє вибірку ключів із терміном життя, тож ключі, до яких ніхто не звертається, теж зрештою видаляються
+        text_en: A background process gradually checks a sample of keys with an expiration, so keys nobody touches are eventually removed too
+        correct: true
+      - text: Протермінований ключ, до якого ніхто не звертався, може ще певний час займати пам'ять
+        text_en: An expired key that nobody has accessed may still occupy memory for some time
+        correct: true
+      - text: Redis тримає таймер на кожен ключ і видаляє його рівно в мить спливу терміну
+        text_en: Redis keeps a timer for every key and deletes it exactly when the time runs out
+      - text: Кожен цикл фонового процесу сканує всі ключі з терміном, тож протермінованих ключів у пам'яті ніколи не лишається
+        text_en: Every cycle of the background process scans all keys with an expiration, so no expired keys ever remain in memory
+    explanation: >
+      Redis поєднує пасивне видалення (за зверненням) і активне (фонова вибірка ключів із терміном). Через це читання вже не поверне протермінований ключ, але фізично він може лишатися в пам'яті, доки на нього не натрапить одна з двох перевірок.
+    explanation_en: >
+      Redis combines passive expiration (on access) with active expiration (a background sample of keys that have an expiration). Because of this a read no longer returns an expired key, but physically it can stay in memory until one of the two checks reaches it.
+    sources:
+      - https://redis.io/docs/latest/commands/expire/#how-redis-expires-keys
+  - id: redis-016
+    level: middle
+    type: multiple
+    text: Які твердження про keyspace notifications у Redis 8 правильні?
+    text_en: Which statements about keyspace notifications in Redis 8 are correct?
+    options:
+      - text: У типовій конфігурації вони вимкнені, бо параметр `notify-keyspace-events` порожній
+        text_en: In the default configuration they are disabled because the `notify-keyspace-events` parameter is empty
+        correct: true
+      - text: Для подій спливу терміну потрібен клас `x` і один із `K` чи `E`, наприклад `Ex`
+        text_en: For expiration events you need the `x` class and one of `K` or `E`, for example `Ex`
+        correct: true
+      - text: Підписник, що на мить втратив з'єднання, не отримає подій за цей час
+        text_en: A subscriber that briefly lost its connection misses the events of that time
+        correct: true
+      - text: Достатньо виставити `notify-keyspace-events x`, бо клас події сам визначає канал, куди слати
+        text_en: Setting `notify-keyspace-events x` is enough because the event class itself determines the channel to publish to
+      - text: Redis повторює подію щоразу, доки підписник її не підтвердить командою
+        text_en: Redis repeats the event over and over until the subscriber acknowledges it with a command
+    explanation: >
+      Події йдуть через Pub/Sub, тому діє семантика fire and forget без підтвердження й повторів. Їх треба ввімкнути параметром, і в рядку мусить бути `K` (канали `__keyspace@…`) або `E` (канали `__keyevent@…`), інакше жодна подія не надійде.
+    explanation_en: >
+      Events go through Pub/Sub, so fire-and-forget semantics apply, with no acknowledgement and no redelivery. They must be enabled with the parameter, and the string must contain `K` (`__keyspace@…` channels) or `E` (`__keyevent@…` channels), otherwise no event is delivered.
+    sources:
+      - https://redis.io/docs/latest/develop/pubsub/keyspace-notifications/
+  - id: redis-017
+    level: senior
+    type: single
+    text: У Redis 8 є master і дві асинхронні replica. Застосунок виконує `SET order:7 paid`, а `WAIT 1 100` повертає `1`. Що це гарантує щодо втрати запису під час failover?
+    text_en: In Redis 8 there is a master and two asynchronous replicas. The application runs `SET order:7 paid` and `WAIT 1 100` returns `1`. What does this guarantee about losing the write during a failover?
+    options:
+      - text: Запис дійшов принаймні до однієї replica, тож втрата менш імовірна, але строгої гарантії немає
+        text_en: The write reached at least one replica, so loss is less likely, but there is no strict guarantee
+        correct: true
+      - text: Запис не можна втратити, бо після `WAIT` Redis стає строго узгодженим сховищем
+        text_en: The write cannot be lost because after `WAIT` Redis becomes a strongly consistent store
+      - text: Запис гарантовано є на тій replica, яку після падіння master оберуть новим master
+        text_en: The write is guaranteed to exist on the replica that will be elected as the new master after the failure
+      - text: Запис скинуто на диск (`fsync`) на master і на всіх replica
+        text_en: The write has been flushed to disk (`fsync`) on the master and on all replicas
+    explanation: >
+      `WAIT` лише блокує клієнта, доки вказана кількість replica підтвердить обробку запису. Реплікація лишається асинхронною, а Sentinel чи Cluster обирають нового master за принципом «найкраща з доступних»: вона може виявитися іншою replica, що запису не отримала.
+    explanation_en: >
+      `WAIT` only blocks the client until the given number of replicas acknowledge processing the write. Replication stays asynchronous, and Sentinel or Cluster pick the new master on a best-effort basis: it may be a different replica that never received the write.
+    sources:
+      - https://redis.io/docs/latest/commands/wait/
+  - id: redis-018
+    level: senior
+    type: multiple
+    text: Є п'ять Sentinel із `quorum 2` та один master із replica. Які твердження правильні?
+    text_en: There are five Sentinels with `quorum 2` and one master with replicas. Which statements are correct?
+    options:
+      - text: Двох Sentinel, згодних, що master недосяжний, достатньо, щоб позначити його як відмовлений
+        text_en: Two Sentinels agreeing the master is unreachable are enough to flag it as failed
+        correct: true
+      - text: Для failover лідера має обрати більшість Sentinel, тобто щонайменше три з п'яти
+        text_en: A failover needs a leader elected by a majority of Sentinels, that is at least three of five
+        correct: true
+      - text: Два Sentinel у меншій частині мережі не почнуть failover, хоча кворум у два досягнуто
+        text_en: Two Sentinels on the smaller side of a partition do not start a failover though the quorum of two is reached
+        correct: true
+      - text: Кворум 2 означає, що для проведення failover достатньо голосів двох будь-яких Sentinel
+        text_en: A quorum of 2 means that the votes of any two Sentinels are enough to carry out the failover
+      - text: Зменшення кворуму до 1 дозволяє одному Sentinel самостійно виконати failover без більшості
+        text_en: Lowering the quorum to 1 lets a single Sentinel perform the failover on its own without a majority
+    explanation: >
+      Кворум визначає лише те, скільки Sentinel мають погодитися, що master недосяжний. Сам failover вимагає, щоб лідера обрала більшість усіх Sentinel, тому в меншій частині розділеної мережі його не буде за жодного значення кворуму.
+    explanation_en: >
+      The quorum defines only how many Sentinels must agree that the master is unreachable. The failover itself requires the leader to be elected by a majority of all Sentinels, so in the minority side of a partition it cannot happen for any quorum value.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  - id: redis-019
+    level: senior
+    type: single
+    text: Клієнт Redis Cluster отримує на різні запити такі відповіді. Як він має реагувати?
+    text_en: A Redis Cluster client receives the following replies to different requests. How should it react?
+    code:
+      lang: text
+      source: |
+        -MOVED 3999 127.0.0.1:6381
+        -ASK 3999 127.0.0.1:6382
+    options:
+      - text: "`MOVED`: оновити карту слотів і йти на новий вузол; `ASK`: надіслати `ASKING` і лише наступний запит до вузла призначення"
+        text_en: "`MOVED`: update the slot map and use the new node; `ASK`: send `ASKING` and only the next query to the destination node"
+        correct: true
+      - text: "`ASK`: оновити відображення слотів назавжди; `MOVED`: повторити запит один раз без змін у таблиці слотів"
+        text_en: "`ASK`: update the slot map permanently; `MOVED`: retry the request once without changing the slot table"
+      - text: "Обидві відповіді означають постійний перенос слота, тож таблицю слотів оновлюють в обох випадках одразу"
+        text_en: "Both replies mean a permanent slot move, so the table is updated in both cases"
+      - text: "`ASK` означає, що вузол недоступний, тож клієнт повторює запит на тому самому вузлі, доки той не відповість"
+        text_en: "`ASK` means the node is down, so the client keeps retrying the request on the same node until it answers"
+    explanation: >
+      `MOVED` повідомляє, що слот тепер постійно належить іншому вузлу, тож клієнт оновлює свою карту слотів. `ASK` з'являється, поки слот мігрує: слід лише одноразово спитати вузол призначення (з попереднім `ASKING`), а карту не змінювати, бо слот ще не повністю переїхав.
+    explanation_en: >
+      `MOVED` says the slot now permanently belongs to another node, so the client updates its slot map. `ASK` appears while the slot is migrating: the client only asks the destination node once (preceded by `ASKING`) and leaves the map unchanged because the slot has not fully moved yet.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#moved-redirection
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#ask-redirection
+  - id: redis-020
+    level: senior
+    type: single
+    text: У робочому Redis 8 треба видалити sorted set на 50 мільйонів елементів. Чому `DEL` небезпечний і чим допомагає `UNLINK`?
+    text_en: In a production Redis 8 you must delete a sorted set with 50 million members. Why is `DEL` dangerous and how does `UNLINK` help?
+    options:
+      - text: "`DEL` звільняє пам'ять у головному потоці; `UNLINK` відв'язує ключ одразу, пам'ять звільняє інший потік"
+        text_en: "`DEL` frees memory in the main thread; `UNLINK` detaches the key at once, another thread frees memory"
+        correct: true
+      - text: "`UNLINK` лише позначає ключ видаленим, тож його ще можна читати, доки пам'ять не звільниться"
+        text_en: "`UNLINK` only marks the key as deleted, so it can still be read until the memory is freed later"
+      - text: "`DEL` відмовляється видаляти колекції понад мільйон елементів і повертає помилку `ERR`"
+        text_en: "`DEL` refuses to delete collections of over a million members and replies with an `ERR` error"
+      - text: "`UNLINK` виконується як транзакція з відкатом, тому часткове видалення неможливе"
+        text_en: "`UNLINK` runs as a transaction with rollback, so a partial deletion is impossible"
+    explanation: >
+      Звільнення пам'яті великої колекції має складність O(N), і `DEL` робить це в головному потоці, зупиняючи обслуговування клієнтів. `UNLINK` одразу прибирає ключ із простору ключів, тож його більше не видно, а важку роботу з пам'яттю виконує окремий потік.
+    explanation_en: >
+      Freeing the memory of a large collection costs O(N), and `DEL` does it in the main thread, stalling client service. `UNLINK` removes the key from the keyspace immediately, so it is no longer visible, and a separate thread does the heavy memory work.
+    sources:
+      - https://redis.io/docs/latest/commands/unlink/
+      - https://redis.io/docs/latest/commands/del/
+  - id: redis-021
+    level: senior
+    type: single
+    text: Redis 8 тримає 10 ГБ даних на хості з 16 ГБ, `maxmemory` не задано, записів багато. Під час `BGSAVE` ядро вбиває процес через нестачу пам'яті. Чому так і що робити?
+    text_en: Redis 8 holds 10 GB of data on a 16 GB host, `maxmemory` is not set and there are many writes. During `BGSAVE` the kernel kills the process for lack of memory. Why, and what should you do?
+    options:
+      - text: Дитина ділить сторінки з батьком через copy-on-write, і кожна змінена під час збереження сторінка копіюється, тож потрібен запас
+        text_en: The child shares pages via copy-on-write and every page modified during the save is copied, so headroom is needed
+        correct: true
+      - text: "`BGSAVE` одразу повністю копіює набір даних у дочірній процес, тож завжди потрібно рівно удвічі більше пам'яті"
+        text_en: "`BGSAVE` copies the whole dataset into the child right away, so exactly twice the memory is always needed"
+      - text: RDB-файл спершу збирається в пам'яті цілком як окремий буфер і лише потім пишеться на диск
+        text_en: The RDB file is first built entirely in memory as a separate buffer and only then written to disk
+      - text: Збій спричиняє `vm.overcommit_memory=1`, який забороняє `fork()` за браку вільної пам'яті в хості
+        text_en: The failure is caused by `vm.overcommit_memory=1`, which forbids `fork()` when memory is short
+    explanation: >
+      Під час збереження RDB або переписування AOF Redis може використати до двох разів більше пам'яті: додатковий обсяг пропорційний кількості сторінок, змінених записами за цей час. Тому для write-heavy навантаження залишають запас або обмежують пам'ять; `vm.overcommit_memory=1` саме дозволяє `fork()`.
+    explanation_en: >
+      While saving an RDB or rewriting the AOF, Redis can use up to twice the memory: the extra amount is proportional to the number of pages modified by writes in that time. So for write-heavy loads you keep headroom or cap memory; `vm.overcommit_memory=1` is the setting that allows `fork()`.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/management/admin/
+  - id: redis-022
+    level: senior
+    type: multiple
+    text: Які твердження про client-side caching через `CLIENT TRACKING` у Redis 8 правильні?
+    text_en: Which statements about client-side caching with `CLIENT TRACKING` in Redis 8 are correct?
+    options:
+      - text: У типовому режимі сервер пам'ятає ключі, які читав клієнт, і надсилає invalidation лише про них, витрачаючи на це пам'ять
+        text_en: In the default mode the server remembers the keys the client read and sends invalidations only for them, spending memory on it
+        correct: true
+      - text: У режимі `BCAST` сервер не пам'ятає ключів, але клієнт отримує сповіщення про зміну будь-якого ключа з підписаного префікса
+        text_en: In `BCAST` mode the server remembers no keys, but the client gets a notification for any change to a key with a subscribed prefix
+        correct: true
+      - text: Отримавши invalidation, клієнт мусить сам прибрати ключ зі свого локального кешу
+        text_en: After receiving an invalidation the client has to remove the key from its own local cache itself
+        correct: true
+      - text: Сервер сам надсилає клієнту нове значення ключа, щоб оновити його локальний кеш
+        text_en: The server itself sends the client the new value of the key to refresh its local cache
+      - text: Режим `BCAST` зберігає на сервері значення всіх ключів префікса, тому вимагає більше пам'яті, ніж типовий
+        text_en: "`BCAST` mode stores the values of all keys of the prefix on the server, so it needs more memory than the default one"
+    explanation: >
+      Сервер надсилає лише сповіщення про інвалідацію, а не значення, тож клієнт сам видаляє ключ і за потреби перечитує його. Типовий режим коштує пам'яті сервера, але шле сповіщення лише про прочитані ключі; `BCAST` пам'яті не витрачає, проте шле сповіщення про всі зміни за префіксом.
+    explanation_en: >
+      The server sends only an invalidation notice, not the value, so the client drops the key itself and re-reads it if needed. The default mode costs server memory but notifies only about keys that were read; `BCAST` spends no memory but notifies about every change under the prefix.
+    sources:
+      - https://redis.io/docs/latest/develop/reference/client-side-caching/
+  - id: redis-023
+    level: senior
+    type: single
+    text: Споживач `c1` прочитав повідомлення з групи й аварійно завершився до `XACK`. Інший споживач виконує `XAUTOCLAIM`. Що це робить і яка гарантія доставки?
+    text_en: Consumer `c1` read a message from the group and crashed before `XACK`. Another consumer runs `XAUTOCLAIM`. What does it do and what is the delivery guarantee?
+    code:
+      lang: text
+      source: |
+        XREADGROUP GROUP g c1 COUNT 10 STREAMS orders >
+        # c1 crashes before XACK
+        XAUTOCLAIM orders g c2 60000 0 COUNT 10
+    options:
+      - text: Передає `c2` повідомлення з PEL, які простоюють понад 60 с; доставка «принаймні раз», тож обробка має бути ідемпотентною
+        text_en: Hands `c2` the PEL messages idle for over 60 s; delivery is at-least-once, so processing must be idempotent
+        correct: true
+      - text: Передає `c2` повідомлення з PEL, і дублі неможливі, бо `c1` уже завершився й нічого не встиг обробити
+        text_en: Hands `c2` the PEL messages, and duplicates are impossible because `c1` is already dead and processed nothing
+      - text: Повертає повідомлення в stream як нові записи, тож їх прочитають усі групи
+        text_en: Puts the messages back into the stream as new entries, so every group will read them
+      - text: Нічого не робить, бо Redis сам віддає повідомлення мертвого споживача іншому після таймауту
+        text_en: Does nothing, because Redis itself hands a dead consumer's messages to another one after a timeout
+    explanation: >
+      `XAUTOCLAIM` перепризначає `c2` ті елементи PEL, що не підтверджені довше за вказаний час простою, і збільшує лічильник доставок. `c1` міг устигнути частково обробити повідомлення до збою, тож гарантія лише «принаймні раз», а дублі треба переносити ідемпотентною обробкою.
+    explanation_en: >
+      `XAUTOCLAIM` reassigns to `c2` the PEL entries that have stayed unacknowledged longer than the given idle time and increments the delivery counter. `c1` may have partly processed the message before crashing, so the guarantee is only at-least-once and duplicates must be tolerated by idempotent processing.
+    sources:
+      - https://redis.io/docs/latest/commands/xautoclaim/
+      - https://redis.io/docs/latest/develop/data-types/streams/
+  - id: redis-024
+    level: senior
+    type: single
+    text: Один ключ у Redis Cluster із шістьма master читають так часто, що його вузол навантажено на 90 % CPU. Команда пропонує додати master і перебалансувати слоти. Чому цього замало?
+    text_en: One key in a six-master Redis Cluster is read so often that its node sits at 90% CPU. The team proposes adding masters and rebalancing the slots. Why is that not enough?
+    options:
+      - text: Ключ лежить в одному слоті на одному master, а перебалансування переносить цілі слоти, тож він лишається на одному вузлі
+        text_en: A key lives in one slot on one master and rebalancing moves whole slots, so it stays on one node
+        correct: true
+      - text: Нові master не отримують слотів, доки наявні вузли не досягнуть ліміту пам'яті або кількості ключів
+        text_en: New masters get no slots until the existing nodes reach their memory limit or key count
+      - text: Cluster сам копіює гарячі ключі на всі master, тож додаткові вузли лише дублюють те саме навантаження
+        text_en: Cluster itself copies hot keys to all masters, so extra nodes only duplicate the same load
+      - text: Перебалансувати можна лише ті слоти, де всі ключі менші за один мегабайт і без терміну життя
+        text_en: Only slots whose keys are all smaller than one megabyte and have no expiration can be rebalanced
+    explanation: >
+      Простір ключів ділиться на 16384 слоти, і кожен ключ належить рівно одному з них, тобто одному master. Шардування розподіляє різні ключі, але не розщеплює один, тож гарячий ключ розвантажують читанням із replica (`READONLY`), локальним кешем або розкладанням значення на кілька ключів.
+    explanation_en: >
+      The keyspace is divided into 16384 slots and every key belongs to exactly one of them, that is to one master. Sharding distributes different keys but does not split a single one, so a hot key is offloaded by reading from replicas (`READONLY`), a local cache or by spreading the value over several keys.
+    sources:
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#key-distribution-model
+      - https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#scaling-reads-using-replica-nodes

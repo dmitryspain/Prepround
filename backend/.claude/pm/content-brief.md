@@ -77,7 +77,8 @@
 ## Версії (база)
 
 - **.NET:** 10 LTS, C# 14, EF Core 10, ASP.NET Core 10. C# 15 / .NET 11 — лише з явною версією в тексті.
-- **БД і інфраструктура:** PostgreSQL 18; Kafka 4.4, RabbitMQ 4.4, Kubernetes 1.37, Docker Engine 29.9 (локально 28.0.4: поведінку новіше 28 перевіряй за джерелом); Redis 8, MongoDB 8.2.
+- **БД і інфраструктура:** PostgreSQL 18; Kafka 4.4, RabbitMQ 4.4, Kubernetes 1.37, Docker Engine 29.9 (локально 28.0.4: поведінку новіше 28 перевіряй за джерелом); Redis 8, MongoDB 8.2 (тема `nosql`).
+- **NoSQL** (PRP-059, 2026-12-02): Redis 8.10 (8.12 — GA, але не беремо), MongoDB 9.0, Elasticsearch 9.5, DynamoDB (Local 3.3.2), Azure Cosmos DB for NoSQL.
 - **Java:** Java 25 LTS, Spring Boot 4.1 (Spring Framework 7.0), Hibernate ORM 7.4 / Jakarta Persistence 3.2.
 - **Python** (PyPI, 2026-11-30): Python 3.15 stable (запуск на 3.14; що з'явилось чи змінилось у 3.15 — з версією в тексті й за `docs.python.org/3.15/whatsnew/`), Django 6.1, DRF 3.18, FastAPI 0.165, Pydantic 2.14, SQLAlchemy 2.1, Alembic 1.20, Celery 5.7, pytest 9.2.
 - **Node:** Node 26 LTS (запуск на 24), TypeScript 7.0, Express 5.3, Fastify 5.12, NestJS 12.5, Prisma 7.10 (8.0 ще RC, не беремо), TypeORM 1.1.
@@ -98,11 +99,12 @@
 | JS / TS / Node | `docker run --rm -v "$PWD":/w -w /w node:24-alpine node main.js` (локальний 22 застарий); `.ts` Node 24 запускає напряму |
 | Java | `docker run --rm -v "$PWD":/w -w /w eclipse-temurin:25 java Main.java` |
 | Go | (`-race` — `golang:latest`; go-db — ще `postgres:18-alpine`, PRP-058) `docker run --rm -v "$PWD":/w -w /w golang:1.27-alpine go run main.go` (локальний `go` 1.26 — лише для того, що не змінилось у 1.27); модулі (`go get`) — усередині контейнера |
+| NoSQL (PRP-059) | `redis:8.10`, `mongo:9.0`, `elasticsearch:9.5.7`, `amazon/dynamodb-local:3.3.2`, `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest` — лише за п. 8 картки; клієнти npm у `node:24-alpine` |
 | Frontend (Angular, React, Vue) | `node:24-alpine` у `docker run --rm`, пакети — `npm i` усередині. Бери найлегший спосіб: логіку без DOM (signals `signal`/`computed`/`effect`, RxJS, стори Pinia/Zustand/RTK, `vue` `ref`/`computed`/`watch`) — просто `node main.mjs`; рендер React — `react-dom/server` (`renderToString`) або Testing Library + `jsdom` у Vitest; Vue — `@vue/test-utils` + `jsdom` або `vue/server-renderer`; Angular-компоненти — `TestBed` у мінімальному проєкті: Vitest + `jsdom` + `@analogjs/vite-plugin-angular` (перевірено на Angular 22.2). Повний `ng new` / `create-next-app` / `nuxi init` — лише якщо інакше не перевірити. `node_modules` після теми видаляй обов'язково: він важить сотні мегабайт |
 | PHP | `docker run --rm -v "$PWD":/w -w /w php:8.5-cli php main.php`. Composer (Laravel, Symfony, Doctrine, PHPUnit) став у тому ж контейнері: `curl -sS https://getcomposer.org/installer \| php -- --install-dir=/usr/local/bin --filename=composer`, потім `composer require …`. Потрібні `git` і `unzip` (`apt-get update && apt-get install -y git unzip`) |
 
 - **Образи — лише з цієї таблиці**, їх заздалегідь тягне головна сесія. Ти не робиш `docker pull` чи `docker build` і не запускаєш інші образи: колись диск заповнився і Docker завис. Якщо потрібного рантайму немає, перевір за джерелом і напиши це у звіті.
-- **Чого не запускаємо:** брокери, кластери, сторонні сервіси. Таке перевіряй за джерелом.
+- **Чого не запускаємо:** брокери, кластери, сторонні сервіси. Виняток — одновузлові контейнери PRP-059 (таблиця образів і що вони не доводять — п. 8 картки). Таке перевіряй за джерелом.
 - **Тимчасові файли** (код, виводи, скрипти) — лише в теці теми в scratchpad, **ніколи** в `/tmp`: прибрати там за собою агент не має права.
 - **Прибирання:** контейнери лише з `--rm`. Пакети (`pip install`, `npm i`) став усередині контейнера. Після теми видали `node_modules`, `.venv` і кеші з теки теми в scratchpad.
 

@@ -1,0 +1,568 @@
+id: mongodb
+title: MongoDB
+title_en: MongoDB
+description: Документи, індекси, агрегації, моделювання, реплікація, шардування.
+description_en: Documents, indexes, aggregation, modeling, replication, sharding.
+icon: mongodb
+questions:
+  - id: mongodb-001
+    level: junior
+    type: single
+    text: "Що поверне цей запит у `mongosh`, якщо в колекції є документи `{ name: \"Anna\", age: 20 }` і `{ name: \"Ivan\", age: 15 }`?"
+    text_en: "What does this `mongosh` query return if the collection holds `{ name: \"Anna\", age: 20 }` and `{ name: \"Ivan\", age: 15 }`?"
+    code:
+      lang: javascript
+      source: |
+        db.users.find({ age: { $gte: 18 } }, { name: 1, _id: 0 })
+    options:
+      - text: "Один документ `{ name: \"Anna\" }`: фільтр відсіює Ivan, а проєкція лишає лише `name`"
+        text_en: "One document `{ name: \"Anna\" }`: the filter drops Ivan and the projection keeps only `name`"
+        correct: true
+      - text: "Один документ `{ _id: ..., name: \"Anna\" }`: поле `_id` повертається завжди, навіть із `_id: 0`"
+        text_en: "One document `{ _id: ..., name: \"Anna\" }`: `_id` is always returned, even with `_id: 0`"
+      - text: "Один документ `{ name: \"Anna\", age: 20 }`: другий аргумент `find` лише впливає на порядок полів"
+        text_en: "One document `{ name: \"Anna\", age: 20 }`: the second `find` argument only affects field order"
+      - text: "Обидва документи з єдиним полем `name`: проєкція виконується до фільтра й змінює його результат"
+        text_en: "Both documents with only `name`: the projection runs before the filter and changes its result"
+    explanation: "Другий аргумент `find` — проєкція: `name: 1` вмикає поле, а `_id: 0` єдиний виняток, який дозволено вимкнути поруч із увімкненими полями. Фільтр `age >= 18` залишає лише Anna."
+    explanation_en: "The second `find` argument is a projection: `name: 1` includes the field, and `_id: 0` is the one exclusion allowed next to inclusions. The filter `age >= 18` keeps only Anna."
+    sources:
+      - https://www.mongodb.com/docs/manual/tutorial/project-fields-from-query-results/
+  - id: mongodb-002
+    level: junior
+    type: single
+    text: "Що буде в документі після цього оновлення, якщо до нього було `{ _id: 1, tags: [\"a\"], views: 5 }`?"
+    text_en: "What does the document look like after this update if it was `{ _id: 1, tags: [\"a\"], views: 5 }` before?"
+    code:
+      lang: javascript
+      source: |
+        db.posts.updateOne(
+          { _id: 1 },
+          { $push: { tags: "b" }, $inc: { views: 1 } }
+        )
+    options:
+      - text: "`{ _id: 1, tags: [\"a\", \"b\"], views: 6 }`: обидва оператори застосуються атомарно до одного документа"
+        text_en: "`{ _id: 1, tags: [\"a\", \"b\"], views: 6 }`: both operators are applied atomically to the same document"
+        correct: true
+      - text: "`{ _id: 1, tags: [\"b\"], views: 1 }`: оновлення з операторами замінює документ новими значеннями"
+        text_en: "`{ _id: 1, tags: [\"b\"], views: 1 }`: an update with operators replaces the document with the new values"
+      - text: "`{ _id: 1, tags: [\"a\", \"b\"], views: 5 }`: другий оператор ігнорується, бо виконується лише перший"
+        text_en: "`{ _id: 1, tags: [\"a\", \"b\"], views: 5 }`: the second operator is ignored because only the first one runs"
+      - text: "Помилка: в одному `updateOne` не можна поєднувати `$push` і `$inc` для різних полів"
+        text_en: "An error: one `updateOne` cannot combine `$push` and `$inc` on different fields"
+    explanation: "Оператори оновлення змінюють лише названі поля й застосовуються до документа як єдина атомарна операція. `$push` додає елемент у кінець масиву, `$inc` збільшує число."
+    explanation_en: "Update operators change only the fields they name and are applied to the document as one atomic operation. `$push` appends an element to the array and `$inc` increments the number."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/operator/update/push/
+      - https://www.mongodb.com/docs/manual/reference/operator/update/inc/
+  - id: mongodb-003
+    level: junior
+    type: single
+    text: "Що зробить цей виклик, якщо документа з `email: \"a@x.com\"` у колекції `users` ще немає?"
+    text_en: "What does this call do if no document with `email: \"a@x.com\"` exists in `users` yet?"
+    code:
+      lang: javascript
+      source: |
+        db.users.updateOne(
+          { email: "a@x.com" },
+          { $set: { name: "Anna" } },
+          { upsert: true }
+        )
+    options:
+      - text: "Створить документ із `email` і `name` та новим `_id`; у результаті `upsertedCount` дорівнює 1"
+        text_en: "Creates a document with `email` and `name` and a new `_id`; the result has `upsertedCount` equal to 1"
+        correct: true
+      - text: "Нічого не створить: `matchedCount` і `upsertedCount` будуть 0, бо оператору `$set` немає що змінювати"
+        text_en: "Creates nothing: `matchedCount` and `upsertedCount` are 0 because `$set` has nothing to change"
+      - text: "Створить документ лише з полем `name`, бо умови фільтра в новий документ не потрапляють"
+        text_en: "Creates a document with only `name` because filter conditions do not go into the new document"
+      - text: "Поверне помилку, бо `$set` не може створювати документ, а лише змінювати наявні поля"
+        text_en: "Returns an error because `$set` cannot create a document, only modify existing fields"
+    explanation: "З `upsert: true` за відсутності збігу MongoDB вставляє документ, складений із рівностей фільтра та результату оператора оновлення, і генерує `_id`. Тому `email` теж потрапляє в новий документ."
+    explanation_en: "With `upsert: true` and no match, MongoDB inserts a document built from the filter equalities plus the update operator result, and generates `_id`. That is why `email` also ends up in the new document."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/method/db.collection.updateOne/
+  - id: mongodb-004
+    level: junior
+    type: multiple
+    text: "Які твердження про BSON і `ObjectId` у MongoDB правильні?"
+    text_en: "Which statements about BSON and `ObjectId` in MongoDB are true?"
+    options:
+      - text: "BSON — бінарний формат, який додає до JSON типи на кшталт `Date`, `Decimal128` і 64-бітних цілих"
+        text_en: "BSON is a binary format that adds types such as `Date`, `Decimal128` and 64-bit integers on top of JSON"
+        correct: true
+      - text: "Перші чотири байти `ObjectId` — час створення в секундах, тож `getTimestamp()` повертає цей час"
+        text_en: "The first four bytes of an `ObjectId` are the creation time in seconds, so `getTimestamp()` returns that time"
+        correct: true
+      - text: "Поля BSON-документа впорядковані, і порядок полів має значення"
+        text_en: "BSON document fields are ordered, and the order of fields matters"
+        correct: true
+      - text: "Документи зберігаються як текстовий JSON і розбираються з рядка під час кожного запиту до колекції"
+        text_en: "Documents are stored as text JSON and parsed from the string on every query to the collection"
+      - text: "Значення `ObjectId` — це 12 випадкових байтів без зв'язку з часом, тож за ними не можна оцінити дату"
+        text_en: "An `ObjectId` is 12 random bytes with no relation to time, so you cannot estimate a date from it"
+    explanation: "BSON — бінарне кодування документів зі своїми типами. Порядок полів зберігається, а `ObjectId` починається з 4-байтової позначки часу, яку повертає `getTimestamp()`."
+    explanation_en: "BSON is a binary document encoding with its own types. Field order is preserved, and an `ObjectId` starts with a 4-byte timestamp that `getTimestamp()` returns."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/bson-types/#objectid
+      - https://www.mongodb.com/docs/manual/core/document/#document-field-order
+  - id: mongodb-005
+    level: junior
+    type: single
+    text: "Є колекція `orders` з документами `{ _id: 1, items: [{ sku: \"a\", qty: 1 }, { sku: \"b\", qty: 5 }] }` і `{ _id: 2, items: [{ sku: \"a\", qty: 7 }] }`. Який запит знайде лише замовлення, де в одному елементі `items` одночасно `sku: \"a\"` і `qty >= 5`?"
+    text_en: "The `orders` collection holds `{ _id: 1, items: [{ sku: \"a\", qty: 1 }, { sku: \"b\", qty: 5 }] }` and `{ _id: 2, items: [{ sku: \"a\", qty: 7 }] }`. Which query finds only orders where a single `items` element has both `sku: \"a\"` and `qty >= 5`?"
+    options:
+      - text: "`{ items: { $elemMatch: { sku: \"a\", qty: { $gte: 5 } } } }`, який повертає лише замовлення з `_id: 2`"
+        text_en: "`{ items: { $elemMatch: { sku: \"a\", qty: { $gte: 5 } } } }`, which returns only the order with `_id: 2`"
+        correct: true
+      - text: "`{ \"items.sku\": \"a\", \"items.qty\": { $gte: 5 } }`, бо крапкова нотація звіряє обидві умови з одним елементом"
+        text_en: "`{ \"items.sku\": \"a\", \"items.qty\": { $gte: 5 } }`, because dot notation checks both conditions against one element"
+      - text: "`{ items: { sku: \"a\", qty: { $gte: 5 } } }`, бо вкладений документ порівнюється за полями з операторами"
+        text_en: "`{ items: { sku: \"a\", qty: { $gte: 5 } } }`, because an embedded document is compared field by field with operators"
+      - text: "`{ $and: [{ \"items.sku\": \"a\" }, { \"items.qty\": { $gte: 5 } }] }`, бо `$and` вимагає збігу в тому самому елементі"
+        text_en: "`{ $and: [{ \"items.sku\": \"a\" }, { \"items.qty\": { $gte: 5 } }] }`, because `$and` requires a match in the same element"
+    explanation: "Умови з крапковою нотацією (також у `$and`) можуть збігтися на різних елементах масиву, тому замовлення 1 (`a` з `qty: 1` і `b` з `qty: 5`) теж потрапило б у вибірку. `$elemMatch` вимагає, щоб усі умови виконав один елемент."
+    explanation_en: "Dot-notation conditions (also inside `$and`) can match different array elements, so order 1 (`a` with `qty: 1` and `b` with `qty: 5`) would be selected too. `$elemMatch` requires one element to satisfy all conditions."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/operator/query/elemMatch/
+  - id: mongodb-006
+    level: junior
+    type: single
+    text: "Що станеться з другим `insertOne` у цьому коді (MongoDB 9.0)?"
+    text_en: "What happens to the second `insertOne` in this code (MongoDB 9.0)?"
+    code:
+      lang: javascript
+      source: |
+        db.users.createIndex({ email: 1 }, { unique: true })
+        db.users.insertOne({ email: "x@y.com" })
+        db.users.insertOne({ email: "x@y.com" })
+    options:
+      - text: "Він завершиться помилкою `E11000 duplicate key`, а в колекції лишиться один документ"
+        text_en: "It fails with `E11000 duplicate key` and the collection keeps a single document"
+        correct: true
+      - text: "Він перезапише перший документ, бо унікальний індекс діє як upsert за значенням поля"
+        text_en: "It overwrites the first document because a unique index acts as an upsert on the field value"
+      - text: "Обидва документи збережуться, а дублікат лише потрапить у журнал сервера як попередження"
+        text_en: "Both documents are stored and the duplicate only appears in the server log as a warning"
+      - text: "Він пройде, бо опція `unique` перевіряється лише для поля `_id`, а не для довільних полів"
+        text_en: "It succeeds because the `unique` option is enforced only for `_id`, not for arbitrary fields"
+    explanation: "Унікальний індекс відхиляє вставку, яка дублює наявне значення ключа, помилкою `E11000`; запис не відбувається. Ніякого перезапису чи попередження замість помилки немає."
+    explanation_en: "A unique index rejects an insert that duplicates an existing key value with an `E11000` error, and nothing is written. There is no overwrite or warning-only mode."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/index-unique/
+  - id: mongodb-007
+    level: junior
+    type: multiple
+    text: "Які твердження про capped-колекції та TTL-індекси в MongoDB правильні?"
+    text_en: "Which statements about capped collections and TTL indexes in MongoDB are true?"
+    options:
+      - text: "Capped-колекція має фіксований розмір: коли місце вичерпано, нові документи витісняють найстарші"
+        text_en: "A capped collection has a fixed size: when space runs out, new documents overwrite the oldest ones"
+        correct: true
+      - text: "TTL-індекс видаляє документ, коли значення поля типу `Date` (або масиву дат) старше за `expireAfterSeconds`"
+        text_en: "A TTL index deletes a document when its `Date` field (or array of dates) is older than `expireAfterSeconds`"
+        correct: true
+      - text: "TTL-індекс завжди одно­польовий: складений індекс з `expireAfterSeconds` сервер відхиляє помилкою"
+        text_en: "A TTL index is always single-field: the server rejects a compound index with `expireAfterSeconds` with an error"
+        correct: true
+      - text: "TTL-індекс працює й на рядках з датою на зразок `\"2026-12-01\"`, бо сервер сам розбирає формат"
+        text_en: "A TTL index also works on date strings such as `\"2026-12-01\"` because the server parses the format itself"
+      - text: "Capped-колекція зростає без обмеження, а старі документи лишаються до явного видалення командою"
+        text_en: "A capped collection grows without limit and old documents stay until you explicitly delete them"
+    explanation: "Capped-колекція — кільцевий буфер: вона не росте понад задану межу й перезаписує найстаріші записи. TTL-індекс працює лише з датами типу BSON `Date` і лише на одному полі."
+    explanation_en: "A capped collection is a circular buffer: it does not grow past its limit and overwrites the oldest records. A TTL index works only with BSON `Date` values and only on one field."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/capped-collections/
+      - https://www.mongodb.com/docs/manual/core/index-ttl/
+  - id: mongodb-008
+    level: junior
+    type: single
+    text: "Які документи й в якому порядку поверне цей запит для колекції з документами `{ n: 1 }` … `{ n: 5 }`?"
+    text_en: "Which documents, in which order, does this query return for a collection with `{ n: 1 }` … `{ n: 5 }`?"
+    code:
+      lang: javascript
+      source: |
+        db.nums.find({}, { _id: 0 }).skip(2).limit(2).sort({ n: -1 })
+    options:
+      - text: "`{ n: 3 }`, `{ n: 2 }`: спершу сортування за спаданням, потім `skip` двох і `limit` двох"
+        text_en: "`{ n: 3 }`, `{ n: 2 }`: first the descending sort, then `skip` of two and `limit` of two"
+        correct: true
+      - text: "`{ n: 4 }`, `{ n: 3 }`: `skip` і `limit` беруть природний порядок, а `sort` лише впорядковує вибране"
+        text_en: "`{ n: 4 }`, `{ n: 3 }`: `skip` and `limit` take the natural order and `sort` only orders the selection"
+      - text: "`{ n: 5 }`, `{ n: 4 }`: `skip` ігнорується, коли перед ним у ланцюжку стоїть `limit`"
+        text_en: "`{ n: 5 }`, `{ n: 4 }`: `skip` is ignored when `limit` comes later in the chain"
+      - text: "`{ n: 2 }`, `{ n: 1 }`: `skip(2)` відраховує документи з кінця відсортованого результату"
+        text_en: "`{ n: 2 }`, `{ n: 1 }`: `skip(2)` counts documents from the end of the sorted result"
+    explanation: "Порядок викликів у ланцюжку курсора не змінює виконання: сервер завжди застосовує `sort`, потім `skip`, потім `limit`. Після сортування 5,4,3,2,1 пропуск двох дає 3 і 2."
+    explanation_en: "The order of calls in a cursor chain does not change execution: the server always applies `sort`, then `skip`, then `limit`. After sorting 5,4,3,2,1, skipping two leaves 3 and 2."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/method/cursor.sort/
+  - id: mongodb-009
+    level: middle
+    type: single
+    text: "Що станеться з вставкою в колекцію, де вже є складений індекс (MongoDB 9.0)?"
+    text_en: "What happens to the insert into a collection that already has this compound index (MongoDB 9.0)?"
+    code:
+      lang: javascript
+      source: |
+        db.items.createIndex({ tags: 1, scores: 1 })
+        db.items.insertOne({ tags: ["x", "y"], scores: [1, 2] })
+    options:
+      - text: "Помилка `cannot index parallel arrays`: у складеному індексі лише одне індексоване поле документа може бути масивом"
+        text_en: "Error `cannot index parallel arrays`: in a compound index only one indexed field of a document may be an array"
+        correct: true
+      - text: "Вставка пройде, а індекс отримає ключі для всіх пар `tags` × `scores` (декартів добуток із 4 ключів)"
+        text_en: "The insert succeeds and the index gets keys for every `tags` × `scores` pair (a Cartesian product of 4 keys)"
+      - text: "Вставка пройде, але документ пропустить індекс, доки довжини обох масивів не збігнуться"
+        text_en: "The insert succeeds but the document skips the index until both arrays have the same length"
+      - text: "Помилка, бо мультиключовий індекс можна створити лише для одного поля, а не складений"
+        text_en: "Error, because a multikey index can only be created on a single field, not as a compound index"
+    explanation: "Складений індекс допускає не більше одного масиву серед індексованих полів документа; два паралельні масиви MongoDB відхиляє, бо кількість ключів виросла б як добуток довжин. Один масив поруч зі скаляром працює."
+    explanation_en: "A compound index allows at most one array among a document's indexed fields; MongoDB rejects two parallel arrays because the key count would grow as the product of the lengths. One array next to a scalar works."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/#compound-multikey-indexes
+  - id: mongodb-010
+    level: middle
+    type: single
+    text: "Який складений індекс найкраще відповідає правилу Equality–Sort–Range для цього запиту, щоб одночасно звузити сканування й віддавати документи вже відсортованими?"
+    text_en: "Which compound index best follows the Equality–Sort–Range rule for this query, narrowing the scan and returning documents already sorted?"
+    code:
+      lang: javascript
+      source: |
+        db.orders.find({ status: "paid", amount: { $gt: 100 } }).sort({ createdAt: 1 })
+    options:
+      - text: "`{ status: 1, createdAt: 1, amount: 1 }`: спершу рівність, потім сортування, діапазон наприкінці"
+        text_en: "`{ status: 1, createdAt: 1, amount: 1 }`: equality first, then sort, range last"
+        correct: true
+      - text: "`{ status: 1, amount: 1, createdAt: 1 }`: діапазон `amount` ставиться перед сортуванням, бо він звужує вибірку"
+        text_en: "`{ status: 1, amount: 1, createdAt: 1 }`: the `amount` range goes before the sort because it narrows the selection"
+      - text: "`{ amount: 1, status: 1, createdAt: 1 }`: діапазонне поле найселективніше, тож іде першим"
+        text_en: "`{ amount: 1, status: 1, createdAt: 1 }`: the range field is the most selective, so it goes first"
+      - text: "`{ amount: 1, createdAt: 1, status: 1 }`: поля йдуть від діапазону до рівності для швидшого сканування"
+        text_en: "`{ amount: 1, createdAt: 1, status: 1 }`: fields go from range to equality for faster scanning"
+    explanation: "Якщо діапазонне поле стоїть перед полем сортування, ключі індексу за `createdAt` більше не впорядковані в межах діапазону й MongoDB додає блокувальний етап `SORT` у пам'яті. Порядок «рівність, сортування, діапазон» цього уникає."
+    explanation_en: "If the range field comes before the sort field, index keys are no longer ordered by `createdAt` within the range and MongoDB adds a blocking in-memory `SORT` stage. The equality, sort, range order avoids that."
+    sources:
+      - https://www.mongodb.com/docs/manual/tutorial/equality-sort-range-guideline/
+  - id: mongodb-011
+    level: middle
+    type: single
+    text: "Що покаже `executionStats` для цього запиту (MongoDB 9.0) і чому?"
+    text_en: "What does `executionStats` show for this query (MongoDB 9.0) and why?"
+    code:
+      lang: javascript
+      source: |
+        db.orders.createIndex({ status: 1, createdAt: 1 })
+        
+        db.orders
+          .find({ status: "paid" }, { _id: 0, status: 1, createdAt: 1 })
+          .explain("executionStats")
+    options:
+      - text: "`totalDocsExamined: 0`: запит покритий індексом, бо всі повернені поля є в ньому, а `_id` виключено"
+        text_en: "`totalDocsExamined: 0`: the query is covered by the index because all returned fields are in it and `_id` is excluded"
+        correct: true
+      - text: "`totalDocsExamined` дорівнює кількості збігів: `explain` завжди читає документи, навіть якщо ключів досить"
+        text_en: "`totalDocsExamined` equals the number of matches: `explain` always reads documents even when keys suffice"
+      - text: "`totalDocsExamined: 0` лише тоді, коли в проєкції лишити `_id`, бо індекс завжди містить `_id`"
+        text_en: "`totalDocsExamined: 0` only if `_id` stays in the projection, because the index always contains `_id`"
+      - text: "Повне сканування колекції `COLLSCAN`, бо проєкція не дозволяє серверу скористатися індексом"
+        text_en: "A full `COLLSCAN`, because the projection prevents the server from using the index"
+    explanation: "Запит покритий, коли фільтр і проєкція використовують лише поля індексу. Індекс `{ status, createdAt }` не містить `_id`, тож без `_id: 0` серверу довелося б читати документи."
+    explanation_en: "A query is covered when the filter and projection use only index fields. The `{ status, createdAt }` index does not contain `_id`, so without `_id: 0` the server would have to read documents."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/query-optimization/
+  - id: mongodb-012
+    level: middle
+    type: single
+    text: "Колекція має унікальний індекс за `email`, а частина користувачів без цього поля. Що станеться з вставкою другого такого користувача й як це виправити?"
+    text_en: "A collection has a unique index on `email`, and some users have no such field. What happens when you insert a second user without it, and how do you fix that?"
+    code:
+      lang: javascript
+      source: |
+        db.users.createIndex({ email: 1 }, { unique: true })
+        db.users.insertOne({ name: "A" })
+        db.users.insertOne({ name: "B" })
+    options:
+      - text: "Помилка `E11000`, бо відсутнє поле це `null`; виправлення — частковий індекс з `$exists: true`"
+        text_en: "`E11000` error, because a missing field counts as `null`; the fix is a partial index with `$exists: true`"
+        correct: true
+      - text: "Помилки не буде, бо унікальний індекс ігнорує документи, у яких немає індексованого поля, і не вважає їх збігом"
+        text_en: "No error, because a unique index ignores documents that lack the indexed field and never treats them as a duplicate"
+      - text: "Помилка `E11000`; виправлення — перебудувати той самий індекс з опцією `background: true` у новій версії сервера"
+        text_en: "`E11000` error; the fix is to rebuild the same index with the `background: true` option on a newer server version"
+      - text: "Помилка валідації схеми, бо унікальний індекс вимагає, щоб поле було обов'язковим у кожному документі колекції"
+        text_en: "A schema validation error, because a unique index requires the field to be mandatory in every document of the collection"
+    explanation: "Для звичайного індексу документ без поля потрапляє в нього зі значенням `null`, тож другий такий документ порушує унікальність. Частковий індекс включає лише документи, що відповідають фільтру, і пропускає решту."
+    explanation_en: "In a regular index a document without the field is indexed with `null`, so a second such document violates uniqueness. A partial index includes only documents matching its filter and skips the rest."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/index-partial/#partial-index-with-unique-constraint
+  - id: mongodb-013
+    level: middle
+    type: single
+    text: "У `orders` є документи з `cid: 1`, `cid: 2` і `cid: 99`, а в `customers` — лише `_id: 1` і `_id: 2`. Скільки документів поверне цей конвеєр?"
+    text_en: "`orders` holds documents with `cid: 1`, `cid: 2` and `cid: 99`, while `customers` has only `_id: 1` and `_id: 2`. How many documents does this pipeline return?"
+    code:
+      lang: javascript
+      source: |
+        db.orders.aggregate([
+          { $lookup: { from: "customers", localField: "cid", foreignField: "_id", as: "c" } },
+          { $unwind: "$c" }
+        ])
+    options:
+      - text: "2: `$unwind` без `preserveNullAndEmptyArrays` відкидає документ із порожнім масивом `c`"
+        text_en: "2: `$unwind` without `preserveNullAndEmptyArrays` drops the document with an empty array `c`"
+        correct: true
+      - text: "3: `$unwind` залишає документ із порожнім масивом, записуючи в `c` значення `null` замість нього"
+        text_en: "3: `$unwind` keeps the document with an empty array and sets `c` to `null` instead of it"
+      - text: "1: `$lookup` бере лише перший збіг у всій колекції, тож розгортається єдиний документ із непорожнім `c`"
+        text_en: "1: `$lookup` takes only the first match in the whole collection, so a single document with a non-empty `c` is unwound"
+      - text: "Помилка, бо `$unwind` не можна застосовувати до поля, яке щойно створив етап `$lookup` у тому самому конвеєрі"
+        text_en: "An error, because `$unwind` cannot be applied to a field that a `$lookup` stage has just created in the same pipeline"
+    explanation: "`$lookup` поводиться як лівий зовнішній join і лишає замовлення з `cid: 99` із `c: []`. `$unwind` за замовчуванням пропускає документи з порожнім або відсутнім масивом."
+    explanation_en: "`$lookup` behaves like a left outer join and keeps the `cid: 99` order with `c: []`. By default `$unwind` skips documents with an empty or missing array."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/operator/aggregation/unwind/#missing-or-non-array-values
+      - https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/
+  - id: mongodb-014
+    level: middle
+    type: single
+    text: "Що буде в масиві `g` після цього оновлення?"
+    text_en: "What will the `g` array contain after this update?"
+    code:
+      lang: javascript
+      source: |
+        // { _id: 1, g: [ { s: 80, ok: false }, { s: 40, ok: false }, { s: 60, ok: false } ] }
+        db.exams.updateOne(
+          { _id: 1 },
+          { $set: { "g.$[x].ok": true } },
+          { arrayFilters: [ { "x.s": { $gte: 50 } } ] }
+        )
+    options:
+      - text: "`ok: true` у елементів зі `s: 80` і `s: 60`: оновлюються всі елементи, що відповідають `arrayFilters`"
+        text_en: "`ok: true` on the `s: 80` and `s: 60` elements: every element matching `arrayFilters` is updated"
+        correct: true
+      - text: "`ok: true` лише в першого елемента зі `s: 80`, бо `$[x]` діє як позиційний оператор `$`"
+        text_en: "`ok: true` only on the first element with `s: 80`, because `$[x]` works like the positional `$` operator"
+      - text: "`ok: true` в усіх трьох елементів, бо `arrayFilters` лише називає змінну й не обмежує вибір"
+        text_en: "`ok: true` on all three elements, because `arrayFilters` only names the variable and does not restrict the choice"
+      - text: "Жоден елемент не зміниться, бо фільтр `updateOne` не містить умови на елементи масиву `g`"
+        text_en: "No element changes because the `updateOne` filter has no condition on elements of `g`"
+    explanation: "Фільтрований позиційний оператор `$[x]` оновлює всі елементи масиву, що задовольняють умову з `arrayFilters`. Оператор `$` без дужок змінює лише перший збіг."
+    explanation_en: "The filtered positional operator `$[x]` updates all array elements that satisfy the `arrayFilters` condition. The plain `$` operator changes only the first match."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/operator/update/positional-filtered/
+  - id: mongodb-015
+    level: middle
+    type: multiple
+    text: "Колекція містила документ `{ qty: -1 }`, а потім командою `collMod` їй задали валідатор `qty >= 0`. Які твердження про валідацію правильні?"
+    text_en: "A collection contained `{ qty: -1 }`, and then `collMod` gave it a validator `qty >= 0`. Which statements about validation are true?"
+    options:
+      - text: "За типових `strict` і `error` оновлення іншого поля в цьому недійсному документі відхиляється з помилкою 121"
+        text_en: "With the default `strict` and `error`, updating another field of that invalid document is rejected with error 121"
+        correct: true
+      - text: "З `validationLevel: moderate` те саме оновлення пройде, а вставка нового недійсного документа відхилиться"
+        text_en: "With `validationLevel: moderate` the same update succeeds while inserting a new invalid document is still rejected"
+        correct: true
+      - text: "З `validationAction: warn` недійсний документ записується, а порушення потрапляє в журнал `mongod`"
+        text_en: "With `validationAction: warn` an invalid document is written and the violation goes to the `mongod` log"
+        correct: true
+      - text: "Валідатор перевіряє лише вставки, тому оновлення наявних документів проходять за будь-якого рівня"
+        text_en: "The validator checks only inserts, so updates to existing documents pass at any validation level"
+      - text: "Команда `collMod` із валідатором автоматично видаляє документи, які не відповідають новим правилам"
+        text_en: "The `collMod` command with a validator automatically deletes documents that do not match the new rules"
+    explanation: "Додавання валідатора не чіпає наявні дані, але за `strict` кожне оновлення документа перевіряється повністю. `moderate` звільняє від перевірки оновлення вже недійсних документів, а `warn` лише записує порушення в журнал."
+    explanation_en: "Adding a validator does not touch existing data, but under `strict` every update is validated against the whole document. `moderate` exempts updates to already invalid documents, and `warn` only logs the violation."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/schema-validation/specify-validation-level/
+      - https://www.mongodb.com/docs/manual/core/schema-validation/handle-invalid-documents/
+  - id: mongodb-016
+    level: middle
+    type: multiple
+    text: "Які твердження про видалення документів TTL-індексом правильні?"
+    text_en: "Which statements about TTL index deletion are true?"
+    options:
+      - text: "Видалення виконує фоновий потік, що запускається приблизно раз на 60 секунд, тож термін минув ще не означає, що документ зник"
+        text_en: "Deletion is done by a background thread that runs about every 60 seconds, so an expired document may still be present"
+        correct: true
+      - text: "Запит може повернути документ із простроченою датою, якщо потік його ще не видалив"
+        text_en: "A query can return a document with an expired date if the thread has not removed it yet"
+        correct: true
+      - text: "На replica set видаляє лише primary, а secondary отримують ці видалення через реплікацію"
+        text_en: "In a replica set only the primary deletes, and secondaries receive those deletions through replication"
+        correct: true
+      - text: "Документ видаляється точно в момент, коли минув `expireAfterSeconds` відносно значення поля"
+        text_en: "A document is deleted exactly at the moment `expireAfterSeconds` has passed relative to the field value"
+      - text: "Кожен secondary видаляє протерміновані документи сам, за власним годинником, незалежно від primary"
+        text_en: "Each secondary deletes expired documents itself, using its own clock, independently of the primary"
+    explanation: "TTL — це періодичне прибирання, а не таймер на кожному документі: фоновий потік перевіряє індекс приблизно щохвилини, а при великому навантаженні й довше. На secondary потік простоює, видалення приходять з oplog."
+    explanation_en: "TTL is periodic cleanup, not a timer on each document: a background thread checks the index about every minute and longer under heavy load. On secondaries the thread is idle and deletions arrive from the oplog."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/index-ttl/
+  - id: mongodb-017
+    level: senior
+    type: single
+    text: "Застосунок пише на primary з `w: \"majority\"` і одразу читає з `readPreference: \"secondary\"`, інколи не бачачи щойно записаного. Що гарантує читання власних записів?"
+    text_en: "An application writes to the primary with `w: \"majority\"` and immediately reads with `readPreference: \"secondary\"`, sometimes missing what it just wrote. What guarantees reading its own writes?"
+    options:
+      - text: "Причинно узгоджена сесія (causal consistency) із read concern `majority` і write concern `majority` в операціях цієї сесії"
+        text_en: "A causally consistent session with read concern `majority` and write concern `majority` for the operations in that session"
+        correct: true
+      - text: "Збільшити `maxStalenessSeconds`, щоб читання йшло лише з тих secondary, які не відстають більше за поріг"
+        text_en: "Raise `maxStalenessSeconds` so reads go only to secondaries that lag less than the threshold"
+      - text: "Додати до запису `j: true`, бо журналування на primary гарантує, що secondary одразу побачить запис"
+        text_en: "Add `j: true` to the write, because journaling on the primary guarantees the secondary sees it at once"
+      - text: "Читати з secondary з read concern `linearizable`: воно дочекається всіх попередніх записів на будь-якому вузлі"
+        text_en: "Read from the secondary with read concern `linearizable`, which waits for all earlier writes on any node"
+    explanation: "Secondary реплікують асинхронно, тому звичайне читання може відставати. Причинно узгоджена сесія передає позначку часу останньої операції й змушує secondary дочекатися її, але повні гарантії документація дає лише для пари `majority` + `majority`."
+    explanation_en: "Secondaries replicate asynchronously, so a plain read can lag. A causally consistent session carries the last operation's timestamp and makes the secondary wait for it, but the docs give the full guarantees only for the `majority` + `majority` pair."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/
+      - https://www.mongodb.com/docs/manual/core/read-preference/
+  - id: mongodb-018
+    level: senior
+    type: single
+    text: "Під час `updateOne` (поза транзакцією, значення за замовчуванням, драйвер сучасної версії) сталося вибори нового primary й обрив з'єднання. Що зробить драйвер?"
+    text_en: "During an `updateOne` (outside a transaction, default settings, a modern driver) an election happened and the connection dropped. What does the driver do?"
+    options:
+      - text: "Знайде новий primary і повторить запис один раз сам; сервер не застосує його вдруге, якщо перший вдався"
+        text_en: "It finds the new primary and retries the write once on its own; the server will not apply it twice if the first attempt succeeded"
+        correct: true
+      - text: "Повторюватиме запис безкінечно, доки кластер не підтвердить його, незалежно від налаштованого таймаута"
+        text_en: "It retries the write indefinitely until the cluster acknowledges it, regardless of the configured timeout"
+      - text: "Одразу поверне помилку мережі; повтор виконує лише код застосунку, бо драйвер не знає, чи запис дійшов"
+        text_en: "It returns the network error at once; only application code retries, because the driver cannot know whether the write arrived"
+      - text: "Перенаправить повтор на secondary з найменшою затримкою, щоб не чекати завершення виборів"
+        text_en: "It sends the retry to the secondary with the lowest lag so it does not have to wait for the election to finish"
+    explanation: "Retryable writes увімкнені за замовчуванням: драйвер після мережевої помилки або відсутності primary обирає сервер і повторює операцію один раз з тим самим ідентифікатором. Записи в транзакції окремо не повторюються, а `w: 0` не повторюється зовсім."
+    explanation_en: "Retryable writes are on by default: after a network error or missing primary the driver selects a server and retries the operation once with the same identifier. Writes inside a transaction are not retried individually, and `w: 0` is not retried at all."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/retryable-writes/
+  - id: mongodb-019
+    level: senior
+    type: multiple
+    text: "Які твердження про change streams у MongoDB правильні?"
+    text_en: "Which statements about MongoDB change streams are true?"
+    options:
+      - text: "Поле `_id` події є resume token, і конвеєр не повинен його змінювати чи прибирати"
+        text_en: "The event's `_id` field is the resume token, and the pipeline must not modify or remove it"
+        correct: true
+      - text: "Відновити потік із токена можна, лише поки в oplog лишилася відповідна йому операція"
+        text_en: "A stream can be resumed from a token only while the oplog still holds its operation"
+        correct: true
+      - text: "`fullDocument: \"updateLookup\"` повертає актуальну majority-committed версію, яка може відрізнятися від стану в момент оновлення"
+        text_en: "`fullDocument: \"updateLookup\"` returns the current majority-committed version, which may differ from the state then"
+        correct: true
+      - text: "Токен лишається чинним необмежений час, бо події зберігаються в окремій системній колекції"
+        text_en: "The token stays valid indefinitely because events are stored in a separate system collection"
+      - text: "`updateLookup` повертає документ точно таким, яким він був одразу після цього оновлення"
+        text_en: "`updateLookup` returns the document exactly as it was right after that update"
+    explanation: "Change stream читає oplog, тож давність, з якої можна відновитися, обмежена вікном oplog. `updateLookup` робить окреме читання вже після події, тому проміжні зміни можуть у нього потрапити."
+    explanation_en: "A change stream reads the oplog, so how far back you can resume is limited by the oplog window. `updateLookup` performs a separate read after the event, so later changes can show up in it."
+    sources:
+      - https://www.mongodb.com/docs/manual/changestreams/
+  - id: mongodb-020
+    level: senior
+    type: multiple
+    text: "Які твердження про обробку помилок у транзакціях MongoDB правильні?"
+    text_en: "Which statements about error handling in MongoDB transactions are true?"
+    options:
+      - text: "Помилку з міткою `TransientTransactionError` можна обробити повтором усієї транзакції спочатку"
+        text_en: "An error labeled `TransientTransactionError` is handled by retrying the entire transaction from the start"
+        correct: true
+      - text: "Після `UnknownTransactionCommitResult` можна повторити лише `commitTransaction`, не повторюючи операції"
+        text_en: "After `UnknownTransactionCommitResult` you can retry only `commitTransaction` without repeating the operations"
+        correct: true
+      - text: "Callback API (`withTransaction`) сам повторює транзакцію й коміт, коли бачить ці мітки"
+        text_en: "The callback API (`withTransaction`) retries the transaction and the commit on its own when it sees these labels"
+        correct: true
+      - text: "Після `TransientTransactionError` достатньо повторити лише останню операцію, бо попередні вже збережено"
+        text_en: "After `TransientTransactionError` it is enough to retry only the last operation because the earlier ones are saved"
+      - text: "`UnknownTransactionCommitResult` означає, що транзакцію точно відкотено, тож її слід виконати заново"
+        text_en: "`UnknownTransactionCommitResult` means the transaction was definitely rolled back, so it must be run again"
+    explanation: "Мітка `TransientTransactionError` означає, що транзакцію скасовано, тому повторюють усю. За `UnknownTransactionCommitResult` результат коміту невідомий, і безпечно повторювати лише сам коміт."
+    explanation_en: "The `TransientTransactionError` label means the transaction was aborted, so the whole thing is retried. With `UnknownTransactionCommitResult` the commit outcome is unknown and only the commit itself is safe to retry."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/transactions-in-applications/
+  - id: mongodb-021
+    level: senior
+    type: single
+    text: "Secondary вимкнули на три дні для обслуговування, а вікно oplog на primary — близько 8 годин. Що буде після її повернення в мережу?"
+    text_en: "A secondary was switched off for three days for maintenance and the oplog window on the primary is about 8 hours. What happens when it comes back online?"
+    options:
+      - text: "Вона надто відстала, щоб наздогнати через oplog, тож її треба повністю ресинхронізувати (initial sync)"
+        text_en: "It has fallen too far behind to catch up through the oplog, so it must be fully resynchronized (initial sync)"
+        correct: true
+      - text: "Вона застосує записи з oplog за останні 8 годин і пропустить решту, бо Mongo ігнорує старі операції"
+        text_en: "It applies the last 8 hours of the oplog and skips the rest, because Mongo ignores old operations"
+      - text: "Primary призупинить записи, доки secondary не наздожене, щоб не втратити жодної операції"
+        text_en: "The primary pauses writes until the secondary catches up so that no operation is lost"
+      - text: "Вона відновить стан зі свого журналу WiredTiger, бо журнал містить усі пропущені операції"
+        text_en: "It restores its state from its own WiredTiger journal because the journal contains all the missed operations"
+    explanation: "Secondary наздоганяє, лише поки потрібні операції ще є в oplog; це обмежене вікно часу. Далі її лишається перебудувати з нуля, а профілактика — більший oplog (`replSetResizeOplog`) або коротші простої."
+    explanation_en: "A secondary can catch up only while the operations it needs are still in the oplog, a bounded time window. After that it has to be rebuilt from scratch; prevention is a larger oplog (`replSetResizeOplog`) or shorter downtimes."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/replica-set-oplog/#oplog-window
+      - https://www.mongodb.com/docs/manual/core/replica-set-sync/
+  - id: mongodb-022
+    level: senior
+    type: single
+    text: "10 000 датчиків пишуть показник щосекунди; у звичайній колекції один документ на вимір, і індекси роздуваються. Що найкраще підходить (MongoDB 9.0)?"
+    text_en: "10,000 sensors write a reading every second; in a regular collection with one document per reading the indexes are bloating. What fits best (MongoDB 9.0)?"
+    options:
+      - text: "Time series колекція з `timeField: \"ts\"` і `metaField: \"sensorId\"`: дані зберігаються стиснутими групами (buckets)"
+        text_en: "A time series collection with `timeField: \"ts\"` and `metaField: \"sensorId\"`: data is stored compressed in buckets"
+        correct: true
+      - text: "Capped-колекція достатнього розміру: вона стискає виміри й прибирає потребу в індексах для запитів за часом"
+        text_en: "A capped collection of sufficient size: it compresses readings and removes the need for time-based indexes"
+      - text: "Один документ на датчик із масивом `readings`, у який щосекунди додається вимір через `$push`"
+        text_en: "One document per sensor with a `readings` array that gets a new reading every second via `$push`"
+      - text: "Звичайна колекція з TTL-індексом на `ts`, бо TTL групує сусідні виміри й стискає їх у блоки"
+        text_en: "A regular collection with a TTL index on `ts`, because TTL groups neighboring readings and compresses them into blocks"
+    explanation: "Time series колекція сама групує виміри за `metaField` і часом у bucket-и, зменшуючи обсяг даних та індексів. Масив у одному документі впирається в ліміт 16 МіБ, а TTL лише видаляє дані й нічого не стискає."
+    explanation_en: "A time series collection groups readings by `metaField` and time into buckets itself, reducing data and index volume. An array in one document hits the 16 MiB limit, and TTL only deletes data and compresses nothing."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/timeseries-collections/
+      - https://www.mongodb.com/docs/manual/core/timeseries/timeseries-procedures/
+  - id: mongodb-023
+    level: senior
+    type: multiple
+    text: "Які твердження про ліміт розміру документа в MongoDB правильні?"
+    text_en: "Which statements about the document size limit in MongoDB are true?"
+    options:
+      - text: "Максимальний розмір одного BSON-документа — 16 МіБ, разом із вкладеними документами та масивами"
+        text_en: "The maximum size of a single BSON document is 16 MiB, including nested documents and arrays"
+        correct: true
+      - text: "Оновлення, після якого документ перевищив би 16 МіБ, відхиляється, наприклад `$push` у великий масив"
+        text_en: "An update that would push a document over 16 MiB is rejected, for example a `$push` into a large array"
+        correct: true
+      - text: "GridFS ділить файл на частини (за замовчуванням по 255 КіБ), кожна з яких — окремий документ"
+        text_en: "GridFS splits a file into chunks (255 KiB by default), each stored as its own document"
+        correct: true
+      - text: "Ліміт діє на всю колекцію, тому 16 МіБ загалом можна зберегти лише в одній колекції"
+        text_en: "The limit applies to the whole collection, so only 16 MiB in total can be stored in one collection"
+      - text: "Масив, який росте через `$push`, обрізається сервером до 16 МіБ, а надлишок мовчки відкидається"
+        text_en: "An array growing through `$push` is truncated by the server at 16 MiB and the excess is silently discarded"
+    explanation: "Ліміт стосується кожного окремого BSON-документа, а не колекції, і перевищення дає помилку, а не обрізання. Для великих файлів існує GridFS, а для необмежено зростаючих списків — окремі документи."
+    explanation_en: "The limit applies to each individual BSON document, not to the collection, and exceeding it raises an error instead of truncating. GridFS exists for large files, and separate documents for unboundedly growing lists."
+    sources:
+      - https://www.mongodb.com/docs/manual/reference/limits/#bson-documents
+      - https://www.mongodb.com/docs/manual/core/gridfs/
+  - id: mongodb-024
+    level: senior
+    type: single
+    text: "Дані користувачів з `region: \"EU\"` мають лежати лише на шардах у Європі. Яка конфігурація це забезпечить (MongoDB 9.0)?"
+    text_en: "Data of users with `region: \"EU\"` must live only on shards in Europe. Which configuration achieves this (MongoDB 9.0)?"
+    options:
+      - text: "Ключ шардування `{ region: 1, userId: 1 }`, шарди з міткою зони `EU` і діапазон зони за префіксом `region`"
+        text_en: "Shard key `{ region: 1, userId: 1 }`, shards tagged with the zone `EU` and a zone range on the `region` prefix"
+        correct: true
+      - text: "Ключ `{ userId: \"hashed\" }` і діапазон зони за `region`, бо зони можна задавати за будь-яким полем документа"
+        text_en: "Key `{ userId: \"hashed\" }` and a zone range on `region`, because zones can be defined on any document field"
+      - text: "Будь-який ключ шардування разом із read preference із тегами `EU`, які спрямовують і запис, і читання"
+        text_en: "Any shard key plus a read preference with `EU` tags that directs both writes and reads"
+      - text: "Ключ `{ region: \"hashed\" }`, бо хеш значення `EU` завжди потрапляє на шарди з тим самим тегом"
+        text_en: "Key `{ region: \"hashed\" }`, because the hash of the `EU` value always lands on shards with the same tag"
+    explanation: "Діапазони зон задаються лише за полями ключа шардування (для складеного — з префіксом), тому `region` має бути на початку ключа. Теги read preference впливають лише на читання, а хеш не зберігає порядок значень і не прив'язується до зони."
+    explanation_en: "Zone ranges can only use shard key fields (a prefix for a compound key), so `region` has to lead the key. Read preference tags affect reads only, and a hash neither preserves value order nor maps to a zone."
+    sources:
+      - https://www.mongodb.com/docs/manual/core/zone-sharding/

@@ -133,7 +133,7 @@
 | Node.js — `nodejs` | ★`javascript`, ★`typescript`, `nodejs-runtime`, `express-fastify`, `nestjs`, `prisma-typeorm`, ★`sql`, ★`nosql`, ★`api-design`, ★`docker-k8s` |
 | Go — `go` | `go-lang`, `go-concurrency`, `go-runtime`, `go-http`, `go-db`, ★`api-design`, ★`sql`, ★`messaging`, ★`architecture`, ★`docker-k8s` |
 | PHP — `php` | `php-lang`, `laravel`, `symfony`, `php-orm`, `composer-psr`, `phpunit`, ★`sql`, ★`nosql`, ★`api-design`, ★`architecture` |
-| SQL — `sql`, NoSQL — `nosql`, Патерни (en Patterns) — `architecture`, Брокери — `messaging`, API-дизайн — `api-design` | по одній однойменній темі |
+| SQL — `sql`, NoSQL — `nosql`, Redis — `redis`, MongoDB — `mongodb`, Elasticsearch — `elasticsearch`, DynamoDB — `dynamodb`, Cosmos DB — `cosmosdb`, Патерни (en Patterns) — `architecture`, Брокери — `messaging`, API-дизайн — `api-design` | по одній однойменній темі |
 
 **Frontend**
 
@@ -150,14 +150,19 @@
 |---|---|
 | Docker/K8s — `docker-k8s`, AWS — `aws`, Azure — `azure` | по одній однойменній темі |
 
-### 4.2 Теми (61): id → назва → що покриває
+### 4.2 Теми (66): id → назва → що покриває
 
-**Спільні (13)**
+**Спільні (18)**
 
 | id | Назва | Покриває |
 |---|---|---|
 | `sql` | SQL і реляційні БД | запити, JOIN, індекси, транзакції, рівні ізоляції, нормалізація, плани виконання |
 | `nosql` | NoSQL і кеш | Redis, MongoDB, моделі даних, кешування, TTL, консистентність |
+| `redis` | Redis | Структури даних, персистентність, витіснення, реплікація, Streams, Cluster |
+| `mongodb` | MongoDB | Документи, індекси, агрегації, моделювання, реплікація, шардування |
+| `elasticsearch` | Elasticsearch | Мапінги, аналіз тексту, запити, релевантність, агрегації, шарди |
+| `dynamodb` | DynamoDB | Ключі, індекси, ємність, умовні записи, транзакції, Streams |
+| `cosmosdb` | Cosmos DB | Партиціювання, RU, узгодженість, індексація, change feed, мультирегіон |
 | `api-design` | API-дизайн | REST, коди статусів, версіонування, ідемпотентність, gRPC і Protobuf, GraphQL, WebSocket |
 | `messaging` | Брокери повідомлень | Kafka, RabbitMQ, гарантії доставки, outbox, ідемпотентні консюмери |
 | `architecture` | Архітектура й патерни | SOLID, GoF-патерни, Clean Architecture, DDD, мікросервіси, system design |
