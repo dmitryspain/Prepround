@@ -27,6 +27,8 @@ questions:
       `WHERE` discards rows before `GROUP BY`, so it cannot contain aggregate functions. `HAVING` is
       applied to groups that have already been formed and usually contains a condition on an aggregate,
       for example `HAVING COUNT(*) > 5`.
+    sources:
+      - https://www.postgresql.org/docs/18/sql-select.html#SQL-HAVING
 
   - id: sql-002
     level: junior
@@ -58,6 +60,8 @@ questions:
       `LEFT JOIN` returns every row of the left table together with all matching rows of the right table:
       Ann twice, Bob once. Eve has no orders, so she appears in the result once, with `NULL` in place of
       `o.id`.
+    sources:
+      - https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-JOIN
 
   - id: sql-003
     level: junior
@@ -85,6 +89,9 @@ questions:
       An ordinary comparison with `NULL` yields `NULL`, and `WHERE` keeps only rows where the condition is
       `TRUE`, which is why `IS NULL` exists. `COUNT(column)` counts only non-`NULL` values, while
       `COUNT(*)` counts all rows.
+    sources:
+      - https://www.postgresql.org/docs/18/functions-comparison.html#FUNCTIONS-COMPARISON-PRED-TABLE
+      - https://www.postgresql.org/docs/18/functions-aggregate.html
 
   - id: sql-004
     level: junior
@@ -109,6 +116,8 @@ questions:
       A primary key is `UNIQUE` together with `NOT NULL`, and a table can have only one. PostgreSQL
       creates a unique index for it, but the order of rows in the table does not depend on that, and value
       generation is specified separately, for example `GENERATED ALWAYS AS IDENTITY`.
+    sources:
+      - https://www.postgresql.org/docs/18/ddl-constraints.html#DDL-CONSTRAINTS-PRIMARY-KEYS
 
   - id: sql-005
     level: middle
@@ -134,6 +143,8 @@ questions:
       The index on `email` stores the column values themselves, while the condition compares the result of
       a function, so this index does not fit it. An expression index on `lower(email)` stores the function
       result, and a query with the same expression can use it.
+    sources:
+      - https://www.postgresql.org/docs/18/indexes-expressional.html
 
   - id: sql-006
     level: middle
@@ -160,6 +171,8 @@ questions:
       In `READ COMMITTED` each command sees data committed before it began, so two identical `SELECT`s in
       one transaction can return different results. PostgreSQL does not show uncommitted changes of other
       transactions at any isolation level, so dirty reads cannot happen there.
+    sources:
+      - https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED
 
   - id: sql-007
     level: middle
@@ -191,6 +204,8 @@ questions:
       `RANK()` gives equal values the same rank and skips the following numbers, so after the first two
       comes 3. `DENSE_RANK()` numbers without gaps (`1, 1, 2`), and `ROW_NUMBER()` numbers all rows
       consecutively (`1, 2, 3`).
+    sources:
+      - https://www.postgresql.org/docs/18/functions-window.html#FUNCTIONS-WINDOW
 
   - id: sql-008
     level: middle
@@ -215,6 +230,9 @@ questions:
       `EXPLAIN` only shows the plan with the planner's estimates, while with `ANALYZE` the query is
       executed and actual values are shown. So `INSERT`, `UPDATE` or `DELETE` under `EXPLAIN ANALYZE`
       really change data unless wrapped in a transaction with `ROLLBACK`.
+    sources:
+      - https://www.postgresql.org/docs/18/sql-explain.html
+      - https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE
 
   - id: sql-009
     level: senior
@@ -239,6 +257,8 @@ questions:
       In PostgreSQL `REPEATABLE READ` works with a single data snapshot for the whole transaction, so
       there are no non-repeatable or phantom reads, although the SQL standard allows phantoms at this
       level. Serialization anomalies such as write skew are excluded only by `SERIALIZABLE`.
+    sources:
+      - https://www.postgresql.org/docs/18/transaction-iso.html#XACT-REPEATABLE-READ
 
   - id: sql-010
     level: senior
@@ -267,6 +287,9 @@ questions:
       The planner picks a plan by estimated cost: if many rows are selected or statistics (`ANALYZE`) are
       inaccurate, a sequential scan is, or seems, cheaper. A B-tree helps `LIKE` only when the pattern is
       anchored at the start of the string, as in `'term%'`.
+    sources:
+      - https://www.postgresql.org/docs/18/indexes-types.html
+      - https://www.postgresql.org/docs/18/using-explain.html
 
   - id: sql-011
     level: senior
@@ -299,6 +322,8 @@ questions:
       Rows skipped by `OFFSET` are still computed on the server, so the cost grows with the page number.
       Keyset pagination continues from the last shown key `(created_at, id)` and, with a matching index,
       reads only the 20 needed rows.
+    sources:
+      - https://www.postgresql.org/docs/18/queries-limit.html
 
   - id: sql-012
     level: senior
@@ -328,6 +353,9 @@ questions:
       Row locks in PostgreSQL interfere only with those who modify or lock the same rows, while ordinary
       reads do not notice them. `FOR UPDATE` holds the lock until `COMMIT` or `ROLLBACK`, and `NOWAIT` and
       `SKIP LOCKED` only determine what to do with rows that are already locked.
+    sources:
+      - https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS
+      - https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE
 
   - id: sql-013
     level: junior

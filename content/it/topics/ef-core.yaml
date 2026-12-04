@@ -28,6 +28,8 @@ questions:
       `SaveChanges` takes the changes from the ChangeTracker and runs the required `INSERT`, `UPDATE`, and `DELETE` commands.
       These cover the added, modified, and deleted entities. If the provider supports transactions, all changes from one call run in a single transaction:
       either all of them are applied or none.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/saving/basic
 
   - id: ef-core-002
     level: junior
@@ -50,6 +52,8 @@ questions:
     explanation_en: >
       By default `AddDbContext` registers the context as scoped, that is, one instance per request.
       `DbContext` is not thread-safe and accumulates tracked entities, so a single instance for the whole application is a mistake.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#dbcontext-in-dependency-injection-for-aspnet-core
 
   - id: ef-core-003
     level: junior
@@ -78,6 +82,9 @@ questions:
       `migrations add` only generates the migration code and updates the model snapshot, while `database update` changes the database schema.
       EF Core keeps the history of applied migrations in `__EFMigrationsHistory`, and a latest migration that
       has not been applied yet is removed with `dotnet ef migrations remove`.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing
+      - https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/history-table
 
   - id: ef-core-004
     level: junior
@@ -106,6 +113,8 @@ questions:
     explanation_en: >
       `Include` is eager loading: related entities are loaded together with the main ones, by default in the same SQL query.
       It is not a filter: blogs without posts are in the result too, with an empty collection.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/querying/related-data/eager
 
   - id: ef-core-005
     level: middle
@@ -128,6 +137,8 @@ questions:
     explanation_en: >
       The entities are not added to the ChangeTracker, so reading is faster and uses less memory.
       But `SaveChanges` will not save changes made to them until they are attached with `Attach` or `Update`.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/querying/tracking
 
   - id: ef-core-006
     level: middle
@@ -188,6 +199,8 @@ questions:
     explanation_en: >
       `Find` searches by primary key and checks the ChangeTracker first: if the entity is already tracked,
       there is no database query. `FirstOrDefault` always runs an SQL query.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbset-1.find
 
   - id: ef-core-008
     level: middle
@@ -216,6 +229,9 @@ questions:
       For tracked entities, EF Core keeps a snapshot of the original values and compares the current ones with it in `SaveChanges`.
       One property was changed, so the `UPDATE` contains only that one. `Update()` is needed for detached entities
       and marks all properties as modified.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/change-tracking/change-detection
+      - https://learn.microsoft.com/en-us/ef/core/saving/disconnected-entities
 
   - id: ef-core-009
     level: senior
@@ -243,6 +259,8 @@ questions:
       `ExecuteUpdate` and `ExecuteDelete` (since EF Core 7) are translated into a single SQL `UPDATE` or `DELETE` command
       and run immediately. They do not touch the ChangeTracker, so tracked entities keep their old values,
       and you have to synchronize them yourself.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete
 
   - id: ef-core-010
     level: senior
@@ -269,6 +287,8 @@ questions:
       A single query with a `JOIN` of two collections returns the product of their rows and duplicates the parent entity's data.
       Split queries remove this at the cost of several database round trips, and without a serializable or snapshot transaction
       the data can diverge between those round trips.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/querying/single-split-queries
 
   - id: ef-core-011
     level: senior
@@ -302,6 +322,8 @@ questions:
       EF Core cannot see the body of a compiled method, so it cannot translate it to SQL.
       Since version 3.0, client evaluation is allowed only in the final `Select`, and an untranslatable expression
       anywhere else in the query throws an exception instead of silently loading the whole table.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/querying/client-eval
 
   - id: ef-core-012
     level: senior
@@ -327,6 +349,8 @@ questions:
       EF Core does not lock rows; it checks that the token in the database is still the one that was read.
       If the row was changed in the meantime, the `UPDATE` will not find it by the condition, and EF will throw `DbUpdateConcurrencyException`,
       while how to resolve the conflict is up to the application code.
+    sources:
+      - https://learn.microsoft.com/en-us/ef/core/saving/concurrency
 
   - id: ef-core-013
     level: junior

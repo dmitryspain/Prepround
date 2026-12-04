@@ -33,6 +33,8 @@ questions:
       якщо рівні всі їхні властивості. Тому `a == b` дає `True`, хоча це два різні об'єкти.
     explanation_en: >
       For a `record`, the compiler generates value-based equality: instances of the same type are equal if all their properties are equal. So `a == b` gives `True`, even though they are two different objects.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record#value-equality
 
   - id: csharp-002
     level: junior
@@ -57,6 +59,9 @@ questions:
       `string`, масиви й `object` — посилальні типи, хоча `string` незмінний і порівнюється за вмістом.
     explanation_en: >
       `int` (`System.Int32`) and `DateTime` are structs, i.e. value types. `string`, arrays, and `object` are reference types, even though `string` is immutable and compared by content.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-types
+      - https://learn.microsoft.com/en-us/dotnet/api/system.datetime
 
   - id: csharp-003
     level: junior
@@ -78,6 +83,8 @@ questions:
       Змінна так само строго типізована, ніби тип написали явно.
     explanation_en: >
       `var` is implicit typing: the compiler determines the type from the initializer, here `int`. The variable is just as strongly typed as if the type had been written explicitly.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/declarations#implicitly-typed-local-variables
 
   - id: csharp-004
     level: junior
@@ -99,6 +106,8 @@ questions:
       і прапорець `HasValue`, тож може позначати відсутність значення.
     explanation_en: >
       For a value type, `T?` is shorthand for the `Nullable<T>` struct. It stores the value and a `HasValue` flag, so it can represent the absence of a value.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/nullable-value-types
 
   - id: csharp-005
     level: middle
@@ -127,6 +136,9 @@ questions:
       `Count()` перелічує список уже з елементом `4`, тож умову справджують 2, 3 і 4.
     explanation_en: >
       `Where` is deferred: the query only describes a filter and walks the collection when it is enumerated. `Count()` enumerates the list that already contains `4`, so 2, 3, and 4 satisfy the condition.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/
+      - https://learn.microsoft.com/en-us/dotnet/csharp/linq/get-started/introduction-to-linq-queries
 
   - id: csharp-006
     level: middle
@@ -152,6 +164,9 @@ questions:
       перелічують джерело одразу. `Where` і `Select` повертають новий запит, який виконається лише під час перелічення.
     explanation_en: >
       Methods that return a single value (`Count`, `First`) or materialize a collection (`ToList`) enumerate the source immediately. `Where` and `Select` return a new query that runs only when it is enumerated.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/
+      - https://learn.microsoft.com/en-us/dotnet/csharp/linq/get-started/introduction-to-linq-queries
 
   - id: csharp-007
     level: middle
@@ -175,6 +190,8 @@ questions:
       Поведінка програми під час виконання від цього не змінюється.
     explanation_en: >
       Nullable reference types are static analysis: the compiler only warns about a possible `null`. The program's run-time behavior does not change.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/nullable-reference-types
 
   - id: csharp-008
     level: middle
@@ -196,6 +213,8 @@ questions:
       і так стерти чужі підписки. Обробники викликаються синхронно, по черзі, у потоці, який викликав подію.
     explanation_en: >
       `event` restricts access to the delegate: external code cannot raise the event or assign to it with `=` and thereby wipe out other subscribers. Handlers are invoked synchronously, one after another, on the thread that raised the event.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/event
 
   - id: csharp-009
     level: senior
@@ -228,6 +247,8 @@ questions:
       а `Func<out TResult>` дозволяє лише перехід від `Func<string>` до `Func<object>`, не навпаки.
     explanation_en: >
       `IEnumerable<out T>` is covariant and `Action<in T>` is contravariant: a sequence of strings can be read as a sequence of `object`, and an action on `object` fits a string. `List<T>` and `IList<T>` are invariant, and `Func<out TResult>` only allows going from `Func<string>` to `Func<object>`, not the other way.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance
 
   - id: csharp-010
     level: senior
@@ -270,6 +291,9 @@ questions:
       структури компілятор робить захисну копію поля. `Increment` збільшує копію, а саме поле лишається `0`.
     explanation_en: >
       A `readonly` field cannot be changed outside a constructor, so before calling an ordinary (non-`readonly`) struct method the compiler makes a defensive copy of the field. `Increment` increments the copy, and the field itself stays `0`.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/expressions#1266-function-member-invocation
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/classes#1553-readonly-fields
 
   - id: csharp-011
     level: senior
@@ -304,6 +328,8 @@ questions:
       вона дорівнює 3. У `foreach` з C# 5 кожна ітерація має власну змінну, тому там лямбди побачили б різні значення.
     explanation_en: >
       A lambda captures the variable itself, not its value. In a `for` loop, `i` is a single variable shared by all iterations, and after the loop it equals 3. In `foreach` since C# 5, each iteration has its own variable, so there the lambdas would see different values.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/lambda-expressions#capture-of-outer-variables-and-variable-scope-in-lambda-expressions
 
   - id: csharp-012
     level: senior
@@ -325,6 +351,9 @@ questions:
       і узагальнений метод викликає їх без екземпляра. Через екземпляр чи змінну інтерфейсу такі члени не викликаються.
     explanation_en: >
       Generic math is built on this: `INumber<T>` requires the type to provide operators and members such as `T.Zero`, and a generic method calls them without an instance. Such members cannot be called through an instance or an interface-typed variable.
+    sources:
+      - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/interface
+      - https://learn.microsoft.com/en-us/dotnet/standard/generics/math
 
   - id: csharp-013
     level: junior
