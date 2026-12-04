@@ -294,27 +294,111 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.Equal(("it", "sql", "architect", true), (question.FieldId, question.TopicId, question.LevelId, question.IsActive));
     }
 
+    private const string SourceA = "https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-GROUP";
+    private const string SourceB = "https://www.postgresql.org/docs/18/tutorial-agg.html";
+    private const string Sql001Head = "  - id: sql-001\n    level: junior\n";
+
+    private static string Sql001WithSources(params string[] sources) =>
+        Sql001Head + "    sources:\n" + string.Concat(sources.Select(source => $"      - {source}\n"));
+
     [Fact]
-    public async Task Sources_live_only_in_yaml_so_adding_them_changes_nothing_in_the_database()
+    public async Task Sources_change_only_the_row_of_their_question_and_never_move_UpdatedAt()
     {
-        // ADR 004, section 3: no column, no migration; the question row is the same with and without sources.
+        // ADR 008, section 2 (replaces ADR 004, section 3): sources live in the database now, but a change of them
+        // alone does not make the question "updated" for the history.
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
         await ImportOkAsync(db, content.Root);
         var before = await PostgresFixture.SnapshotAsync(db);
+        var updatedAt = await UpdatedAtByIdAsync(db);
+        Assert.Empty((await QuestionAsync(db, "sql-001")).Sources);
 
-        content.Replace(SqlFile, "  - id: sql-001\n    level: junior\n", """
-              - id: sql-001
+        content.Replace(SqlFile, Sql001Head, Sql001WithSources(SourceA, SourceB));
+        var added = await RunIsolatedAsync(db, null, "import", content.Root);
+
+        Assert.True(added.ExitCode == SuccessExitCode, added.Output);
+        Assert.Equal(Summary(questions: (0, 1, 0)), added.StdoutLines);
+        Assert.Equal([SourceA, SourceB], (await QuestionAsync(db, "sql-001")).Sources);
+        Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
+        // Every other row of every table is byte for byte the same.
+        Assert.Equal(
+            before.Where(row => !row.Contains("\"Id\":\"sql-001\"", StringComparison.Ordinal)),
+            (await PostgresFixture.SnapshotAsync(db)).Where(row => !row.Contains("\"Id\":\"sql-001\"", StringComparison.Ordinal)));
+
+        // Order matters: the client shows the links as the file lists them.
+        content.Replace(SqlFile, Sql001WithSources(SourceA, SourceB), Sql001WithSources(SourceB, SourceA));
+        var reordered = await RunIsolatedAsync(db, null, "import", content.Root);
+        var repeat = await RunIsolatedAsync(db, null, "import", content.Root);
+
+        Assert.Equal(Summary(questions: (0, 1, 0)), reordered.StdoutLines);
+        Assert.Equal(NothingChanged, repeat.StdoutLines);
+        Assert.Equal([SourceB, SourceA], (await QuestionAsync(db, "sql-001")).Sources);
+        Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
+    }
+
+    [Fact]
+    public async Task New_question_is_inserted_with_its_sources_and_one_without_them_with_an_empty_list()
+    {
+        // The column has a database default ('[]'), so EF must still send the value of a new row (ValueGeneratedOnAdd).
+        var db = await postgres.CreateDatabaseAsync();
+        using var content = new RealContentCopy();
+        await ImportOkAsync(db, content.Root);
+        var id = FreeQuestionId("sql");
+
+        content.Write(SqlFile, content.Read(SqlFile) + $"""
+
+              - id: {id}
                 level: junior
+                type: single
+                text: Питання з джерелами?
+                text_en: A question with sources?
+                options:
+                  - text: Так
+                    text_en: "Yes"
+                    correct: true
+                  - text: Ні
+                    text_en: "No"
+                explanation: Джерела з файлу.
+                explanation_en: Sources from the file.
                 sources:
-                  - https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-GROUP
+                  - {SourceB}
+                  - {SourceA}
 
             """);
         var run = await RunIsolatedAsync(db, null, "import", content.Root);
 
         Assert.True(run.ExitCode == SuccessExitCode, run.Output);
-        Assert.Equal(NothingChanged, run.StdoutLines);
-        Assert.Equal(before, await PostgresFixture.SnapshotAsync(db));
+        Assert.Contains(Counts("Питання", (1, 0, 0)), run.StdoutLines);
+        Assert.Equal([SourceB, SourceA], (await QuestionAsync(db, id)).Sources);
+        await using var context = PostgresFixture.CreateContext(db);
+        Assert.Equal("[]", await context.Database
+            .SqlQueryRaw<string>("""SELECT "Sources"::text AS "Value" FROM "Questions" WHERE "Id" = 'sql-001'""")
+            .SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Question_back_in_the_files_with_only_new_sources_is_reactivated_without_moving_UpdatedAt()
+    {
+        var db = await postgres.CreateDatabaseAsync();
+        using var content = new RealContentCopy();
+        await ImportOkAsync(db, content.Root);
+        var updatedAt = (await QuestionAsync(db, "sql-001")).UpdatedAt;
+        var original = content.Read(SqlFile);
+        var start = original.IndexOf(Sql001Head, StringComparison.Ordinal);
+        var end = original.IndexOf("\n  - id: ", start + 1, StringComparison.Ordinal) + 1;
+
+        content.Write(SqlFile, original.Remove(start, end - start));
+        var removed = await RunIsolatedAsync(db, null, "import", content.Root);
+        content.Write(SqlFile, original.Replace(Sql001Head, Sql001WithSources(SourceA), StringComparison.Ordinal));
+        var back = await RunIsolatedAsync(db, null, "import", content.Root);
+
+        Assert.True(removed.ExitCode == SuccessExitCode, removed.Output);
+        Assert.Contains(Counts("Питання", (0, 0, 1)), removed.StdoutLines);
+        Assert.True(back.ExitCode == SuccessExitCode, back.Output);
+        Assert.Contains(Counts("Питання", (0, 1, 0)), back.StdoutLines);
+        var question = await QuestionAsync(db, "sql-001");
+        Assert.Equal((true, updatedAt), (question.IsActive, question.UpdatedAt));
+        Assert.Equal([SourceA], question.Sources);
     }
 
     [Theory]

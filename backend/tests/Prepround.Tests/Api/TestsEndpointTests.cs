@@ -49,7 +49,9 @@ public class TestsEndpointTests(PostgresFixture postgres)
         Assert.Equal(5, questions.Count(question => Str(question, "topicId") == "sql"));
         Assert.All(questions, question =>
         {
-            Assert.Equal(["id", "topicId", "levelId", "type", "text", "code", "options", "explanation"], Names(question));
+            Assert.Equal(["id", "topicId", "levelId", "type", "text", "code", "options", "explanation", "sources"], Names(question));
+            // PRP-062: always an array of links, empty when the file has none.
+            Assert.All(question["sources"]!.AsArray(), source => Assert.StartsWith("https://", source!.GetValue<string>()));
             Assert.Contains(Str(question, "levelId"), (string[])["middle", "senior"]);
             Assert.Contains(Str(question, "type"), (string[])["single", "multiple"]);
             Assert.False(string.IsNullOrWhiteSpace(Str(question, "explanation")));
@@ -98,6 +100,8 @@ public class TestsEndpointTests(PostgresFixture postgres)
             });
             Assert.Equal((file.Text, file.Explanation, file.LevelId, file.Type), (Str(question, "text"), Str(question, "explanation"), Str(question, "levelId"), Str(question, "type")));
             AssertCode(file.Code, question["code"]);
+            // PRP-062: the links of the file in its order, [] without the key.
+            Assert.Equal(file.Sources ?? [], question["sources"]!.AsArray().Select(source => source!.GetValue<string>()));
         });
     }
 

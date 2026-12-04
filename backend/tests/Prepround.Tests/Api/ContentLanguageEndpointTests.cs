@@ -146,13 +146,13 @@ public class ContentLanguageEndpointTests(PostgresFixture postgres)
         {
             var id = Str(question, "id");
             var inBase = ukrainianQuestions[id];
-            Assert.Equal(["id", "topicId", "levelId", "type", "text", "code", "options", "explanation"], question.Select(pair => pair.Key));
+            Assert.Equal(["id", "topicId", "levelId", "type", "text", "code", "options", "explanation", "sources"], question.Select(pair => pair.Key));
             Assert.Equal($"Question {id}?", Str(question, "text"));
             Assert.Equal($"Explanation of {id}.", Str(question, "explanation"));
             Assert.All(question["options"]!.AsArray(), option =>
                 Assert.Equal($"Option {id}-{option!["key"]!.GetValue<int>()}", Str(option.AsObject(), "text")));
             // Everything but the texts is that of the base row.
-            foreach (var name in new[] { "topicId", "levelId", "type", "code" })
+            foreach (var name in new[] { "topicId", "levelId", "type", "code", "sources" })
             {
                 Assert.Equal(inBase[name]?.ToJsonString(), question[name]?.ToJsonString());
             }
@@ -166,6 +166,8 @@ public class ContentLanguageEndpointTests(PostgresFixture postgres)
         // The fixture really has code blocks and both question types among the translated questions.
         Assert.Contains(englishQuestions, question => question["code"] is not null);
         Assert.Contains(englishQuestions, question => Str(question, "type") == "multiple");
+        Assert.Contains(englishQuestions, question => question["sources"]!.AsArray().Count == 2);
+        Assert.Contains(englishQuestions, question => question["sources"]!.AsArray().Count == 0);
     }
 
     [Fact]
@@ -505,6 +507,12 @@ internal static class TranslatedContent
             if (english)
             {
                 yaml.Append($"    explanation_en: Explanation of {questionId}.\n");
+            }
+
+            // PRP-062: sources have no language, so the English test must give the very links of the base.
+            if (number % 2 == 0)
+            {
+                yaml.Append($"    sources:\n      - https://example.org/{questionId}/b\n      - https://example.org/{questionId}/a\n");
             }
         }
 

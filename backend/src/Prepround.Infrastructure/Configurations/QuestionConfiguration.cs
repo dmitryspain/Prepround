@@ -43,5 +43,17 @@ internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
                     (left, right) => left!.SequenceEqual(right!),
                     options => options.Aggregate(0, (hash, option) => HashCode.Combine(hash, option)),
                     options => options.ToList()));
+
+        // Like Options: jsonb ["https://…"] in file order, compared by value.
+        builder.Property(question => question.Sources)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                sources => JsonSerializer.Serialize(sources, OptionsJson),
+                json => JsonSerializer.Deserialize<List<string>>(json, OptionsJson)!,
+                new ValueComparer<IReadOnlyList<string>>(
+                    (left, right) => left!.SequenceEqual(right!),
+                    sources => sources.Aggregate(0, (hash, source) => HashCode.Combine(hash, source)),
+                    sources => sources.ToList()))
+            .HasDefaultValueSql("'[]'::jsonb");
     }
 }

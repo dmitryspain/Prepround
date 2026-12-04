@@ -575,6 +575,7 @@ internal sealed class FakeTestGenerationRepository(Field field) : ITestGeneratio
                     new QuestionOption($"{id} option 3", false),
                 ],
                 $"Explanation of {id}",
+                [],
                 DateTimeOffset.UnixEpoch));
         }
     }

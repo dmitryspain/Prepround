@@ -204,7 +204,8 @@ public sealed class GenerateTestHandler : IQueryHandler<GenerateTestQuery, Gener
                 translation?.OptionTexts[key] ?? question.Options[key].Text,
                 question.Options[key].IsCorrect))
             .ToList(),
-        translation?.Explanation ?? question.Explanation);
+        translation?.Explanation ?? question.Explanation,
+        question.Sources);
 
     private sealed record SelectedTopic(Topic Topic, int Count);
 }

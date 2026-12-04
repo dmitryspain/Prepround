@@ -7,6 +7,7 @@ public sealed record GeneratedTestResponse(IReadOnlyList<TestQuestionResponse> Q
 /// <param name="Type">The same words as in the content files: single or multiple.</param>
 /// <param name="Code">Null when the question has no code block.</param>
 /// <param name="Options">Shuffled; the client checks answers itself, so correctness travels with them (ADR 001).</param>
+/// <param name="Sources">Links to the official documentation, empty when there are none; the same in every language.</param>
 public sealed record TestQuestionResponse(
     string Id,
     string TopicId,
@@ -15,7 +16,8 @@ public sealed record TestQuestionResponse(
     string Text,
     QuestionCodeResponse? Code,
     IReadOnlyList<TestOptionResponse> Options,
-    string Explanation);
+    string Explanation,
+    IReadOnlyList<string> Sources);
 
 public sealed record QuestionCodeResponse(string Lang, string Source);
 

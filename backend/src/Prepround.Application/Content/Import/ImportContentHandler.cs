@@ -244,6 +244,8 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
             question.Code?.Source,
             question.Options.Select(option => new QuestionOption(option.Text, option.IsCorrect)).ToList(),
             question.Explanation,
+            // YAML cannot hold an empty list (rule 10), so [] in the database means the key is absent.
+            question.Sources ?? [],
             now);
 
     /// <summary>Only for a language the question is fully translated to: the validator rejects a partial one (rule 11).</summary>

@@ -14,6 +14,7 @@ public sealed class Question : CatalogEntity
         string? codeSource,
         IReadOnlyList<QuestionOption> options,
         string explanation,
+        IReadOnlyList<string> sources,
         DateTimeOffset updatedAt)
     {
         Id = id;
@@ -26,6 +27,7 @@ public sealed class Question : CatalogEntity
         CodeSource = codeSource;
         Options = options;
         Explanation = explanation;
+        Sources = sources;
         UpdatedAt = updatedAt;
     }
 
@@ -51,12 +53,19 @@ public sealed class Question : CatalogEntity
 
     public string Explanation { get; private set; }
 
-    /// <summary>UTC time of the last change of the content; activation alone does not move it.</summary>
+    /// <summary>Links to the official documentation in file order; empty when the question has none (ADR 008).</summary>
+    public IReadOnlyList<string> Sources { get; private set; }
+
+    /// <summary>
+    /// UTC time of the last change of what the question asks and answers; activation and a change of
+    /// <see cref="Sources"/> alone do not move it, so history does not mark the question as updated (ADR 008).
+    /// </summary>
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>
     /// Takes the content of <paramref name="source"/>, built from the files, and reactivates the question.
-    /// <see cref="UpdatedAt"/> moves to the source's value only when the content differs.
+    /// <see cref="UpdatedAt"/> moves to the source's value only when the content differs; different
+    /// <see cref="Sources"/> are taken without moving it.
     /// </summary>
     /// <returns>True when the row changed.</returns>
     public bool UpdateFrom(Question source)
@@ -70,6 +79,8 @@ public sealed class Question : CatalogEntity
                              | CodeSource != source.CodeSource
                              | !Options.SequenceEqual(source.Options)
                              | Explanation != source.Explanation;
+        // Order matters: the client shows the links as the file lists them.
+        var sourcesChanged = !Sources.SequenceEqual(source.Sources);
         var activated = Activate();
 
         if (contentChanged)
@@ -86,6 +97,11 @@ public sealed class Question : CatalogEntity
             UpdatedAt = source.UpdatedAt;
         }
 
-        return contentChanged || activated;
+        if (sourcesChanged)
+        {
+            Sources = source.Sources;
+        }
+
+        return contentChanged || sourcesChanged || activated;
     }
 }

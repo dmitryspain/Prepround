@@ -285,6 +285,8 @@ public partial class ImportCommandTests
         EnglishTranslation.RemoveFrom(untranslated.Root);
         // Nor had it icons: migrating down to the first migration drops their columns too (PRP-033).
         RemoveIcons(untranslated.Root);
+        // Nor the sources column: migrating down drops it, and the way up gives every row [] (PRP-062).
+        RemoveSources(untranslated.Root);
         var content = untranslated.Root;
         await ImportOkAsync(db, content, IncludeDrafts);
         var imported = await PostgresFixture.SnapshotAsync(db);
@@ -321,10 +323,13 @@ public partial class ImportCommandTests
         Assert.Equal(NothingChanged, run.StdoutLines);
 
         // Then the deploy of PRP-030 onto it: the real content's topic titles land, and no question changes.
+        // Then PRP-062 (ADR 008): every question with sources is updated, yet none of them moves UpdatedAt.
+        var updatedAt = await UpdatedAtByIdAsync(db);
         var real = await RunIsolatedAsync(db, null, "import", RealContentDirectory(), IncludeDrafts);
 
         Assert.True(real.ExitCode == SuccessExitCode, real.Output);
-        Assert.Contains(Counts("Питання", (0, 0, 0)), real.StdoutLines);
+        Assert.Contains(Counts("Питання", (0, RealQuestionsWithSourcesCount(), 0)), real.StdoutLines);
+        Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
         Assert.Contains(Counts("Теми", (0, RealTopicsWithEnglishOrIconCount(), 0)), real.StdoutLines);
     }
 
@@ -334,6 +339,41 @@ public partial class ImportCommandTests
             .Count(path => File.ReadLines(path).Any(line =>
                 line.StartsWith("title_en:", StringComparison.Ordinal) || line.StartsWith("description_en:", StringComparison.Ordinal)
                 || line.StartsWith("icon:", StringComparison.Ordinal)));
+
+    /// <summary>Questions of the real topics with a sources key, from the raw lines.</summary>
+    private static int RealQuestionsWithSourcesCount() =>
+        Directory.GetFiles(Path.Combine(RealContentDirectory(), "it", "topics"), "*.yaml")
+            .Sum(path => File.ReadLines(path).Count(line => line == "    sources:"));
+
+    /// <summary>Drops every question's sources key with its link lines, leaving every other line as it was.</summary>
+    private static void RemoveSources(string root)
+    {
+        foreach (var path in Directory.GetFiles(Path.Combine(root, "it", "topics"), "*.yaml"))
+        {
+            var lines = new List<string>();
+            var inSources = false;
+            foreach (var line in File.ReadAllLines(path))
+            {
+                if (line == "    sources:")
+                {
+                    inSources = true;
+                    continue;
+                }
+
+                // Some files indent the list under the key, some do not.
+                if (inSources && (line.StartsWith("      - ", StringComparison.Ordinal) || line.StartsWith("    - https://", StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                inSources = false;
+                lines.Add(line);
+            }
+
+            Assert.DoesNotContain(lines, line => line.Contains("sources:", StringComparison.Ordinal));
+            File.WriteAllText(path, string.Join('\n', lines) + "\n");
+        }
+    }
 
     /// <summary>Drops the icon and symbol lines of stacks and topics (PRP-033), leaving every other line as it was.</summary>
     private static void RemoveIcons(string root)
