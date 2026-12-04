@@ -301,6 +301,21 @@ public partial class ImportCommandTests(PostgresFixture postgres)
     private static string Sql001WithSources(params string[] sources) =>
         Sql001Head + "    sources:\n" + string.Concat(sources.Select(source => $"      - {source}\n"));
 
+    /// <summary>
+    /// The real sql-001 has sources since PRP-066; these tests start from a question without them, so the copy drops
+    /// its <c>sources:</c> block (and only it) before the first import.
+    /// </summary>
+    private static void RemoveSql001Sources(RealContentCopy content)
+    {
+        var text = content.Read(SqlFile);
+        var start = text.IndexOf(Sql001Head, StringComparison.Ordinal);
+        var end = text.IndexOf("\n  - id: ", start + 1, StringComparison.Ordinal) + 1;
+        var block = text[start..end];
+        var withoutSources = System.Text.RegularExpressions.Regex.Replace(block, @"    sources:\n(      - [^\n]*\n)+", "");
+        Assert.NotEqual(block, withoutSources);
+        content.Write(SqlFile, string.Concat(text.AsSpan(0, start), withoutSources, text.AsSpan(end)));
+    }
+
     [Fact]
     public async Task Sources_change_only_the_row_of_their_question_and_never_move_UpdatedAt()
     {
@@ -308,6 +323,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         // alone does not make the question "updated" for the history.
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
+        RemoveSql001Sources(content);
         await ImportOkAsync(db, content.Root);
         var before = await PostgresFixture.SnapshotAsync(db);
         var updatedAt = await UpdatedAtByIdAsync(db);
@@ -342,6 +358,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         // The column has a database default ('[]'), so EF must still send the value of a new row (ValueGeneratedOnAdd).
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
+        RemoveSql001Sources(content);
         await ImportOkAsync(db, content.Root);
         var id = FreeQuestionId("sql");
 
@@ -381,6 +398,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
     {
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
+        RemoveSql001Sources(content);
         await ImportOkAsync(db, content.Root);
         var updatedAt = (await QuestionAsync(db, "sql-001")).UpdatedAt;
         var original = content.Read(SqlFile);

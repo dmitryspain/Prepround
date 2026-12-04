@@ -8,6 +8,7 @@ using Prepround.Application.Catalog;
 using Prepround.Application.Content;
 using Prepround.Application.Content.Import;
 using Prepround.Application.History;
+using Prepround.Application.Questions;
 using Prepround.Application.TestGeneration;
 using Prepround.Infrastructure.Auth;
 using Prepround.Infrastructure.Content;
@@ -36,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<ITestGenerationRepository, TestGenerationRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IHistoryRepository, HistoryRepository>();
+        services.AddScoped<IQuestionReadRepository, QuestionReadRepository>();
 
         // Read on first resolve, like the connection string: a missing Client ID turns only sign-in off.
         services.AddSingleton(_ => new GoogleAuthSettings(configuration[GoogleAuthSettings.ClientIdKey]));

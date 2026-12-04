@@ -9,6 +9,9 @@ public static class RateLimitPolicies
     /// <summary><c>POST /api/tests</c>: 30 requests a minute per client IP (spec 5.2).</summary>
     public const string Tests = "tests";
 
+    /// <summary><c>GET /api/questions</c>: 30 requests a minute per client IP (spec 5.7).</summary>
+    public const string Questions = "questions";
+
     /// <summary><c>POST /api/auth/google</c>: 10 requests a minute per client IP (ADR 007, section 8).</summary>
     public const string Auth = "auth";
 
@@ -19,6 +22,7 @@ public static class RateLimitPolicies
     public const string Account = "account";
 
     private const int TestsPermitLimit = 30;
+    private const int QuestionsPermitLimit = 30;
     private const int AuthPermitLimit = 10;
     private const int AccountPermitLimit = 60;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
@@ -29,6 +33,7 @@ public static class RateLimitPolicies
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             options.AddPolicy(Tests, context => PerMinute(ClientIp(context), TestsPermitLimit));
+            options.AddPolicy(Questions, context => PerMinute(ClientIp(context), QuestionsPermitLimit));
             options.AddPolicy(Auth, context => PerMinute(ClientIp(context), AuthPermitLimit));
 
             // Prefixed, so a user id and an IP never share a partition.
