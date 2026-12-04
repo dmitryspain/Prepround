@@ -5,14 +5,17 @@
 > Статус `deferred` означає, що власник відклав картку. Такі картки в «Готовність карток» не потрапляють.
 > **Два репозиторії (рішення 003):** «Область» `backend` і `content` — це `Prepround` (`/Users/dmitryspain/RiderProjects/Prepround`), `frontend` — це `PreproundWeb` (`/Users/dmitryspain/RiderProjects/PreproundWeb`). Шляхи в картці відносно кореня свого репо. Якщо картка зачіпає обидва, шляхи мають префікс `Prepround/` або `PreproundWeb/`.
 
-## Готовність карток (2026-12-04, етап 8 закрито; етап 9 — на вибір власника)
+## Готовність карток (2026-12-04, етап 9 «Пропозиції питань», ADR 009 accepted)
 
-- **Готово для coder зараз:** — (немає; наступний етап обирає власник).
+- **Готово для coder зараз (по порядку):** **PRP-073** → PRP-074 → PRP-075 → PRP-076 → PRP-077 → PRP-078. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
+- **Власник може робити зараз (паралельно):** PRP-072, частина A (Resend, DNS, свій `sub`, ключ адміна).
+- **Наприкінці:** PRP-079 (власник + головна сесія: міграція `QuestionSuggestions` і гранти в Neon, змінні Render, наскрізна перевірка листів адміном, потім `suggestionsEnabled: true`).
+- **Етап 9 (ADR 009 accepted 2026-12-04):** листи на всі три події; ліміти 3 / 100 у конфігурації. Патч spec (3.8–3.10, 5, 5.5, 5.8, 5.9, 6) і ADR 007 внесено; конвенцію CLAUDE.md про email вносить головна сесія (текст — `reports/stage9-plan-pm.md`). План — там же.
 - **Етап 8 «Хвости етапів 6–7» закрито 2026-12-04** (PM): PRP-068…071 PASS з 1 кола, у проді, без міграцій. Хвіст PRP-069 закрито в PRP-070; spec 3.5/5.6, ADR 004, `content-author.md` оновлено. Картки — `backlog-archive.md`; єдиний новий хвіст P3 (витік мови в тестах фронту) — «Ідеї».
 - **Етап 7 «Розбір помилок» закрито 2026-12-04** — картки в архіві.
 - **Головна сесія (досі відкрито):** tester для `shared/account-menu` (вхід із шапки, без картки) і замір шапки на 320 px (`scrollWidth > clientWidth`; прокрутка є → картка P3); PRP-055, крок 8 (метрики).
 - **Зупинка етапу 8 (власник, за бажанням):** тест зі стеку → «Перевірити» → «Детальніше»; з `/history/:id` «Нові налаштування» і «Пройти ще раз» відкривають свій стек.
-- **Кандидати на етап 9 (не план, вибір власника):**
+- **Кандидати на етап 10 (не план, вибір власника; етап 9 — пропозиції питань):**
   1. **Глибина Vue (5 тем × 24)** → потім PHP 6 — найбільша цінність для людей з цими стеками; тепер `validate` сам вимагає `sources`. Картку дає PM після вибору.
   2. **Прогрес по темах у часі** («SQL: 40 % → 75 %») — дані вже є в історії (локально й в акаунті); потрібен ADR-рівень рішення лише якщо рахувати на сервері.
   3. **Збереження незавершеного тесту** — зараз будь-який перехід чи перезавантаження губить відповіді (стан у `TestRun`).
@@ -146,6 +149,9 @@
 - **Етап 7 · Розбір помилок** (рішення власника 2026-12-04, **ADR 008**) — **виконано 2026-12-04**, усі 6 карток PASS з 1 кола, у проді. Порядок: PRP-062 → PRP-063 → PRP-064 → PRP-065 → PRP-067; PRP-066 (контент) після PRP-062.
   - **Результат:** у `/history/:id` (на пристрої й в акаунті) людина бачить розбір збереженого тесту: свої відповіді, правильні варіанти, пояснення, позначку для питань, змінених після тесту; під поясненням і на `/result` — «Детальніше» з посиланнями на документацію (у всіх 1512 питаннях); з історії можна пройти тест ще раз.
   - **Зупинка:** власник відкриває старий тест в історії з телефона й ноутбука (з входом), переходить за «Детальніше» (за бажанням; автоматично перевірено tester PRP-065 і smoke прод-API).
+- **Етап 9 · Пропозиції питань від користувачів** (рішення власника 2026-12-04, **ADR 009 accepted**). Порядок: PRP-072 A ∥ PRP-073 → PRP-074 → PRP-075 → PRP-076 → PRP-077 → PRP-078 → PRP-079.
+  - **Результат:** людина з входом Google пропонує питання (тема, рівень, 4 варіанти, 1–3 правильні) і отримує лист «схвалено / відхилено / опубліковано»; власник модерує в `/admin`, головна сесія — `curl` з `X-Admin-Key`; схвалене доходить до людей лише через YAML, фактчек і `import`.
+  - **Зупинка:** PRP-079 — наскрізна перевірка листів власником у проді перед `suggestionsEnabled: true`.
 - **Відкладено без дати:** iOS (PRP-008 і колишній етап «iPhone власника»), у `PreproundWeb/ios`. Див. розділ «Відкладено: iOS».
 
 ## Ідеї (ще не картки)
@@ -156,6 +162,8 @@
     - **Розкладено (етап 8):** «нова вкладка» → PRP-068; > 100 відповідей і дубль → PRP-070; `retryLanguage` в історії → PRP-070; prefill першого поля → PRP-069.
   - **Етап 8 закрито 2026-12-04** — усе з цього пункту зроблено, крім свідомо відкинутого (заголовок сторінки, мова тесту в записі).
 - **Хвости P3 етапу 8 (PM, 2026-12-04):** у spec фронту `I18n.setLanguage('en')` пише мову в localStorage jsdom і протікає в наступні тести файлу — повертати мову в `finally` (або скидати сховище в `beforeEach`); імовірна причина разової нестабільності тестів (PRP-068). Брати разом із наступною карткою, що торкається i18n-тестів.
+- **Після етапу 9 (ADR 009):** «Мої пропозиції» зі статусами на `/settings`; публічне ім'я автора питання (нові персональні дані — окреме рішення); роль `moderator` (другий модератор через `Users.Role`); кнопка «Завантажити схвалені (JSON)» в адмінці як запасний шлях без ключа; код у пропозиції з мовою підсвітки; вебхуки доставки Resend (bounce); `sub` у `GET /api/me/export` (сервер його зберігає, а експорт не показує — повнота ст. 15 GDPR).
+  - Пропозиції з модерацією з пункту «Після етапу 6» → етап 9, ADR 009 (2026-12-04).
 - **Інші БД окремими темами (власник, 2026-12-02: не зараз):** Cassandra, векторний пошук, ClickHouse, Neo4j.
 - **`validate` / тест фронту: для кожного `icon` є svg** (P3, хвіст PRP-033, згадано в PRP-059).
 
@@ -1387,6 +1395,221 @@
   - [ ] через годину після власного візиту в Web Analytics видно перегляди `/` і `/result`
 - **Контракт API:** без змін
 - **Поза скоупом:** власний лічильник (`DailyStats`, «Ідеї»); якщо CSP з PRP-053 уже в проді, перевірити, що бікон не заблоковано.
+
+## Етап 9 · Пропозиції питань від користувачів (ADR 009, accepted 2026-12-04)
+
+> Порядок: PRP-072 (власник, можна зараз) ∥ PRP-073 → PRP-074 → PRP-075 → PRP-076 → PRP-077 → PRP-078 → PRP-079 (власник, прод). ADR 009 accepted 2026-12-04; патч spec, ADR 007 застосовано (PM). Картки з одними файлами стоять поспіль (правило 12). Міграцію й гранти в Neon застосовує власник.
+
+### PRP-072 · Власник: пошта Resend на `prepround.space`, свій `sub`, ключ адміна
+- **Статус:** todo
+- **Виконавець:** власник
+- **Пріоритет:** P1
+- **Область:** backend (лише конфігурація зовнішніх сервісів)
+- **Залежить від:** — (частина A — зараз); частина B — після PRP-076 і push бекенду
+- **Навіщо:** без перевіреного відправника людина не отримає лист «схвалено / відхилено», який їй обіцяє форма; без `sub` і ключа ніхто не зможе модерувати (ADR 009, розділи 5, 7).
+- **Що зробити:**
+  - **A (зараз, без коду):**
+    1. Зареєструватись на resend.com (Free). Якщо просить банківську картку — зупинитись і сказати PM (умова ADR 005), запасний — Brevo Free.
+    2. Resend → Domains → Add `prepround.space` (регіон — найближчий до Frankfurt, якщо є вибір). Додати в Cloudflare DNS **буквально ті записи, які покаже Resend** (DKIM `resend._domainkey`, SPF/MX на піддомені `send`, якщо попросить), режим «DNS only» (сіра хмара). Перевірка: у Resend статус домену `Verified`.
+    3. За бажанням: TXT `_dmarc.prepround.space` = `v=DMARC1; p=none;`. Перевірка: `dig +short TXT _dmarc.prepround.space`.
+    4. Resend → API Keys → Create (permission «Sending access», домен `prepround.space`). Ключ (`re_…`) зберегти лише в менеджері паролів — у git і чат не класти.
+    5. Тестовий лист собі з панелі Resend (або `curl` з їхньої документації) на свій Gmail. Перевірка: лист у «Вхідних», не в спамі; у Gmail «Show original» → `SPF: PASS`, `DKIM: PASS`.
+    6. Дізнатись свій Google `sub`: увійти на `https://prepround.space` → DevTools → Console → `JSON.parse(localStorage['prepround.auth.v1']).sub` → 21 цифра. Записати.
+    7. Згенерувати ключ адміна для головної сесії: `openssl rand -base64 32` → дописати в `~/.config/prepround/prod.env` рядок `PREPROUND_ADMIN_KEY=<ключ>`; хеш для Render: `printf %s "<ключ>" | shasum -a 256 | cut -d' ' -f1` (64 hex) — записати.
+  - **B (після push бекенду з PRP-076; робиться в PRP-079):** змінні Render — `Mail__ResendApiKey`, `Admin__GoogleSubjects__0`, `Admin__ApiKeySha256`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] Resend: домен `prepround.space` у статусі `Verified`
+  - [ ] тестовий лист у Gmail з `SPF: PASS` і `DKIM: PASS`
+  - [ ] `sub` (21 цифра) і SHA-256 ключа (64 hex) записано; `grep -c PREPROUND_ADMIN_KEY ~/.config/prepround/prod.env` → `1`
+- **Для tester:** не стосується.
+- **Контракт API:** без змін
+- **Поза скоупом:** змінні Render (PRP-079); Brevo, якщо Resend підійшов.
+
+### PRP-073 · Схема пропозицій: `QuestionSuggestion`, міграція `QuestionSuggestions`, гранти, каскад
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend
+- **Залежить від:** — (ADR 009 accepted 2026-12-04)
+- **Навіщо:** місце, де пропозиція й email живуть до розгляду, окремо від каталогу (`Questions` лишається лише для `import`), і зникають разом з акаунтом (ADR 009, розділи 1, 4).
+- **Що зробити:**
+  1. `src/Prepround.Domain/Suggestions/`: сутність `QuestionSuggestion` (`Id uuid`, `UserId uuid`, `TopicId text`, `LevelId text`, `Language text`, `Payload` (jsonb: `text`, `code?`, `options[4]{text,isCorrect}`, `explanation?`, `sourceUrl?`), `Status text`, `Email text?`, `MailPending text?`, `RejectReason text?`, `ReviewNote text?`, `PublishedQuestionId text?`, `CreatedAt`, `ReviewedAt?`, `PublishedAt?`, усі дати `timestamptz`); статичні класи `SuggestionStatuses` (`pending`, `approved`, `rejected`, `published`, `All`) і `RejectReasons` (`duplicate`, `incorrect`, `unclear`, `off-topic`, `other`, `All`) — як `UserRoles`. Методи переходів (`Approve`, `Reject`, `Publish`, `MarkMailSent`) повертають `Result` і самі перевіряють дозволений перехід за таблицею ADR 009, розділ 6; `MarkMailSent` для фінальних статусів (`rejected`, `published`) обнуляє `Email`.
+  2. `Configurations/QuestionSuggestionConfiguration.cs`: FK `UserId` → `Users` **ON DELETE CASCADE**; check-обмеження на `Status`, `MailPending` (null або статус), `RejectReason` (null або зі списку), побудовані зі списків `All` (як `Role` у `UserConfiguration`); індекси `(Status, CreatedAt)` і `(UserId, Status)`. `TopicId`/`LevelId` — без FK на каталог (каталог деактивують).
+  3. Міграція `QuestionSuggestions` (нова, старі не редагувати).
+  4. `deploy/neon-app-role.sql`: `"QuestionSuggestions"` у блок `SELECT, INSERT, UPDATE, DELETE`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] з `Prepround/backend`: `dotnet build` → 0 попереджень; `dotnet test` → `failed: 0` (охоронний `Infrastructure/AccountsSchemaTests` з `has_table_privilege` бачить нову таблицю)
+  - [ ] тест: `DELETE /api/me` користувача з пропозицією → рядків `QuestionSuggestions` цього користувача 0, чужі лишились
+  - [ ] тест домену: кожен дозволений перехід — успіх, кожен інший (`published → approved`, `rejected → approved`, `pending → published` тощо) — `Result` з кодом `Suggestions.InvalidTransition`; `MarkMailSent` після `rejected`/`published` → `Email == null`, після `approved` — email лишається
+  - [ ] вставка `Status = 'draft'` напряму SQL у Testcontainers → помилка check-обмеження
+  - [ ] `grep -rnw 'junior\|middle\|senior\|dotnet' src --include='*.cs' | grep -v Migrations` → порожньо
+- **Для tester:** міграція на чистій БД і поверх наявної схеми; скрипт грантів двічі поспіль → `0`.
+- **Контракт API:** без змін
+- **Поза скоупом:** ендпоінти (PRP-074, 075), пошта (076), експорт пропозицій (074).
+
+### PRP-074 · `POST /api/suggestions`, email з Google `credential`, `isAdmin` і пропозиції в експорті
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend + frontend (лише `api.service.ts` / `models.ts` за правилом контракту)
+- **Залежить від:** PRP-073
+- **Навіщо:** людина надсилає питання, а ми знаємо перевірену адресу для відповіді, не довіряючи клієнту (ADR 009, розділи 2, 4).
+- **Що зробити:**
+  1. `IGoogleIdTokenVerifier.VerifyAsync` повертає `Result<GoogleIdentity>` (`Subject`, `Email?`, `EmailVerified`) замість `Result<string>`; `SignInWithGoogleHandler` бере лише `Subject` (поведінка 5.4 без змін, email не зберігає).
+  2. `Prepround.Application/Suggestions/`: `SubmitSuggestionCommand` + `SubmitSuggestionHandler`, `SuggestionErrors`, `SuggestionLimits` (усі межі ADR 009, розділ 2, в одному місці). Порядок перевірок і коди — spec 5.8 (патч у `reports/stage9-plan-pm.md`): `CredentialRequired`, `ConsentRequired`, `InvalidLanguage` (не з `ContentLanguages`), `TopicNotFound` (немає активної теми), `LevelNotFound` (рівня немає у шкалі галузі теми), `InvalidText`, `InvalidCode`, `InvalidOptions` (не рівно 4, порожній/довгий, дублі без регістру), `InvalidCorrectCount` (не 1–3), `InvalidExplanation`, `InvalidSourceUrl`, потім `InvalidCredential`, `IdentityMismatch` (`sub` ≠ Google-ідентичність користувача), `EmailUnverified`, `TooManyPending` (≥ `Suggestions:MaxPendingPerUser` `pending` у людини, за замовчуванням 3), `QueueFull` (≥ `Suggestions:MaxPendingTotal` `pending` загалом, за замовчуванням 100). Обидва ключі — в `appsettings.json` (опції через `IOptions`), змінюються змінною середовища без збірки. Без `Auth:Google:ClientId` → `503 Auth.SignInDisabled` (після `CredentialRequired`, як у 5.4). Текстові поля trim.
+  3. `SuggestionsController`: `POST /api/suggestions`, `[Authorize]`, `[RequestSizeLimit(32 КБ)]`, нова політика `RateLimitPolicies.Suggestions` — 5/хв на користувача (ключ як у `Account`). Успіх → `201 { "id": "<uuid>", "status": "pending", "createdAt": "…" }`.
+  4. `GET /api/me` → додати `"isAdmin": bool` (`sub` користувача ∈ `Admin:GoogleSubjects`; порожній список → `false`). Перевірку робить один сервіс `IAdminAccess` (Application; `IsAdminAsync(userId)` дивиться Google `sub` в `UserIdentities`), його ж використає політика `Admin` у PRP-075. Звернення до БД — лише тут, не в `SessionAuthenticationHandler`. Ключ `Admin:GoogleSubjects` у `appsettings.json` — порожній масив.
+  5. `GET /api/me/export` → поле `suggestions` (від найстаріших): `id`, `createdAt`, `status`, `topicId`, `levelId`, `language`, `text`, `code`, `options`, `explanation`, `sourceUrl`, `email` (null, якщо вже видалено), `rejectReason`, `reviewNote`, `publishedQuestionId`.
+  6. `PreproundWeb/src/app/core/models.ts` + `api.service.ts`: `submitSuggestion(body)` → `Observable<SubmittedSuggestion>`, `Account.isAdmin`; маппінг помилок як в інших методах (`ApiError` за `code`).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] з `Prepround/backend`: `dotnet test` → `failed: 0`; з `PreproundWeb`: `npx ng test --watch=false` → `0`, `npm run build` → `0`
+  - [ ] інтеграційні тести (`WebApplicationFactory`, фейковий verifier через DI): валідне тіло → `201`, рядок `pending` з email з токена; кожен код з п. 2 — окремий випадок `400` з цим `code`; тіло 33 КБ → `413`; 6-й запит за хвилину від одного користувача → `429`; без Bearer → `401`; без ClientId → `503 Auth.SignInDisabled`
+  - [ ] `email` у тілі запиту (зайве поле) ігнорується: у БД — email з `credential`
+  - [ ] ліміти: 4-та `pending` людини → `TooManyPending`; з `Suggestions__MaxPendingPerUser=5` у конфігурації тесту — 4-та проходить; `QueueFull` на 101-й загалом (або з малим значенням у конфігурації тесту)
+  - [ ] `GET /api/me` → `isAdmin: true` лише для `sub` із конфігурації; для інших і з порожнім списком — `false`
+  - [ ] `GET /api/me/export` містить надіслану пропозицію з email
+  - [ ] фронт: юніт-тест `submitSuggestion` через `HttpTestingController` на всі класи відповіді (правило 25): `201`, `400 {code,message}`, `400` ProblemDetails, `401`, `413`, `429`, `503`, `5xx`, status 0
+  - [ ] `curl` до локального API (головна сесія тримає його запущеним): `OPTIONS /api/suggestions` з `Origin: http://localhost:4300`, `Access-Control-Request-Headers: authorization,content-type` → `204` з `Access-Control-Allow-Origin`
+- **Для tester:** `sub` чужого токена при дійсній сесії; `email_verified: false`; варіанти «A» і «a»; 4 правильні з 4; джерело `http://`; тема неактивна; рівень з іншої галузі (фейк каталогу з двома галузями).
+- **Контракт API:** новий spec 5.8; 5.5 (`isAdmin`, `suggestions` в експорті); вступ розділу 5 (Bearer-ендпоінти). Патч — у звіті PM.
+- **Поза скоупом:** адмін-ендпоінти (075), листи (076), UI (077).
+
+### PRP-075 · Адмін: політика `Admin` (`sub` або `X-Admin-Key`), `/api/admin/suggestions`, переходи статусів
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend + frontend (лише `api.service.ts` / `models.ts`)
+- **Залежить від:** PRP-074
+- **Навіщо:** власник і головна сесія розглядають пропозиції, а людина отримує результат (ADR 009, розділи 5, 6).
+- **Що зробити:**
+  1. Схема автентифікації `AdminKey` (`Prepround.Api/Authentication/`): заголовок `X-Admin-Key`, SHA-256 ключа порівнюється в сталий час (`CryptographicOperations.FixedTimeEquals`) з `Admin:ApiKeySha256` (hex); порожнє значення — схема завжди `NoResult`. Сам ключ і хеш у лог не потрапляють.
+  2. Політика авторизації `Admin`: схеми `Session` + `AdminKey`; виконана, якщо є дійсний `X-Admin-Key` **або** Google `sub` користувача сесії ∈ `Admin:GoogleSubjects`. Не-адмін з сесією → `403` без тіла, ніхто → `401` без тіла. Перевірка `sub` — лише через `IAdminAccess` з PRP-074 (одне місце правди з `isAdmin`).
+  3. `IEmailSender` в `Prepround.Application/Abstractions/` (`Task<Result> SendAsync(EmailMessage message, string idempotencyKey, CancellationToken)`), за замовчуванням зареєстрована реалізація `DisabledEmailSender` (завжди невдача з `Mail.Disabled`; справжня — PRP-076). `ISuggestionMailComposer` (тема й текст листа за статусом і мовою) — заглушка з фіксованим текстом, справжні тексти — PRP-076.
+  4. `AdminSuggestionsController` (`/api/admin/suggestions`, `[Authorize(Policy = "Admin")]`, rate limit `admin` 60/хв на користувача або IP):
+     - `GET ?status=pending|approved|rejected|published` (за замовчуванням `pending`; інше → `400 Suggestions.InvalidStatus`) → `200 { "suggestions": [ … ] }` від найстаріших, не більше 200; поля як в експорті PRP-074 **без `email`** плюс `mailPending`;
+     - `POST {id}/approve`, `POST {id}/reject` (`{ "reason": "…", "note": "…"? }`, `Suggestions.InvalidReason`, `Suggestions.InvalidNote` > 500), `POST {id}/publish` (`{ "questionId": "…" }`; немає **активного** питання з таким id → `400 Suggestions.QuestionNotPublished`), `POST {id}/notify` (немає `mailPending` → `400 Suggestions.NothingToNotify`). Невідомий id → `404 Suggestions.NotFound`, не-uuid → `404` без тіла; заборонений перехід → `400 Suggestions.InvalidTransition`.
+     - Відповідь переходу → `200 { "status": "…", "mailSent": bool }`. Порядок: зберегти перехід із `MailPending = <новий статус>` → надіслати лист (ключ ідемпотентності `<id>:<статус>`) → при успіху `MarkMailSent` і зберегти. Збій пошти не відкочує перехід.
+  5. `PreproundWeb/src/app/core/models.ts` + `api.service.ts`: `adminSuggestions(status)`, `approveSuggestion`, `rejectSuggestion`, `publishSuggestion`, `notifySuggestion`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `dotnet test` → `failed: 0`; `npx ng test --watch=false` → `0`; `npm run build` → `0`
+  - [ ] інтеграційні: з `X-Admin-Key` правильним → `200`; неправильним, порожнім і при порожньому `Admin:ApiKeySha256` → `401`; сесія адміна (`sub` у конфігурації) → `200`; сесія не-адміна → `403`; ключ адміна на `GET /api/me` → `401` (ключ не відкриває `/api/me/*`)
+  - [ ] повний цикл з фейковим `IEmailSender`, що записує листи: `approve` → 1 лист, email лишився; `publish` з неімпортованим `questionId` → `400 Suggestions.QuestionNotPublished`, з активним → лист, `Email` у БД `NULL`; `reject` з `approved` → лист, `Email` `NULL`
+  - [ ] фейк пошти падає → `200 {mailSent:false}`, статус змінено, email лишився, у списку `mailPending` = статус; `notify` після «полагодження» фейка → лист з тим самим ключем ідемпотентності, `Email` `NULL` (для фінального)
+  - [ ] у відповіді `GET /api/admin/suggestions` немає ключа `email` (`jq` / тест на JSON)
+  - [ ] фронт: юніт-тести нових методів `ApiService` через `HttpTestingController` (заголовок Bearer, `403`, `404`, `400 {code}`)
+- **Для tester:** гонка двох `approve` одночасно (один перехід, один лист); `X-Admin-Key` разом із Bearer не-адміна → `200` (ключ вирішує); логи тестового хоста не містять ключа.
+- **Контракт API:** новий spec 5.9. Патч — у звіті PM.
+- **Поза скоупом:** Resend і тексти листів (076); UI адмінки (078).
+
+### PRP-076 · Листи через Resend: `ResendEmailSender`, тексти uk/en, конфігурація
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend
+- **Залежить від:** PRP-075
+- **Навіщо:** людина справді отримує «схвалено / відхилено / опубліковано» своєю мовою (ADR 009, розділ 7).
+- **Що зробити:**
+  1. `Prepround.Infrastructure/Mail/ResendEmailSender.cs` : `IEmailSender`; приймає `HttpClient` у конструкторі; `POST https://api.resend.com/emails`, `Authorization: Bearer <Mail:ResendApiKey>`, тіло `{from, to:[…], subject, text, reply_to}`, заголовок `Idempotency-Key`. Таймаут 10 с. Будь-який не-2xx чи виняток → `Result` з `Mail.SendFailed` і запис у лог (статус і код помилки Resend, **без** email і ключа).
+  2. Реєстрація в `Prepround.Api` (`Program.cs` або розширення в Api): `AddHttpClient<IEmailSender, ResendEmailSender>()`, якщо `Mail:ResendApiKey` непорожній; інакше лишається `DisabledEmailSender` з PRP-075. `Mail:From` і `Mail:ReplyTo` — в `appsettings.Production.json` (`Prepround <noreply@prepround.space>`, `prepround.app@gmail.com`; точну адресу відправника звірити з тим, що підтвердив власник у PRP-072), у `appsettings.json` — порожні.
+  3. `SuggestionMailComposer` (Application): тема й текст за статусом (`approved`, `rejected`, `published`) і мовою пропозиції (`uk` / `en`); уривок умови ≤ 120 символів (обрізання по графемах, з «…»); для `rejected` — локалізована причина й примітка, якщо є; для `published` — назва теми мовою пропозиції (фолбек на `uk`, як у 5.1) і `https://prepround.space`. Тексти лише тут (бекенд-листи — не UI фронту, тому не в `i18n/messages`). Ні HTML, ні `{…}`-підстановок без екранування — лише `text`.
+  4. ContentTool `Mail:*` не потребує (не реєструвати пошту в `AddInfrastructure`, якщо ContentTool його викликає).
+- **Дозволені пакети:** нових немає (`AddHttpClient` — зі shared framework `Microsoft.AspNetCore.App` у проєкті Api; у `Prepround.Infrastructure` лише `HttpClient` з BCL)
+- **Критерії приймання:**
+  - [ ] `dotnet build` → 0 попереджень, `dotnet test` → `failed: 0`; `git diff Directory.Packages.props` → порожньо
+  - [ ] тест з фейковим `HttpMessageHandler`: метод, URL, Bearer, `Idempotency-Key`, JSON-тіло (`from`, `to`, `subject`, `text`, `reply_to`); `500` і таймаут → `Mail.SendFailed`
+  - [ ] тести композера: 3 статуси × 2 мови — тема й текст непорожні й різні; умова 600 символів → уривок ≤ 121 графему; емодзі на межі обрізання не розрізається
+  - [ ] без `Mail:ResendApiKey` у DI — `DisabledEmailSender` (тест `WebApplicationFactory`)
+  - [ ] `grep -rn 're_[A-Za-z0-9]' src` → порожньо (ключа в коді й конфігах немає)
+- **Для tester:** лог при збої не містить адреси (`grep '@'` у захопленому лозі тесту — лише `Mail:From`, якщо взагалі).
+- **Контракт API:** без змін
+- **Поза скоупом:** HTML-листи, вебхуки доставки Resend, лист при надсиланні.
+
+### PRP-077 · Фронт: сторінка `/suggest`, посилання, підтвердження пошти Google, оновлена `/privacy`
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-074
+- **Навіщо:** людина після співбесіди за хвилину ділиться питанням і знає, що буде далі (spec 3.9, ADR 009, розділи 2–4).
+- **Що зробити:**
+  1. Перемикач `suggestionsEnabled` в `environment.ts` (`true`) і `environment.production.ts` (`false`), токен DI за зразком `GOOGLE_CLIENT_ID`. `AuthService`/`AuthStore` отримує сигнал `isAdmin` (з `GET /api/me`, PRP-074; після перезавантаження — знову з `/api/me`, у сховище не обов'язково). Сторінка й посилання доступні, якщо `googleClientId` непорожній **і** (`suggestionsEnabled` **або** `isAdmin`): власник перевіряє форму в проді до відкриття людям. Інакше маршрут `/suggest` → `/`.
+  2. Сторінка `src/app/suggest/` (маршрут `suggest`), верстка спершу під телефон, кольори лише `var(--…)`:
+     - без входу — пояснення й кнопка входу (наявний `core/google-sign-in.ts`);
+     - форма: напрям → стек → тема (каталог з `CatalogService`, назви мовою сайту), рівень (шкала галузі), умова, необов'язковий код (`<textarea>` моноширинно), 4 варіанти з позначкою «правильний», необов'язкові пояснення й джерело, галочка згоди (текст ADR 009, розділ 3); `language` = поточна мова сайту;
+     - клієнтська валідація з тими ж межами, що в spec 5.8 (кнопка неактивна + підказка біля поля), лічильник символів для умови;
+     - `AuthService` тримає `credential` останнього входу лише в пам'яті (сигнал, **не** в `storage.ts`); якщо його немає або до `exp` < 2 хв — замість «Надіслати» кнопка Google «Підтвердити пошту й надіслати», яка надсилає з новим `credential`;
+     - успіх → екран «Ваше питання на модерації. Після розгляду ми напишемо на {email}» і «Запропонувати ще одне»; помилки — текст за `code` (усі коди 5.8 + `401` → вихід, як скрізь; `429`, `5xx`, мережа).
+  3. Посилання «Запропонувати питання»: у футері й у меню акаунта (`shared/account-menu`); під час тесту не видно (як футера).
+  4. `/privacy` (uk, en): новий підрозділ «Пропозиції питань» — що зберігаємо (текст, тема, рівень, мова, email з Google), навіщо (відповісти про результат), скільки (email — до листа «відхилено» або «опубліковано», далі видаляється; пропозиція — доки існує акаунт), права (у «Завантажити мої дані»; видалення акаунта стирає все), листи шле Resend (США/ЄС — звірити з privacy Resend у звіті); дата «Оновлено».
+  5. Тексти — лише в `core/i18n/messages/uk.ts` і `en.ts`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false` → `0`; `npm run build` → `0`, 0 попереджень
+  - [ ] тест компонента з фейком каталогу, схожим на seed (кілька тем, 3 рівні): заповнена форма → `submitSuggestion` викликано з `topicId`, `levelId`, 4 варіантами, `language`, `consent: true`, `credential`; 0 або 4 правильні, 3 варіанти, порожня умова, `http://` у джерелі → кнопка неактивна, запиту немає
+  - [ ] без `credential` у пам'яті → кнопка Google замість «Надіслати»; після колбеку з `credential` — запит із ним
+  - [ ] `grep -rn 'credential' src/app/core/storage.ts src/app/core/auth.store.ts` → немає запису `credential` у сховище
+  - [ ] `suggestionsEnabled: false` і не адмін → у футері й меню немає посилання, `/suggest` → `/` (тест роутера); `false` і `isAdmin: true` → сторінка відкривається
+  - [ ] на 390 px сторінка без горизонтальної прокрутки (тест або headless-замір `scrollWidth <= clientWidth`, uk і en)
+  - [ ] `grep -rn 'innerHTML' src/app/suggest` → порожньо
+- **Для tester:** коди помилок → тексти uk/en; вихід із сесії посеред форми; дуже довга назва теми; мова перемкнулась між відкриттям форми й надсиланням (іде нова мова).
+- **Контракт API:** без змін (методи додав PRP-074)
+- **Поза скоупом:** «мої пропозиції» (Ідеї); адмінка (078); увімкнення в проді (PRP-079).
+
+### PRP-078 · Фронт: адмінка `/admin` — список пропозицій, схвалити, відхилити, опублікувати, повторити лист
+- **Статус:** todo
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-075, PRP-077 (спільні i18n-файли й меню акаунта)
+- **Навіщо:** власник модерує з телефона без `curl` (ADR 009, розділ 5; spec 3.10).
+- **Що зробити:**
+  1. Сигнал `isAdmin` уже є (PRP-077). Маршрут `admin` під guard: не адмін або без входу → `/`. Посилання «Модерація» в меню акаунта лише для адміна. Від `suggestionsEnabled` не залежить.
+  2. Сторінка `src/app/admin/`: вкладки за статусом (`pending` за замовчуванням, `approved`, `rejected`, `published`); картка пропозиції — тема (назва з каталогу або `topicId`, якщо теми вже немає), рівень, мова, дата, умова (через pipe контенту, що екранує, без `[innerHTML]`), код у `<pre>`, варіанти з позначкою правильних, пояснення, джерело (посиланням лише `https://`, `rel="noopener noreferrer"`), позначка «лист не надіслано» + «Надіслати ще раз» при `mailPending`.
+  3. Дії: «Схвалити» (`pending`); «Відхилити» з вибором причини (5 кодів, uk/en) і приміткою ≤ 500 (`pending`, `approved`); «Опублікувати» з полем `questionId` (`approved`). Після дії картка зникає зі списку статусу; `mailSent: false` → попередження. Помилки — текст за `code` (`InvalidTransition`, `QuestionNotPublished`, `NotFound`, `403`, `429`, `5xx`, мережа).
+  4. Тексти — лише в `core/i18n/messages/uk.ts` і `en.ts`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false` → `0`; `npm run build` → `0`
+  - [ ] тест guard: `isAdmin: false` або без сесії → `/`; `true` → сторінка
+  - [ ] тест компонента з фейковим `ApiService`: кожна дія викликає свій метод з правильними аргументами; `QuestionNotPublished` → текст помилки, картка лишається; `mailSent:false` → попередження
+  - [ ] посилання «Модерація» в меню лише для адміна (тест `account-menu`)
+  - [ ] 390 px без горизонтальної прокрутки (uk, en)
+- **Для tester:** текст пропозиції з `<script>`, `` `код` `` і дуже довгим словом без пробілів — без виконання й без переповнення.
+- **Контракт API:** без змін
+- **Поза скоупом:** редагування тексту пропозиції в адмінці; кнопка «Завантажити JSON» (Ідеї); ролі `moderator`.
+
+### PRP-079 · Власник: пропозиції в проді (Neon, Render, перевірка листів, увімкнення форми)
+- **Статус:** todo
+- **Виконавець:** власник (з головною сесією)
+- **Пріоритет:** P1
+- **Область:** backend + frontend
+- **Платформа:** web
+- **Залежить від:** PRP-072 A, PRP-073…078
+- **Навіщо:** запустити функцію так, щоб жодна людина не побачила обіцянки листа, який не прийде (ADR 009, розділ 9; правило 32).
+- **Що зробити (порядок):**
+  1. **Власник:** міграція `QuestionSuggestions` у Neon (`!` у сесії з рядком власника або SQL Editor за `dotnet ef migrations script`), потім `psql … -f backend/deploy/neon-app-role.sql`. Перевірка: `select has_table_privilege('prepround_app','"QuestionSuggestions"','INSERT')` → `t`.
+  2. **Власник:** змінні Render `Mail__ResendApiKey`, `Admin__GoogleSubjects__0`, `Admin__ApiKeySha256` (PRP-072 A, кроки 4, 6, 7).
+  3. **Головна сесія:** push бекенду → smoke 20+ `curl /api/health` (частина паралельно) → `curl -H "X-Admin-Key: $PREPROUND_ADMIN_KEY" …/api/admin/suggestions` → `200 {"suggestions":[]}`; без ключа → `401`.
+  4. **Головна сесія:** push фронту з `suggestionsEnabled: false` (адмінка вже доступна власнику). **Власник:** `/settings` або меню → «Модерація» відкривається (`isAdmin: true`).
+  5. **Власник (наскрізно, до відкриття людям):** адміну форма видна й при `suggestionsEnabled: false` (PRP-077). Надіслати 2 тестові пропозиції своїм акаунтом на `https://prepround.space/suggest`; у «Модерації» одну відхилити, другу схвалити → обидва листи в Gmail (не в спамі); схвалену потім відхилити з причиною `other` (лист «відхилено»).
+  6. **Головна сесія:** `suggestionsEnabled: true` у `environment.production.ts` → push фронту → `/suggest` відкривається, посилання у футері є.
+  7. **Головна сесія:** розділ «Пропозиції від користувачів» у `pm/process.md` за ADR 009, розділ 8; CLAUDE.md і spec — патч зі звіту PM `stage9-plan-pm.md`.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `has_table_privilege` → `t` для SELECT, INSERT, UPDATE, DELETE
+  - [ ] `curl` з ключем → `200`, без → `401`, з неправильним → `401`
+  - [ ] `GET /api/me` власника → `"isAdmin": true`
+  - [ ] листи «схвалено» й «відхилено» прийшли на Gmail власника, SPF/DKIM PASS; у прод-БД `Email` відхиленої — `NULL` (перевірка: `GET /api/me/export` власника → `email: null` у відхиленої)
+  - [ ] після кроку 6: `/suggest` на `prepround.space` відкривається; на `prepround.pages.dev` — теж (той самий білд)
+- **Для tester:** не стосується (smoke — головна сесія).
+- **Контракт API:** без змін
+- **Поза скоупом:** перша контентна партія зі схвалених (окрема контентна картка, коли накопичаться).
 
 ## Етапи 7–8 — закрито 2026-12-04
 
