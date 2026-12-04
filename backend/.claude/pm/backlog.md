@@ -951,7 +951,7 @@
 - **Контракт API:** без змін.
 
 ### PRP-048 · Власник: OAuth-клієнт Google (частина A — зараз) і домен у Google (частина B — після `prepround.net`)
-- **Статус:** in progress — A done 2026-12-02; B чекає купівлі `prepround.net`
+- **Статус:** in progress — A done 2026-12-02; B done 2026-12-04 з доменом `prepround.space` (замість `prepround.net`); лишилось Publish app (PRP-055, крок 9)
 - **Виконавець:** власник (кроки A5 і B2 у коді — головна сесія за його словом)
 - **Пріоритет:** P1
 - **Область:** backend + frontend (лише конфігурація)
@@ -970,6 +970,7 @@
   - B3. Google Cloud: Client → Authorized JavaScript origins += `https://prepround.net`. Search Console → **Domain property** `prepround.net` (TXT-запис у DNS) → Verified. Branding → Authorized domains `prepround.net`, Home page `https://prepround.net`, Privacy policy `https://prepround.net/privacy`. **Перевірка:** Search Console пише «Ownership verified», Branding зберігається.
   - B4. Cloudflare Web Analytics: додати hostname `prepround.net` (хвіст PRP-056). **Перевірка:** через годину після свого візиту видно перегляди з `prepround.net`.
   - API лишається на `prepround-api.onrender.com`, тож CSP `connect-src` (PRP-053) і `apiBaseUrl` не змінюються.
+- **B, виконано 2026-12-04 (головна сесія через Chrome з дозволу власника), домен `prepround.space`:** B1 Pages custom domain, `/privacy` → 200; B2 CORS (+`www`, у якого ще немає DNS); B3 origin `https://prepround.space` у клієнті (кнопка GSI 403 → 200), Search Console Domain property через TXT у Cloudflare DNS → «Право власності підтверджено», Branding: Home `https://prepround.space`, Privacy `https://prepround.space/privacy`, Authorized domains `prepround.pages.dev` + `prepround.space` (pages.dev лишається, поки він є в origins); B4 окремий hostname не потрібен: той самий токен бікона, POST `/cdn-cgi/rum` з `prepround.space` → 204, фільтр за hostname у дашборді.
 - **Виконано / лишилось:** A (Client ID у dev-конфігах, три origins, 2 Test users, локальний curl `400`, тести бекенду 612 / failed 0, фронту 600 / failed 0) / B.
 - **Хвости A:** Data Access порожній (вхід працює); консоль попередила, що домени origins сама додає в Authorized domains — переглянути `pages.dev` перед Publish app.
 - **Критерії приймання:**
@@ -1310,7 +1311,7 @@
   - **ручна перевірка реальним акаунтом** — PRP-055, крок 5.
 
 ### PRP-055 · Власник: акаунти в проді (Neon, Render, Client ID, публікація входу)
-- **Статус:** in progress — кроки 1–4, 6, 7 виконано 2026-12-02; крок 5 частково; крок 8 (метрики) — головна сесія; крок 9 чекає PRP-048 B.
+- **Статус:** in progress — кроки 1–4, 6, 7 виконано 2026-12-02; крок 5 частково; крок 8 (метрики) — головна сесія; крок 9 розблоковано 2026-12-04 (PRP-048 B done), чекає «так» власника.
 - **Виконавець:** власник (кроки 4 і 6 — головна сесія за його словом; крок 5 — власник або головна сесія в Chrome, коли власник увійде в тестовий акаунт Google)
 - **Пріоритет:** P1
 - **Область:** backend + frontend
