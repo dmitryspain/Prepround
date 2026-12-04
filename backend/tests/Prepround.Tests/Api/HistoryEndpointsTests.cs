@@ -62,7 +62,8 @@ public class HistoryEndpointsTests(PostgresFixture postgres)
         Assert.Equal(1001L, entry["id"]!.GetValue<long>());
         Assert.Equal(Start.AddMinutes(-10), entry["finishedAt"]!.GetValue<DateTimeOffset>());
         Assert.Equal(61_000L, entry["elapsedMs"]!.GetValue<long>());
-        Assert.Equal(Setup(answers).ToJsonString(), entry["setup"]!.ToJsonString());
+        // PRP-069: an upload without setup.stackId reads back with "stackId": null.
+        Assert.Equal(Setup(answers).With("stackId", (JsonNode?)null).ToJsonString(), entry["setup"]!.ToJsonString());
         Assert.Equal(AnswersJson(answers).ToJsonString(), entry["answers"]!.ToJsonString());
         // Topics of the questions in the database: the first topic 3 of 3, the second 0 of 3 — weakest first.
         var topics = entry["topics"]!.AsArray().Select(node => node!.AsObject()).ToList();
@@ -176,6 +177,80 @@ public class HistoryEndpointsTests(PostgresFixture postgres)
         Assert.Equal((1, 1), (changed["saved"]!.GetValue<int>(), changed["skipped"]!.GetValue<int>()));
         Assert.Equal(3L, await ScalarAsync<long>(db, """SELECT count(*) FROM "TestResults" """));
         Assert.Equal(before.ToJsonString(), (await api.OkAsync(HttpMethod.Get, $"{Results}/1", token)).ToJsonString());
+    }
+
+    [Fact]
+    public async Task Stack_id_of_the_setup_is_kept_and_returned_and_an_old_row_without_it_reads_as_null()
+    {
+        var (db, questions) = await SeededAsync();
+        await using var api = new AccountTestApi(db);
+        var token = await api.SignInAsync("sub-1");
+        var answers = TwoTopics(questions, 1, 1).Select(question => (question, Right(question))).ToList();
+        var withStack = Entry(1, Start.AddMinutes(-3), answers).With("setup", Setup(answers).With("stackId", "s1"));
+        var withNull = Entry(2, Start.AddMinutes(-2), answers).With("setup", Setup(answers).With("stackId", (JsonNode?)null));
+        var without = Entry(3, Start.AddMinutes(-1), answers);
+
+        var saved = await api.OkAsync(HttpMethod.Post, Results, token, Batch(withStack, withNull, without));
+        Assert.Equal(3, saved["saved"]!.GetValue<int>());
+
+        Assert.Equal("s1", (await api.OkAsync(HttpMethod.Get, $"{Results}/1", token))["setup"]!["stackId"]!.GetValue<string>());
+        var list = (await api.OkAsync(HttpMethod.Get, Results, token))["results"]!.AsArray().Select(node => node!.AsObject()).ToList();
+        Assert.Equal([3L, 2L, 1L], list.Select(summary => summary["id"]!.GetValue<long>()));
+        Assert.Equal("s1", list[2]["setup"]!["stackId"]!.GetValue<string>());
+        foreach (var summary in list.Take(2))
+        {
+            var setup = summary["setup"]!.AsObject();
+            Assert.True(setup.ContainsKey("stackId"));
+            Assert.Null(setup["stackId"]);
+        }
+
+        // A row stored before PRP-069 has no key in jsonb at all.
+        Assert.Equal(1L, await ScalarAsync<long>(db, """SELECT count(*) FROM "TestResults" WHERE "ClientId" = 1 AND "Setup" ? 'stackId'"""));
+        await PostgresFixture.ExecuteAsync(db, """UPDATE "TestResults" SET "Setup" = "Setup" - 'stackId' - 'StackId' WHERE "ClientId" = 1""");
+        Assert.Equal(0L, await ScalarAsync<long>(db, """SELECT count(*) FROM "TestResults" WHERE "ClientId" = 1 AND ("Setup" ? 'stackId' OR "Setup" ? 'StackId')"""));
+        var old = (await api.OkAsync(HttpMethod.Get, $"{Results}/1", token))["setup"]!.AsObject();
+        Assert.True(old.ContainsKey("stackId"));
+        Assert.Null(old["stackId"]);
+
+        // Idempotency: the same id with another stack is skipped, the stored one stays.
+        var before = await api.OkAsync(HttpMethod.Get, $"{Results}/2", token);
+        var again = await api.OkAsync(HttpMethod.Post, Results, token,
+            Batch(Entry(2, Start.AddMinutes(-2), answers).With("setup", Setup(answers).With("stackId", "s2"))));
+        Assert.Equal((0, 1), (again["saved"]!.GetValue<int>(), again["skipped"]!.GetValue<int>()));
+        Assert.Equal(before.ToJsonString(), (await api.OkAsync(HttpMethod.Get, $"{Results}/2", token)).ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task Stack_id_that_is_empty_or_over_100_characters_is_400_invalid_setup(int length)
+    {
+        var (db, questions) = await SeededAsync();
+        await using var api = new AccountTestApi(db);
+        var token = await api.SignInAsync("sub-1");
+        var answers = TwoTopics(questions, 1, 1).Select(question => (question, Right(question))).ToList();
+        var bad = Entry(1, Start, answers).With("setup", Setup(answers).With("stackId", new string('s', length)));
+
+        var (status, body) = await api.SendAsync(HttpMethod.Post, Results, token, Batch(bad));
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal("Results.InvalidSetup", JsonNode.Parse(body)!["code"]!.GetValue<string>());
+        Assert.Equal(0L, await ScalarAsync<long>(db, """SELECT count(*) FROM "TestResults" """));
+    }
+
+    [Fact]
+    public async Task Stack_id_of_exactly_100_characters_is_accepted()
+    {
+        var (db, questions) = await SeededAsync();
+        await using var api = new AccountTestApi(db);
+        var token = await api.SignInAsync("sub-1");
+        var answers = TwoTopics(questions, 1, 1).Select(question => (question, Right(question))).ToList();
+        var stack = new string('s', 100);
+
+        await api.OkAsync(HttpMethod.Post, Results, token,
+            Batch(Entry(1, Start, answers).With("setup", Setup(answers).With("stackId", stack))));
+
+        Assert.Equal(stack, (await api.OkAsync(HttpMethod.Get, $"{Results}/1", token))["setup"]!["stackId"]!.GetValue<string>());
     }
 
     [Fact]

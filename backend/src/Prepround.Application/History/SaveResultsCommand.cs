@@ -27,11 +27,13 @@ public sealed record ResultUpload(
     IReadOnlyList<ResultAnswerUpload?>? Answers);
 
 /// <param name="TimerEnabled">Missing reads as false.</param>
+/// <param name="StackId">Optional; not checked against the catalog, like levels and topics.</param>
 public sealed record ResultSetupUpload(
     string? FieldId,
     IReadOnlyList<string?>? LevelIds,
     IReadOnlyList<ResultSetupTopicUpload?>? Topics,
-    bool? TimerEnabled);
+    bool? TimerEnabled,
+    string? StackId = null);
 
 public sealed record ResultSetupTopicUpload(string? TopicId, int Count);
 

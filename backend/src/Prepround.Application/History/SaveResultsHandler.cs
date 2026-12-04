@@ -146,11 +146,17 @@ public sealed class SaveResultsHandler : ICommandHandler<SaveResultsCommand, Upl
             return Result.Failure<HistorySetup>(HistoryErrors.InvalidSetup(id, "topics"));
         }
 
+        if (setup.StackId is not null && !IsValidId(setup.StackId))
+        {
+            return Result.Failure<HistorySetup>(HistoryErrors.InvalidSetup(id, "stackId"));
+        }
+
         return new HistorySetup(
             setup.FieldId!,
             levelIds.Select(levelId => levelId!).ToList(),
             topics.Select(topic => new HistorySetupTopic(topic!.TopicId!, topic.Count)).ToList(),
-            setup.TimerEnabled ?? false);
+            setup.TimerEnabled ?? false,
+            setup.StackId);
     }
 
     /// <summary>Keys are checked here only for being distinct and not negative; the upper bound needs the question.</summary>

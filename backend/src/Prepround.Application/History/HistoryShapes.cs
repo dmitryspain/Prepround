@@ -5,11 +5,13 @@ namespace Prepround.Application.History;
 
 /// <param name="LevelIds">In scale order, as the device kept them.</param>
 /// <param name="Topics">Topics that had questions in the test, in the order of the setup.</param>
+/// <param name="StackId">The stack the test was started from; null for a custom setup and for entries saved before it was kept.</param>
 public sealed record HistorySetup(
     string FieldId,
     IReadOnlyList<string> LevelIds,
     IReadOnlyList<HistorySetupTopic> Topics,
-    bool TimerEnabled);
+    bool TimerEnabled,
+    string? StackId);
 
 public sealed record HistorySetupTopic(string TopicId, int Count);
 
