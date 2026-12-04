@@ -31,6 +31,7 @@ public class ValidateUnreadYamlTests
                 correct: true
               - text: Ні
             explanation: Бо так.
+            sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]
         """;
 
     [Theory]

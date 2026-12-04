@@ -284,6 +284,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
                     text_en: "No"
                 explanation: Рівні — це дані з field.yaml.
                 explanation_en: Levels are data from field.yaml.
+                sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]
             """);
         await ImportAsync(db, content.Root);
 

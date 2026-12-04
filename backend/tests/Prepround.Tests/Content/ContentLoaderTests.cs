@@ -60,7 +60,7 @@ public class ContentLoaderTests
         var question = new QuestionDefinition(
             "alpha-001", "junior", "single", "Питання?", null,
             [new OptionDefinition("Так", true), new OptionDefinition("Ні", false)],
-            "Бо так.", null);
+            "Бо так.", ["https://www.postgresql.org/docs/18/ddl-constraints.html"]);
         // Ukrainian only, so English is held back (rule 12).
         var topic = new TopicDefinition("it/topics/alpha.yaml", "alpha", "Alpha", "Тема.", [question])
         {

@@ -285,8 +285,8 @@ public partial class ImportCommandTests
         EnglishTranslation.RemoveFrom(untranslated.Root);
         // Nor had it icons: migrating down to the first migration drops their columns too (PRP-033).
         RemoveIcons(untranslated.Root);
-        // Nor the sources column: migrating down drops it, and the way up gives every row [] (PRP-062).
-        RemoveSources(untranslated.Root);
+        // It had no sources either, but since PRP-071 such content no longer passes validate: this copy keeps them, and
+        // migrating down drops the column, so the way up gives every row [] (PRP-062) and the next import restores them.
         var content = untranslated.Root;
         await ImportOkAsync(db, content, IncludeDrafts);
         var imported = await PostgresFixture.SnapshotAsync(db);
@@ -302,9 +302,11 @@ public partial class ImportCommandTests
             Assert.Empty(await context.Database.GetPendingMigrationsAsync(ct));
         }
 
-        Assert.Equal(imported, await PostgresFixture.SnapshotAsync(db));
         await using (var context = PostgresFixture.CreateContext(db))
         {
+            Assert.Equal(0, await context.Database
+                .SqlQueryRaw<int>("""SELECT count(*)::int AS "Value" FROM "Questions" WHERE "Sources" <> '[]'::jsonb""")
+                .SingleAsync(ct));
             Assert.Equal(0, await context.Database
                 .SqlQueryRaw<int>("""
                     SELECT count(*)::int AS "Value" FROM (
@@ -317,18 +319,20 @@ public partial class ImportCommandTests
             Assert.Equal(0, await context.QuestionTranslations.CountAsync(ct));
         }
 
+        // PRP-062 (ADR 008): the same content brings the sources back: only they change, and no UpdatedAt moves.
+        var updatedAt = await UpdatedAtByIdAsync(db);
         var run = await RunIsolatedAsync(db, null, "import", content, IncludeDrafts);
 
         Assert.True(run.ExitCode == SuccessExitCode, run.Output);
-        Assert.Equal(NothingChanged, run.StdoutLines);
+        Assert.Equal(Summary(questions: (0, RealQuestionsWithSourcesCount(), 0)), run.StdoutLines);
+        Assert.Equal(imported, await PostgresFixture.SnapshotAsync(db));
+        Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
 
         // Then the deploy of PRP-030 onto it: the real content's topic titles land, and no question changes.
-        // Then PRP-062 (ADR 008): every question with sources is updated, yet none of them moves UpdatedAt.
-        var updatedAt = await UpdatedAtByIdAsync(db);
         var real = await RunIsolatedAsync(db, null, "import", RealContentDirectory(), IncludeDrafts);
 
         Assert.True(real.ExitCode == SuccessExitCode, real.Output);
-        Assert.Contains(Counts("Питання", (0, RealQuestionsWithSourcesCount(), 0)), real.StdoutLines);
+        Assert.Contains(Counts("Питання", (0, 0, 0)), real.StdoutLines);
         Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
         Assert.Contains(Counts("Теми", (0, RealTopicsWithEnglishOrIconCount(), 0)), real.StdoutLines);
     }
@@ -344,36 +348,6 @@ public partial class ImportCommandTests
     private static int RealQuestionsWithSourcesCount() =>
         Directory.GetFiles(Path.Combine(RealContentDirectory(), "it", "topics"), "*.yaml")
             .Sum(path => File.ReadLines(path).Count(line => line == "    sources:"));
-
-    /// <summary>Drops every question's sources key with its link lines, leaving every other line as it was.</summary>
-    private static void RemoveSources(string root)
-    {
-        foreach (var path in Directory.GetFiles(Path.Combine(root, "it", "topics"), "*.yaml"))
-        {
-            var lines = new List<string>();
-            var inSources = false;
-            foreach (var line in File.ReadAllLines(path))
-            {
-                if (line == "    sources:")
-                {
-                    inSources = true;
-                    continue;
-                }
-
-                // Some files indent the list under the key, some do not.
-                if (inSources && (line.StartsWith("      - ", StringComparison.Ordinal) || line.StartsWith("    - https://", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-
-                inSources = false;
-                lines.Add(line);
-            }
-
-            Assert.DoesNotContain(lines, line => line.Contains("sources:", StringComparison.Ordinal));
-            File.WriteAllText(path, string.Join('\n', lines) + "\n");
-        }
-    }
 
     /// <summary>Drops the icon and symbol lines of stacks and topics (PRP-033), leaving every other line as it was.</summary>
     private static void RemoveIcons(string root)

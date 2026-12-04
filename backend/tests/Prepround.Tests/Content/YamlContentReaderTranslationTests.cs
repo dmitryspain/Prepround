@@ -176,7 +176,7 @@ public class YamlContentReaderTranslationTests
                 new ContentError(ContentFixture.AlphaFile, "alpha-001",
                     "Невідомий ключ «text_de» у рядку 7. Ключ перекладу пишеться як text_<мова>, мови перекладу: en."),
                 new ContentError(ContentFixture.AlphaFile, "alpha-002",
-                    "Невідомий ключ «source_en» у рядку 21. Допустимі ключі: lang, source."),
+                    "Невідомий ключ «source_en» у рядку 22. Допустимі ключі: lang, source."),
             ],
             errors);
     }

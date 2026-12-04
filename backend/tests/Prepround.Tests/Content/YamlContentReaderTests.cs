@@ -68,6 +68,8 @@ public class YamlContentReaderTests
     public void Question_without_sources_key_reads_sources_as_null()
     {
         using var content = new ContentFixture();
+        content.DropSources(ContentFixture.Alpha001Sources);
+        content.DropSources(ContentFixture.Alpha002Sources);
 
         var alpha = ReadTopic(content, "alpha");
 
@@ -78,6 +80,8 @@ public class YamlContentReaderTests
     public void Sources_are_read_in_file_order_from_block_and_flow_lists()
     {
         using var content = new ContentFixture();
+        content.DropSources(ContentFixture.Alpha001Sources);
+        content.DropSources(ContentFixture.Alpha002Sources);
         content.Replace(ContentFixture.AlphaFile, "    level: junior", """
                 level: junior
                 sources:
@@ -102,6 +106,7 @@ public class YamlContentReaderTests
     {
         // Null would mean "no key", which is valid; the author who wrote the key meant to give a source (rule 10).
         using var content = new ContentFixture();
+        content.DropSources(ContentFixture.Alpha001Sources);
         content.Replace(ContentFixture.AlphaFile, "    level: junior", $"    level: junior\n    {line}");
 
         var sources = ReadTopic(content, "alpha").Questions[0].Sources;
@@ -118,6 +123,7 @@ public class YamlContentReaderTests
     public void Sources_of_the_wrong_shape_is_a_reader_error_with_the_line(string yaml, string message)
     {
         using var content = new ContentFixture();
+        content.DropSources(ContentFixture.Alpha001Sources);
         content.Replace(ContentFixture.AlphaFile, "    level: junior", $"    level: junior\n    {yaml}");
 
         var error = Assert.Single(_reader.Read(content.Root).Errors);

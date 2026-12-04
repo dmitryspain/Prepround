@@ -405,7 +405,7 @@ public class ContentValidatorTests
         Assert.Equal((AlphaFile, "alpha-002"), (error.File, error.Id));
     }
 
-    // Rule 10 (ADR 004): sources are optional, but when the key is present every item is a real https link.
+    // Rule 10 (ADR 004, PRP-071): sources are required, and every item is a real https link.
     [Fact]
     public void Absolute_https_sources_with_anchor_and_query_are_accepted()
     {
@@ -421,6 +421,23 @@ public class ContentValidatorTests
         field = WithAlphaQuestion(field, 1, Multiple() with { Sources = [PgConstraints] });
 
         Assert.Empty(_validator.Validate([field]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Question_without_sources_is_an_error_in_a_draft_topic_too(bool isDraft)
+    {
+        // PRP-071: "Learn more" and the fact check rely on the sources, so a draft cannot skip them either.
+        var field = WithAlphaQuestion(Field(), 1, Multiple() with { Sources = null });
+        field = field with { Topics = [field.Topics[0] with { IsDraft = isDraft }, .. field.Topics.Skip(1)] };
+
+        var error = Assert.Single(_validator.Validate([field]));
+
+        Assert.Equal(
+            new ContentError(AlphaFile, "alpha-002",
+                "Немає джерел (sources): додайте 1–2 посилання на офіційну документацію (ADR 004)."),
+            error);
     }
 
     [Fact]
@@ -503,8 +520,8 @@ public class ContentValidatorTests
 
         var errors = _validator.Validate([WithAlphaQuestion(Field(), 0, question)]);
 
-        // id, level, type, option count, empty option, text, explanation, code source, code lang.
-        Assert.Equal(9, errors.Count);
+        // id, level, type, option count, empty option, text, explanation, code source, code lang, sources (PRP-071).
+        Assert.Equal(10, errors.Count);
         Assert.All(errors, error => Assert.Equal((AlphaFile, "Bad_Id"), (error.File, error.Id)));
     }
 
@@ -522,12 +539,12 @@ public class ContentValidatorTests
     private static QuestionDefinition Single(string id = "alpha-001") => new(
         id, "junior", "single", "Питання?", null,
         [new OptionDefinition("Так", true), new OptionDefinition("Ні", false)],
-        "Бо так.", null);
+        "Бо так.", [PgConstraints]);
 
     private static QuestionDefinition Multiple(string id = "alpha-002") => new(
         id, "senior", "multiple", "Які правильні?", new CodeBlock("csharp", "Run();"),
         [new OptionDefinition("Перший", true), new OptionDefinition("Другий", true), new OptionDefinition("Третій", false)],
-        "Перші два.", null);
+        "Перші два.", [PgGroupBy]);
 
     private static List<OptionDefinition> OptionsWithFirstCorrect(int count) =>
         Enumerable.Range(1, count).Select(i => new OptionDefinition($"Варіант {i}", i == 1)).ToList();

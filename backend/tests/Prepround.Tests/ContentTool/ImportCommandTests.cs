@@ -51,6 +51,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
                 text_en: "No"
             explanation: Рівні — це дані з field.yaml.
             explanation_en: Levels are data from field.yaml.
+            sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]
         """;
 
     private static readonly string[] NothingChanged = Summary(
@@ -302,9 +303,15 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Sql001Head + "    sources:\n" + string.Concat(sources.Select(source => $"      - {source}\n"));
 
     /// <summary>
-    /// The real sql-001 has sources since PRP-066; these tests start from a question without them, so the copy drops
-    /// its <c>sources:</c> block (and only it) before the first import.
+    /// The real sql-001 has sources since PRP-066, and since PRP-071 a question cannot go without them. These tests
+    /// start from a known list instead: the copy swaps its <c>sources:</c> block (and only it) before the first import.
     /// </summary>
+    private static void StartSql001WithSources(RealContentCopy content, params string[] sources)
+    {
+        RemoveSql001Sources(content);
+        content.Replace(SqlFile, Sql001Head, Sql001WithSources(sources));
+    }
+
     private static void RemoveSql001Sources(RealContentCopy content)
     {
         var text = content.Read(SqlFile);
@@ -323,13 +330,13 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         // alone does not make the question "updated" for the history.
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
-        RemoveSql001Sources(content);
+        StartSql001WithSources(content, SourceB);
         await ImportOkAsync(db, content.Root);
         var before = await PostgresFixture.SnapshotAsync(db);
         var updatedAt = await UpdatedAtByIdAsync(db);
-        Assert.Empty((await QuestionAsync(db, "sql-001")).Sources);
+        Assert.Equal([SourceB], (await QuestionAsync(db, "sql-001")).Sources);
 
-        content.Replace(SqlFile, Sql001Head, Sql001WithSources(SourceA, SourceB));
+        content.Replace(SqlFile, Sql001WithSources(SourceB), Sql001WithSources(SourceA, SourceB));
         var added = await RunIsolatedAsync(db, null, "import", content.Root);
 
         Assert.True(added.ExitCode == SuccessExitCode, added.Output);
@@ -353,12 +360,12 @@ public partial class ImportCommandTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task New_question_is_inserted_with_its_sources_and_one_without_them_with_an_empty_list()
+    public async Task New_question_is_inserted_with_its_sources()
     {
         // The column has a database default ('[]'), so EF must still send the value of a new row (ValueGeneratedOnAdd).
+        // PRP-071: a question without sources no longer passes validate, so the '[]' row of the old test cannot be made.
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
-        RemoveSql001Sources(content);
         await ImportOkAsync(db, content.Root);
         var id = FreeQuestionId("sql");
 
@@ -387,10 +394,6 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(run.ExitCode == SuccessExitCode, run.Output);
         Assert.Contains(Counts("Питання", (1, 0, 0)), run.StdoutLines);
         Assert.Equal([SourceB, SourceA], (await QuestionAsync(db, id)).Sources);
-        await using var context = PostgresFixture.CreateContext(db);
-        Assert.Equal("[]", await context.Database
-            .SqlQueryRaw<string>("""SELECT "Sources"::text AS "Value" FROM "Questions" WHERE "Id" = 'sql-001'""")
-            .SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -398,7 +401,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
     {
         var db = await postgres.CreateDatabaseAsync();
         using var content = new RealContentCopy();
-        RemoveSql001Sources(content);
+        StartSql001WithSources(content, SourceB);
         await ImportOkAsync(db, content.Root);
         var updatedAt = (await QuestionAsync(db, "sql-001")).UpdatedAt;
         var original = content.Read(SqlFile);
@@ -407,7 +410,7 @@ public partial class ImportCommandTests(PostgresFixture postgres)
 
         content.Write(SqlFile, original.Remove(start, end - start));
         var removed = await RunIsolatedAsync(db, null, "import", content.Root);
-        content.Write(SqlFile, original.Replace(Sql001Head, Sql001WithSources(SourceA), StringComparison.Ordinal));
+        content.Write(SqlFile, original.Replace(Sql001WithSources(SourceB), Sql001WithSources(SourceA), StringComparison.Ordinal));
         var back = await RunIsolatedAsync(db, null, "import", content.Root);
 
         Assert.True(removed.ExitCode == SuccessExitCode, removed.Output);

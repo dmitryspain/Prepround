@@ -26,6 +26,7 @@ public partial class ValidateCommandTests
                     correct: true
                   - text: Ні
                 explanation: Id питань унікальні в усьому контенті.
+                sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]
             """),
         ["rule-2-stack-id-twice"] = c => c.Replace(ContentFixture.FieldFile, "        topics: [alpha, beta]", """
                     topics: [alpha, beta]
@@ -59,6 +60,13 @@ public partial class ValidateCommandTests
         ["rule-10-source-with-space"] = c => WithAlphaSources(c,
             "sources: [\"https://www.postgresql.org/docs/18/ddl constraints.html\"]"),
         ["rule-10-sources-not-a-list"] = c => WithAlphaSources(c, "sources: https://www.postgresql.org/docs/18/"),
+        // PRP-071: the key itself is required, in a draft topic too (the fixture topics are draft_en already).
+        ["rule-10-no-sources"] = c => c.DropSources(ContentFixture.Alpha001Sources),
+        ["rule-10-no-sources-in-draft-topic"] = c =>
+        {
+            c.Replace(ContentFixture.AlphaFile, "description: Перша тема.", "description: Перша тема.\ndraft: true");
+            c.DropSources(ContentFixture.Alpha002Sources);
+        },
         ["draft-not-a-boolean"] = c => c.Replace(ContentFixture.AlphaFile, "description: Перша тема.", "description: Перша тема.\ndraft: maybe"),
         ["draft-not-a-scalar"] = c => c.Replace(ContentFixture.AlphaFile, "description: Перша тема.", "description: Перша тема.\ndraft: [true]"),
         // PRP-025: translation keys (ADR 006) and rule 11.
@@ -237,8 +245,9 @@ public partial class ValidateCommandTests
     [Fact]
     public async Task Question_with_https_sources_on_a_level_added_only_in_yaml_is_valid()
     {
-        // ADR 004: sources are optional, so the untouched alpha-002 stays valid next to alpha-001 with sources.
+        // ADR 004: a block list of sources is as good as the flow list the untouched alpha-002 keeps.
         using var content = new ContentFixture();
+        content.DropSources(ContentFixture.Alpha001Sources);
         content.Replace(ContentFixture.FieldFile, "    title: Senior", "    title: Senior\n  - id: architect\n    title: Architect");
         content.Replace(ContentFixture.AlphaFile, "level: junior", """
             level: architect
@@ -281,6 +290,7 @@ public partial class ValidateCommandTests
                     correct: true
                   - text: "3"
                 explanation: Два передсердя і два шлуночки.
+                sources: [https://www.ncbi.nlm.nih.gov/books/NBK470256/]
             """);
 
         var run = await RunAsync("validate", content.Root);
@@ -312,6 +322,8 @@ public partial class ValidateCommandTests
     [InlineData("rule-9-unknown-key-in-field", ContentFixture.FieldFile, "it", "«titel»")]
     [InlineData("yaml-syntax-error", ContentFixture.AlphaFile, "alpha", "Синтаксична помилка YAML")]
     [InlineData("rule-10-empty-sources", ContentFixture.AlphaFile, "alpha-001", "Порожній список джерел (sources)")]
+    [InlineData("rule-10-no-sources", ContentFixture.AlphaFile, "alpha-001", "Немає джерел (sources)")]
+    [InlineData("rule-10-no-sources-in-draft-topic", ContentFixture.AlphaFile, "alpha-002", "Немає джерел (sources)")]
     [InlineData("rule-10-http-source", ContentFixture.AlphaFile, "alpha-001", "«http://www.postgresql.org/docs/18/ddl-constraints.html»")]
     [InlineData("rule-10-relative-source", ContentFixture.AlphaFile, "alpha-001", "«www.postgresql.org/docs/18/»")]
     [InlineData("rule-10-repeated-source", ContentFixture.AlphaFile, "alpha-001", "«https://www.postgresql.org/docs/18/» повторюється")]
@@ -322,7 +334,7 @@ public partial class ValidateCommandTests
     [InlineData("draft-en-not-a-boolean", ContentFixture.AlphaFile, "alpha", "«draft_en» у рядку 4 має бути true або false")]
     [InlineData("rule-9-text-de", ContentFixture.AlphaFile, "alpha-001", "«text_de» у рядку 7")]
     [InlineData("rule-9-title-EN", ContentFixture.AlphaFile, "alpha", "«title_EN» у рядку 3")]
-    [InlineData("rule-9-code-source-en", ContentFixture.AlphaFile, "alpha-002", "«source_en» у рядку 20")]
+    [InlineData("rule-9-code-source-en", ContentFixture.AlphaFile, "alpha-002", "«source_en» у рядку 21")]
     [InlineData("rule-11-incomplete-translation", ContentFixture.AlphaFile, "alpha-001", "Неповний переклад мовою en: варіант 2: немає text_en.")]
     [InlineData("rule-11-blank-text-en", ContentFixture.AlphaFile, "alpha-001", "Порожній текст питання (text_en).")]
     [InlineData("rule-11-repeated-option-en", ContentFixture.AlphaFile, "alpha-001", "Варіант «Yes» повторюється (text_en).")]
@@ -344,6 +356,23 @@ public partial class ValidateCommandTests
         Assert.Contains(run.StderrLines, line =>
             line.StartsWith($"{file}: {id}: ", StringComparison.Ordinal)
             && line.Contains(messageFragment, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Question_without_sources_is_the_only_error_and_names_its_file_and_id()
+    {
+        using var content = new ContentFixture();
+        Breakages["rule-10-no-sources"](content);
+
+        var run = await RunAsync("validate", content.Root);
+
+        Assert.True(run.ExitCode == ContentErrorExitCode, run.Output);
+        Assert.Equal(
+            [
+                $"{ContentFixture.AlphaFile}: alpha-001: Немає джерел (sources): додайте 1–2 посилання на офіційну документацію (ADR 004).",
+                "Помилок у контенті: 1.",
+            ],
+            run.StderrLines);
     }
 
     [Fact]
@@ -379,8 +408,11 @@ public partial class ValidateCommandTests
     }
 
     /// <summary>Puts one "sources" line right after "level" of alpha-001, which is line 7 of the fixture.</summary>
-    private static void WithAlphaSources(ContentFixture content, string sourcesLine) =>
+    private static void WithAlphaSources(ContentFixture content, string sourcesLine)
+    {
+        content.DropSources(ContentFixture.Alpha001Sources);
         content.Replace(ContentFixture.AlphaFile, "    level: junior", $"    level: junior\n    {sourcesLine}");
+    }
 
     // The drafts suffix (PRP-023) is the only optional part, and only with a positive count.
     [GeneratedRegex(@"^[a-z0-9-]+: рівнів \d+, напрямів \d+, стеків \d+, тем \d+, питань \d+(, з них у чернетках [1-9]\d*)?$")]

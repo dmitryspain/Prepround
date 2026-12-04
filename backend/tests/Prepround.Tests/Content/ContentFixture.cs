@@ -53,6 +53,7 @@ internal sealed class ContentFixture : IDisposable
                 correct: true
               - text: Ні
             explanation: Бо так.
+            sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]
           - id: alpha-002
             level: senior
             type: multiple
@@ -69,6 +70,7 @@ internal sealed class ContentFixture : IDisposable
                 correct: true
               - text: Третій
             explanation: Перші два.
+            sources: [https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/selection-statements]
         draft_en: true
         """;
 
@@ -78,6 +80,11 @@ internal sealed class ContentFixture : IDisposable
         questions: []
         draft_en: true
         """;
+
+    /// <summary>The <c>sources</c> line of each question: rule 10 requires it (PRP-071). Last key of the question.</summary>
+    public const string Alpha001Sources = "    sources: [https://www.postgresql.org/docs/18/ddl-constraints.html]";
+
+    public const string Alpha002Sources = "    sources: [https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/selection-statements]";
 
     public ContentFixture()
     {
@@ -111,6 +118,9 @@ internal sealed class ContentFixture : IDisposable
 
     /// <summary>Drops <see cref="DraftEn"/> from a topic, which publishes it in English (rule 12).</summary>
     public void PublishInEnglish(string relative) => Replace(relative, "\n" + DraftEn, "");
+
+    /// <summary>Drops the <c>sources</c> line of a question, which rule 10 rejects (PRP-071).</summary>
+    public void DropSources(string sourcesLine) => Replace(AlphaFile, "\n" + sourcesLine, "");
 
     public void Move(string fromRelative, string toRelative)
     {

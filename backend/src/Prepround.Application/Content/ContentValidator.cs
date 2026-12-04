@@ -304,11 +304,17 @@ public sealed partial class ContentValidator
             }
         }
 
-        // Rule 10: the key is optional, but when present it must hold real links (ADR 004).
-        // No network here: whether the pages are alive is checked by the tester, not by validate.
+        // Rule 10: every question, drafts included, must cite real links (ADR 004) — "Learn more"
+        // and fact-checking rely on them. No network here: whether the pages are alive is checked
+        // by the tester, not by validate.
         if (question.Sources is { } sources)
         {
             ValidateSources(sources, file, shown, errors);
+        }
+        else
+        {
+            errors.Add(new ContentError(file, shown,
+                "Немає джерел (sources): додайте 1–2 посилання на офіційну документацію (ADR 004)."));
         }
 
         foreach (var language in ContentLanguages.Translations)
@@ -396,7 +402,7 @@ public sealed partial class ContentValidator
         if (sources.Count == 0)
         {
             errors.Add(new ContentError(file, shown,
-                "Порожній список джерел (sources): додайте посилання або приберіть ключ."));
+                "Порожній список джерел (sources): додайте 1–2 посилання на офіційну документацію."));
             return;
         }
 

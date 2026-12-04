@@ -322,7 +322,7 @@ public class ContentValidatorTranslationTests
     private static QuestionDefinition Question() => new(
         "alpha-001", "junior", "single", "Питання?", null,
         [Option("Так", true, "Yes"), Option("Ні", false, "No"), Option("Не знаю", false, "Don't know")],
-        "Бо так.", null)
+        "Бо так.", ["https://www.postgresql.org/docs/18/ddl-constraints.html"])
     {
         TextTranslations = En("A question?"),
         ExplanationTranslations = En("Because."),

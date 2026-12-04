@@ -90,7 +90,7 @@ public class QuestionsEndpointTests(PostgresFixture postgres)
         Assert.Equal(
             [(0, "Option alpha-003-0", false), (1, "Option alpha-003-1", false), (2, "Option alpha-003-2", false), (3, "Option alpha-003-3", true)],
             Options(translated));
-        Assert.Equal("[]", translated["sources"]!.ToJsonString());
+        Assert.Equal("""["https://example.org/alpha-003/a"]""", translated["sources"]!.ToJsonString());
         Assert.EndsWith("+00:00", Str(translated, "updatedAt"), StringComparison.Ordinal);
 
         // alpha-012 has no English: Ukrainian texts, the same multiple answer (keys 0 and 1), code and sources.

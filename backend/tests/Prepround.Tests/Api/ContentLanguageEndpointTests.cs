@@ -167,7 +167,7 @@ public class ContentLanguageEndpointTests(PostgresFixture postgres)
         Assert.Contains(englishQuestions, question => question["code"] is not null);
         Assert.Contains(englishQuestions, question => Str(question, "type") == "multiple");
         Assert.Contains(englishQuestions, question => question["sources"]!.AsArray().Count == 2);
-        Assert.Contains(englishQuestions, question => question["sources"]!.AsArray().Count == 0);
+        Assert.Contains(englishQuestions, question => question["sources"]!.AsArray().Count == 1);
     }
 
     [Fact]
@@ -510,10 +510,10 @@ internal static class TranslatedContent
             }
 
             // PRP-062: sources have no language, so the English test must give the very links of the base.
-            if (number % 2 == 0)
-            {
-                yaml.Append($"    sources:\n      - https://example.org/{questionId}/b\n      - https://example.org/{questionId}/a\n");
-            }
+            // PRP-071: every question has sources now, so the odd ones keep a single link.
+            yaml.Append(number % 2 == 0
+                ? $"    sources:\n      - https://example.org/{questionId}/b\n      - https://example.org/{questionId}/a\n"
+                : $"    sources: [https://example.org/{questionId}/a]\n");
         }
 
         return yaml.ToString();
