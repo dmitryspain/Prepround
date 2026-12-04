@@ -2063,3 +2063,165 @@
 - крок 5 (smoke у Chrome на prepround.pages.dev, головна сесія з дозволу власника): англомовний браузер відкриває сайт англійською, у шапці «Українська»; Backend → .NET дає 10 тем з англійськими назвами (max 12 кожна); тест на 20 питань англійською, «Check» показує англійське пояснення; завершення через діалог у сторінці; на `/result` перемикач → українська, результат лишається англійською (spec 3.7); «Нові налаштування» українською; повернуто англійську. Підказка холодного старту англійською з'явилась, поки Render перезапускався після push.
 - **Етап 5 «Англійська версія» завершено 2026-11-26.**
 
+### Етап 7 · Розбір помилок (ADR 008) — закрито PM 2026-12-04
+
+> Усі картки PASS з 1 кола; у проді 2026-12-04 (міграцію `QuestionSources` застосував власник, прод-імпорт «оновлено 1512»).
+
+> Порядок: PRP-062 → PRP-063 → PRP-064 → PRP-065 → PRP-067 (coder, послідовно); PRP-066 (content-author) — після PRP-062, паралельно з coder. Патч spec (3.4, 3.5, 5.2, новий 5.7) — `reports/stage7-pm.md`, головна сесія застосовує **до старту PRP-062**.
+> **Прод:** міграцію `QuestionSources` застосувати в Neon до push бекенду PRP-062 (`process.md`, «Міграції»), потім прод-імпорт (заповнює `sources`). До імпорту `sources` порожні, і фронт просто не показує «Детальніше» — порядок безпечний.
+
+### PRP-062 · `sources` питання в БД, `import` і `POST /api/tests`
+- **Статус:** done (2026-12-04); прод: міграція `QuestionSources` у Neon чекає власника, бекенд не запушено
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend + frontend
+- **Платформа:** web
+- **Залежить від:** ADR 008; патч spec 5.2 (`reports/stage7-pm.md`)
+- **Навіщо:** людина, що помилилась, має одразу бачити, де про це почитати в офіційній документації. Джерела вже є в 1477 з 1512 питань, але лише в YAML.
+- **Що зробити:**
+  1. `Prepround/backend/src/Prepround.Domain/Catalog/Question.cs`: властивість `IReadOnlyList<string> Sources` (параметр конструктора). `UpdateFrom`: різниця в `Sources` (порядок важливий) робить рядок зміненим (повертає `true`, бере нові `Sources`), але **не рухає `UpdatedAt`** — `UpdatedAt` рухає лише зміна того, що вже є в `contentChanged` (ADR 008, п. 2). Оновити XML-doc `UpdatedAt`.
+  2. `Prepround/backend/src/Prepround.Infrastructure/Configurations/QuestionConfiguration.cs`: `Sources` — `jsonb`, з `ValueComparer` за значенням, як `Options`. Міграція `QuestionSources`: колонка `NOT NULL`, default `'[]'::jsonb` (наявні рядки отримують `[]`). Старі міграції не чіпати.
+  3. `ImportContentHandler.FromFiles`: `QuestionDefinition.Sources ?? []` → `Question.Sources`.
+  4. `TestQuestionResponse` (+ `TestGenerationRepository`): поле `Sources` (`string[]`, `[]` без джерел) після `Explanation`. Від `lang` не залежить.
+  5. `PreproundWeb/src/app/core/models.ts`: `Question.sources: string[]`; `api.service.ts` (`QuestionDto`, `toQuestion`): відсутнє чи не-масив поле → `[]` (старий прод-API до push бекенду). Фейки й фікстури тестів, що будують `Question`, отримують `sources: []` (tester).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] з `Prepround/backend`: `dotnet build` → `0`, 0 попереджень; `dotnet test` → `failed: 0` (охоронні тести з knowledge зелені, зокрема `ImportCommandTests`, `TestsEndpointTests`, `HandlerCompositionTests`, гранти `neon-app-role`)
+  - [ ] на dev-БД: запам'ятати `select max("UpdatedAt") from "Questions"`; `dotnet ef database update …` → `0`; `import ../content` → `0` і рядок `Питання: додано 0, оновлено 1477` (питання з `sources`); `select count(*) from "Questions" where "UpdatedAt" > <запам'ятоване>` → `0`; повторний `import` → `оновлено 0`
+  - [ ] `curl -sk -X POST 'https://localhost:7120/api/tests?lang=en' … '{"fieldId":"it","levelIds":["junior","middle","senior"],"topics":[{"topicId":"csharp","count":24}],"excludeQuestionIds":[]}' | jq '[.questions[] | select(.id=="csharp-001") | .sources]'` → `[[]]`; для `csharp-013` — непорожній масив `https://…`; у кожного питання `sources` — масив
+  - [ ] юніт-тест `Question.UpdateFrom`: лише інші `sources` → `true`, `UpdatedAt` той самий; інший `text` → `UpdatedAt` новий
+  - [ ] з `PreproundWeb`: `npx ng test --watch=false` → `failed 0`; `npm run build` → `0`, 0 попереджень; тест маппінгу через `HttpTestingController`: DTO без `sources` → `sources: []`, з `sources` → той самий масив
+- **Для tester:** знімок EF-моделі (`PreproundContextModelSnapshot`) змінено лише міграцією; `ImportCommandTests` рахує «оновлено» на справжньому процесі — новий рядок підсумку не з'явився; YAML з `sources: []` неможливий (правило 10), тож `[]` у БД = «ключа немає».
+- **Контракт API:** `POST /api/tests` — нове поле `questions[].sources: string[]` (spec 5.2, патч). Сумісно назад: старий фронт поле ігнорує.
+- **Поза скоупом:** показ посилань (PRP-063); новий ендпоінт (PRP-064); джерела для 35 seed-питань (PRP-066); обов'язковість `sources` у `validate`.
+- **Результат (2026-12-04):** PASS з 1 кола; тести: бекенд 619 / failed 0, фронт 623 / failed 0; dev-БД: 1477 непорожніх `Sources`, `UpdatedAt` не зрушено.
+- **Хвости:** фронт копіює `sources` без перевірки типу елементів — у PRP-063 показувати лише рядки `https://` (`reports/PRP-062-tester.md`).
+- **Розкладено (PM, 2026-12-04):** фільтр `https://` зроблено в PRP-063 — прийнято.
+
+### PRP-063 · Фронт: «Детальніше» під поясненням у розборі
+- **Статус:** done (2026-12-04); фронт у проді, посилання з'являться після push бекенду PRP-062
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-062
+- **Навіщо:** у розборі на `/result` під поясненням людина бачить, де саме в документації це описано, і може піти дочитати слабке місце, а не шукати навмання.
+- **Що зробити:** `src/app/result/result-view.html` (+ `.ts`, `.scss`): під `.explanation` блок «Детальніше» (`result.sources`: uk «Детальніше», en «Learn more») зі списком посилань з `question.sources`. Лише рядки, що починаються з `https://` (решту відкинути); `<a [href] target="_blank" rel="noopener noreferrer">`, текст — хост URL без `www.` (через `URL`, невалідний URL — відкинути). Без джерел блоку немає. Ключі словника — у `core/i18n/messages/` (uk, en). Кольори — лише токени.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false` → `failed 0`; `npm run build` → `0`, 0 попереджень, бюджет `anyComponentStyle` не перевищено
+  - [ ] тест `ResultView`: питання з `['https://learn.microsoft.com/en-us/dotnet/x', 'http://a.com', 'javascript:alert(1)']` → рівно 1 `<a>` з `href` першого, `target="_blank"`, `rel` містить `noopener` і `noreferrer`, текст `learn.microsoft.com`; питання з `sources: []` → блоку «Детальніше» немає
+  - [ ] тест: англійська мова → заголовок «Learn more»
+  - [ ] `grep -rn 'innerHTML' src/app/result/result-view.html` — нових входжень немає (посилання не через `[innerHTML]`)
+- **Для tester:** headless Chrome на 390 px: довгий хост не дає горизонтальної прокрутки; фокус посилання видно в темах Grid і Aurora (скріншоти у звіт).
+- **Контракт API:** без змін
+- **Поза скоупом:** посилання на екрані тесту після «Перевірити» («Ідеї»); розбір в історії (PRP-065); заголовки сторінок документації.
+- **Результат (2026-12-04):** PASS з 1 кола; тести: фронт 630 / failed 0; 390 px і фокус у Grid/Aurora перевірено в headless Chrome.
+- **Хвости:** однакові URL показуються раз (припущення coder, прийнято); різні сторінки одного сайту мають однаковий підпис (за spec); скрінрідер не чує «нова вкладка» — P3 (`reports/PRP-063-tester.md`).
+- **Розкладено (PM, 2026-12-04):** дублі й однакові підписи — прийнято (spec); «нова вкладка» для скрінрідера — «Ідеї», «Після етапу 7».
+
+### PRP-064 · `GET /api/questions`: питання за id для розбору
+- **Статус:** done (2026-12-04); бекенд не запушено (чекає міграції PRP-062)
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** backend + frontend
+- **Платформа:** web
+- **Залежить від:** PRP-062; ADR 008; патч spec 5.7 (`reports/stage7-pm.md`)
+- **Навіщо:** історія зберігає лише id питань і вибрані варіанти. Щоб показати розбір збереженого тесту (PRP-065), клієнту потрібні тексти, правильні варіанти, пояснення й джерела за id.
+- **Що зробити:**
+  1. Application: папка `Questions/` — `GetQuestionsQuery(IReadOnlyList<string>? Ids, string? Language)` + `GetQuestionsHandler` + `IQuestionReadRepository` + відповідь `QuestionsResponse(IReadOnlyList<QuestionResponse> Questions)`; `QuestionResponse` = поля `TestQuestionResponse` + `UpdatedAt` (`DateTimeOffset`). Помилки за spec 5.7: `Language.Unsupported` (перевірка першою, як у 5.2), `Questions.IdsRequired` (немає / 0 id), `Questions.TooMany` (> 100 до видалення дублікатів), `Questions.InvalidId` (порожній чи > 100 символів).
+  2. Infrastructure: репозиторій (`AsNoTracking`) — лише `IsActive` питання; текст, варіанти й пояснення мовою `lang` з `QuestionTranslations`, без перекладу — українські; варіанти в порядку файлу (`key` = індекс); дублікати — раз, порядок — перша поява в запиті; відсутні й неактивні id мовчки пропущені.
+  3. Api: `QuestionsController` `[HttpGet("/api/questions")]`, `[FromQuery(Name = "ids")] string[]`, `[FromQuery(Name = "lang")]`, нова політика `RateLimitPolicies.Questions` (30/хв на IP, як `Tests`). Анонімний, без `[OptionalSession]`.
+  4. `PreproundWeb`: `models.ts` — `ReviewQuestion extends Question { updatedAt: string }`; `api.service.ts` — `getQuestions(ids: readonly string[]): Observable<ReviewQuestion[]>` (`HttpParams` з повторюваним `ids`, `lang` додає сервіс; `updatedAt` нормалізувати до `Z`, як `finishedAt`).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] з `Prepround/backend`: `dotnet build` → `0`; `dotnet test` → `failed: 0`; `HandlerCompositionTests` бачить новий хендлер
+  - [ ] інтеграційні тести (Testcontainers): 2 id + дубль + невідомий + деактивований → 2 питання в порядку запиту; `?lang=en` для питання без перекладу → українські тексти; `options[i].key == i`; 101 id → `400 Questions.TooMany`; без `ids` → `400 Questions.IdsRequired`; id на 101 символ → `400 Questions.InvalidId`; `lang=de` → `400 Language.Unsupported`; 31-й запит за хвилину → `429`
+  - [ ] `curl -sk 'https://localhost:7120/api/questions?ids=sql-004&ids=csharp-013&lang=en' | jq '.questions | map(.id), .[0].updatedAt, (.[1].sources|length>0)'` → `["sql-004","csharp-013"]`, дата з `+00:00`, `true`
+  - [ ] CORS: `curl -sk -i -X OPTIONS https://localhost:7120/api/questions -H 'Origin: http://localhost:4300' -H 'Access-Control-Request-Method: GET'` → `204` з `Access-Control-Allow-Origin: http://localhost:4300`
+  - [ ] з `PreproundWeb`: `npx ng test --watch=false` → `failed 0`; `npm run build` → `0`; тест `getQuestions` через `HttpTestingController`: URL містить `ids=a&ids=b&lang=uk`, `updatedAt` `+00:00` → `Z`; маппінг `400` з `code`, `400` ProblemDetails, `429`, `5xx`, status 0 (правило 25)
+- **Для tester:** неактивна тема з активними питаннями неможлива (імпорт деактивує питання draft-теми) — перевірити на фікстурі; ліміт довжини URL: 100 реальних id проходять (≈ 4 КБ).
+- **Контракт API:** новий `GET /api/questions` (spec 5.7, патч); інші ендпоінти без змін.
+- **Поза скоупом:** UI розбору (PRP-065); кешування відповіді; деактивовані питання у відповіді (ADR 008).
+- **Результат (2026-12-04):** PASS з 1 кола; тести: бекенд 639 / failed 0, фронт 646 / failed 0; 100 id через curl — 200.
+- **Хвости:** 3 тести `ImportCommandTests` після PRP-066 — хелпер `RemoveSql001Sources`; `getQuestions` мапить помилки через `accountErrorKey` — врахувати в PRP-065 (`reports/PRP-064-tester.md`).
+- **Розкладено (PM, 2026-12-04):** `ImportCommandTests` полагоджено tester (хелпер `RemoveSql001Sources`); `accountErrorKey` — перевірено в PRP-065, 401 від анонімного ендпоінта неможливий, прийнято. Урок процесу (`dotnet test` після контентної картки) — `process.md`.
+
+### PRP-065 · Фронт: розбір помилок у `/history/:id`
+- **Статус:** done (2026-12-04); фронт закомічено, НЕ запушено — пушити лише після бекенду PRP-064 у проді
+- **Виконавець:** coder
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-063, PRP-064
+- **Навіщо:** людина відкриває вчорашній тест в історії й бачить не лише «SQL 2/5», а які саме питання провалила, правильні відповіді, пояснення й «Детальніше». З акаунтом — однаково на телефоні й ноутбуці.
+- **Що зробити:** `src/app/history/history-result.{ts,html,scss}`:
+  1. Коли запис є (локальний або з акаунта), один запит `ApiService.getQuestions(entry.answers.map(a => a.questionId))`; повтор при зміні мови сайту (тексти мовою сайту, spec 3.5 патч).
+  2. `review` для `ResultView`: у порядку `entry.answers`; `selectedKeys` — лише ключі, що є серед `options` поточного питання; `correct` — `grade()` з `core/grading.ts` за поточною версією; назви теми й рівня — з каталогу (як `result.ts`, `toView`). Бал, «X з Y» і теми — із запису, не перераховувати.
+  3. Номер питання — його позиція в тесті (у `ResultView` вже так): питання, яких немає у відповіді, номер не займають у списку, але й не зсувають інших — додати в `ReviewItemView` поле `number` або аналог, щоб номери лишились тестові.
+  4. Питання з `updatedAt > finishedAt` — позначка `history.review.updated` («Питання оновлено після цього тесту, позначки — за новою версією» / en). Ключ словника, пропс у `ReviewItemView` (необов'язковий, `/result` його не задає).
+  5. Питань, яких немає у відповіді: рядок `history.review.missing` з N («N питань цього тесту вже немає в каталозі», плюралізація як у словнику) над розбором.
+  6. Стани розбору (під підсумком, підсумок видно одразу): завантаження (`role="status"`), підказка холодного старту після `SLOW_CATALOG_HINT_MS`, помилка з текстом за `code` і «Спробувати ще раз» (як `history.retry`). Текст коментаря класу «History keeps no question texts, so there is no review» оновити.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false` → `failed 0`; `npm run build` → `0`, 0 попереджень, бюджети не перевищено
+  - [ ] тест (фейк `ApiService`, локальний запис із 3 відповідями: правильна, хибна, без відповіді) → 3 картки розбору з вердиктами «Правильно»/«Неправильно»/«Без відповіді», «Лише помилки (2)»; бал — із запису
+  - [ ] тест: API повертає 2 з 3 питань → 2 картки з номерами 1 і 3, рядок «1 питання … немає в каталозі»
+  - [ ] тест: `updatedAt` пізніший за `finishedAt` → позначка на цій картці й лише на ній
+  - [ ] тест: `selectedKeys: [7]` при 4 варіантах → «Без відповіді», без винятку
+  - [ ] тест: помилка `getQuestions` → повідомлення й кнопка повтору, підсумок видно; повтор → розбір
+  - [ ] тест: вхід з акаунтом (фейк `AccountHistoryService`) → той самий розбір для запису з акаунта; перемикання мови → новий запит `getQuestions`
+  - [ ] `grep -rn 'review: null' src/app/history/` → порожньо
+- **Для tester:** headless Chrome на 390 px з реальним API: тест на 20 питань → `/history/:id` → розбір; запис, збережений до PRP-062 (локально), відкривається; 100 питань — один запит, без 414. Скріншоти у звіт.
+- **Контракт API:** без змін (споживає `GET /api/questions` з PRP-064)
+- **Поза скоупом:** «Пройти ще раз» / «Нові налаштування» з історії (PRP-067); зміна формату записів історії; кеш питань між відкриттями.
+- **Результат (2026-12-04):** PASS з 1 кола; тести: фронт 656 / failed 0; живий прогін 20 і 100 питань, обидві мови, 390 px.
+- **Хвости (P3):** запис із >100 відповідями (лише пошкоджений) → 400 і марний повтор; дубль `questionId` у записі → попередження `track` (`reports/PRP-065-tester.md`).
+- **Розкладено (PM, 2026-12-04):** обидва P3 — «Ідеї», «Після етапу 7» (стосуються лише пошкоджених записів).
+
+### PRP-066 · Контент: `sources` для 35 seed-питань (csharp, ef-core, sql)
+- **Статус:** done (2026-12-04); у прод — разом з прод-імпортом після PRP-062
+- **Виконавець:** content-author
+- **Пріоритет:** P2
+- **Область:** content
+- **Платформа:** —
+- **Залежить від:** PRP-062 (інакше `import` не покаже «оновлено 35»)
+- **Навіщо:** перші 35 питань каталогу (seed до ADR 004) — єдині без джерел, тож у найпопулярнішому стеку .NET «Детальніше» під ними не з'явиться. Заодно це фактчек найстаріших питань за документацією.
+- **Що зробити:** у `content/it/topics/csharp.yaml` (12), `ef-core.yaml` (11), `sql.yaml` (12) кожному питанню без `sources` додати `sources:` (ADR 004, розділ 3: learn.microsoft.com `/en-us/`, PostgreSQL `/docs/18/`, сторінка підтверджує саме правильну відповідь, бажано з якорем). Якщо джерело спростовує «правильну» відповідь — не правити, а записати в звіт (окрема картка P0).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `for f in csharp ef-core sql; do echo $f $(grep -c '^  - id:' ../content/it/topics/$f.yaml) $(grep -c '^    sources:' ../content/it/topics/$f.yaml); done` → `csharp 24 24`, `ef-core 24 24`, `sql 24 24`
+  - [ ] `git diff -U0 ../content | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vE '^\+\s+(sources:|- https://)'` → порожньо (змінено лише джерела)
+  - [ ] `validate ../content` → `0`; `import ../content` на dev-БД → `Питання: додано 0, оновлено 35`
+  - [ ] `python3 .claude/tools/content-lint.py csharp ef-core sql --urls` → `0`; домени лише `learn.microsoft.com/en-us/`, `www.postgresql.org/docs/18/`, `devblogs.microsoft.com/dotnet/`
+- **Для tester:** WebFetch кожного з 35 URL: сторінка підтверджує правильну відповідь (100 %, бо це перший фактчек seed).
+- **Контракт API:** без змін
+- **Поза скоупом:** правки текстів, варіантів і пояснень (окремою карткою, якщо знайдеться хибне); обов'язковість `sources` у `validate`.
+- **Результат (2026-12-04):** PASS з 1 кола (фактчек sonnet); 35 питань, 79 URL, lint `--urls` 0; dev-імпорт «оновлено 35». csharp-005/006 — друге джерело `introduction-to-linq-queries` за порадою tester.
+- **Хвости:** немає (`reports/PRP-066-tester.md`).
+- **Розкладено (PM, 2026-12-04):** хвостів немає; тепер `sources` є в усіх 1512 питаннях — обов'язковість у `validate` лишається в «Ідеях».
+
+### PRP-067 · Фронт: «Пройти ще раз» і «Нові налаштування» з `/history/:id`
+- **Статус:** done (2026-12-04); фронт закомічено, не запушено (разом з PRP-065)
+- **Виконавець:** coder
+- **Пріоритет:** P2
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** PRP-065 (той самий файл)
+- **Навіщо:** після розбору людина хоче одразу перевірити себе знову на тих самих темах — зараз доводиться вручну збирати налаштування заново.
+- **Що зробити:** `src/app/history/history-result.{ts,html}`, поруч із «До історії» дві дії, як на `/result` (`result.retry`, `result.newSetup`):
+  - побудувати `TestSetup` з `entry.setup` і каталогу мовою сайту: `refit` з `core/distribution.ts` (теми й рівні, яких уже немає, відкидаються; кількості — до максимумів). `null` → текст `result.retryLanguage`/`errors.catalogChanged` замість старту;
+  - «Пройти ще раз» → `TestSessionService.start(setup, field, null)` (історія не знає `stackId`), помилки — як `retryError` на `/result`;
+  - «Нові налаштування» → `/setup` зі `state: { prefill: setup }`, без `?stack=`; перевірити, що `Setup.applyPrefill` спрацьовує без стеку (якщо ні — мінімальна правка в `setup.ts` з поясненням у звіті).
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] `npx ng test --watch=false` → `failed 0`; `npm run build` → `0`, 0 попереджень
+  - [ ] тест: запис із `setup` 2 теми × 5, рівні `[middle]` → «Пройти ще раз» викликає `start` з тими самими темами, кількостями, рівнями й таймером
+  - [ ] тест: одна з тем зникла з каталогу → старт з рештою (сума знижена), а якщо не лишилось жодної → повідомлення, `start` не викликано
+  - [ ] тест: «Нові налаштування» → `/setup` з вибраними рівнями, темами й кількостями запису
+- **Для tester:** без входу й з входом; кнопки не з'являються, поки каталог не завантажено.
+- **Контракт API:** без змін
+- **Поза скоупом:** збереження `stackId` в історії (зміна формату 3.5/5.6).
+- **Результат (2026-12-04):** PASS з 1 кола; тести: фронт 668 / failed 0.
+- **Хвости (P3):** `result.retryLanguage` показується й коли тему видалено з каталогу (причина не в мові); prefill без `?stack=` — лише для першого поля каталогу (і на `/result`) (`reports/PRP-067-tester.md`).
+- **Розкладено (PM, 2026-12-04):** обидва P3 — «Ідеї», «Після етапу 7».
