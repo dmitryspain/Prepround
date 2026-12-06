@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Prepround.Domain.Accounts;
+using Prepround.Domain.Suggestions;
 
 namespace Prepround.Tests.Infrastructure;
 
@@ -12,6 +13,9 @@ namespace Prepround.Tests.Infrastructure;
 public class AccountsSchemaTests(PostgresFixture postgres)
 {
     private const string AppRole = "prepround_app";
+
+    /// <summary>The API writes accounts (ADR 007) and question suggestions (ADR 009); the catalog stays read only.</summary>
+    private static readonly string?[] WritableNamespaces = [typeof(User).Namespace, typeof(QuestionSuggestion).Namespace];
 
     private static readonly Guid UserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
@@ -25,15 +29,17 @@ public class AccountsSchemaTests(PostgresFixture postgres)
         var applied = (await context.Database.GetAppliedMigrationsAsync(ct)).ToList();
 
         Assert.Equal(context.Database.GetMigrations(), applied);
-        Assert.Equal(5, applied.Count);
-        Assert.EndsWith("_Accounts", applied[^2]);
+        Assert.Equal(6, applied.Count);
+        Assert.EndsWith("_Accounts", applied[^3]);
         // PRP-062 (ADR 008): the question sources column came after the accounts.
-        Assert.EndsWith("_QuestionSources", applied[^1]);
+        Assert.EndsWith("_QuestionSources", applied[^2]);
+        // PRP-073 (ADR 009): question suggestions.
+        Assert.EndsWith("_QuestionSuggestions", applied[^1]);
         Assert.Empty(await context.Database.GetPendingMigrationsAsync(ct));
     }
 
     [Fact]
-    public async Task Grants_script_run_twice_gives_write_to_accounts_tables_only_and_read_to_every_table()
+    public async Task Grants_script_run_twice_gives_write_to_accounts_and_suggestions_only_and_read_to_every_table()
     {
         var db = await postgres.CreateDatabaseAsync();
         await EnsureAppRoleAsync(db);
@@ -44,12 +50,12 @@ public class AccountsSchemaTests(PostgresFixture postgres)
 
         await using var context = PostgresFixture.CreateContext(db);
         var tables = context.Model.GetEntityTypes()
-            .Select(entity => (Table: entity.GetTableName()!, Writable: entity.ClrType.Namespace == typeof(User).Namespace))
+            .Select(entity => (Table: entity.GetTableName()!, Writable: WritableNamespaces.Contains(entity.ClrType.Namespace)))
             .ToList();
 
         // Guards the split itself: a refactoring that moves the account entities must not make every table read only.
         Assert.Equal(
-            ["TestResults", "UserIdentities", "UserSeenQuestions", "UserSessions", "Users"],
+            ["QuestionSuggestions", "TestResults", "UserIdentities", "UserSeenQuestions", "UserSessions", "Users"],
             tables.Where(table => table.Writable).Select(table => table.Table).Order(StringComparer.Ordinal));
 
         foreach (var (table, writable) in tables.Append((Table: "__EFMigrationsHistory", Writable: false)))

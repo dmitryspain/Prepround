@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Prepround.Domain.Accounts;
 using Prepround.Domain.Catalog;
+using Prepround.Domain.Suggestions;
 
 namespace Prepround.Infrastructure;
 
@@ -36,6 +37,8 @@ public class PreproundContext : DbContext
     public DbSet<TestResult> TestResults => Set<TestResult>();
 
     public DbSet<UserSeenQuestion> UserSeenQuestions => Set<UserSeenQuestion>();
+
+    public DbSet<QuestionSuggestion> QuestionSuggestions => Set<QuestionSuggestion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PreproundContext).Assembly);

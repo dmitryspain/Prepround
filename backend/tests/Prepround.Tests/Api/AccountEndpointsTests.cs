@@ -206,7 +206,7 @@ public class AccountEndpointsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Delete_me_removes_every_row_of_the_user_in_five_tables_and_kills_the_token()
+    public async Task Delete_me_removes_every_row_of_the_user_in_six_tables_and_kills_the_token()
     {
         var db = await postgres.CreateDatabaseAsync();
         await using var api = Api(db);
@@ -215,7 +215,8 @@ public class AccountEndpointsTests(PostgresFixture postgres)
         var other = await api.SignInAsync("sub-2");
         var userId = await UserIdAsync(db, "sub-1");
         var otherId = await UserIdAsync(db, "sub-2");
-        await PostgresFixture.ExecuteAsync(db, ResultAndSeenSql(userId) + ResultAndSeenSql(otherId));
+        await PostgresFixture.ExecuteAsync(
+            db, ResultAndSeenSql(userId) + ResultAndSeenSql(otherId) + SuggestionSql(userId) + SuggestionSql(otherId));
 
         var (status, text) = await api.SendAsync(HttpMethod.Delete, "/api/me", token);
 
@@ -223,7 +224,7 @@ public class AccountEndpointsTests(PostgresFixture postgres)
         Assert.Equal("", text);
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.SendAsync(HttpMethod.Get, "/api/me", token)).Status);
         Assert.Equal(0L, await ScalarAsync<long>(db, $"""SELECT count(*) FROM "Users" WHERE "Id" = '{userId}'"""));
-        foreach (var table in new[] { "UserIdentities", "UserSessions", "TestResults", "UserSeenQuestions" })
+        foreach (var table in new[] { "UserIdentities", "UserSessions", "TestResults", "UserSeenQuestions", "QuestionSuggestions" })
         {
             Assert.Equal(0L, await ScalarAsync<long>(db, $"""SELECT count(*) FROM "{table}" WHERE "UserId" = '{userId}'"""));
             Assert.True(await ScalarAsync<long>(db, $"""SELECT count(*) FROM "{table}" WHERE "UserId" = '{otherId}'""") > 0, table);
@@ -385,6 +386,12 @@ public class AccountEndpointsTests(PostgresFixture postgres)
             ("UserId", "ClientId", "FinishedAt", "FieldId", "Setup", "Correct", "Total", "Percent", "ElapsedMs", "Topics", "Answers", "CreatedAt")
             VALUES ('{userId}', 1732960000000, now(), 'it', '{"{\"fieldId\":\"it\"}"}', 3, 4, 75, 61000, '[]', '[]', now());
         INSERT INTO "UserSeenQuestions" ("UserId", "QuestionId") VALUES ('{userId}', 'sql-002'), ('{userId}', 'sql-001');
+        """;
+
+    /// <summary>PRP-073 (ADR 009, section 4): a pending suggestion with the email that must go with the account.</summary>
+    private static string SuggestionSql(Guid userId) => $"""
+        INSERT INTO "QuestionSuggestions" ("Id", "UserId", "TopicId", "LevelId", "Language", "Payload", "Status", "Email", "CreatedAt")
+            VALUES (gen_random_uuid(), '{userId}', 'sql', 'level-b', 'uk', '{"{\"text\":\"Що?\",\"options\":[]}"}', 'pending', 'person@example.com', now());
         """;
 
     private static async Task<Guid> UserIdAsync(string db, string subject) =>

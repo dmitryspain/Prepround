@@ -440,6 +440,75 @@ namespace Prepround.Infrastructure.Migrations
                     b.ToTable("Topics");
                 });
 
+            modelBuilder.Entity("Prepround.Domain.Suggestions.QuestionSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("LevelId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MailPending")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublishedQuestionId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RejectReason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TopicId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.ToTable("QuestionSuggestions", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuestionSuggestions_MailPending", "\"MailPending\" IS NULL OR \"MailPending\" IN ('pending', 'approved', 'rejected', 'published')");
+
+                            t.HasCheckConstraint("CK_QuestionSuggestions_RejectReason", "\"RejectReason\" IS NULL OR \"RejectReason\" IN ('duplicate', 'incorrect', 'unclear', 'off-topic', 'other')");
+
+                            t.HasCheckConstraint("CK_QuestionSuggestions_Status", "\"Status\" IN ('pending', 'approved', 'rejected', 'published')");
+                        });
+                });
+
             modelBuilder.Entity("Prepround.Domain.Accounts.TestResult", b =>
                 {
                     b.HasOne("Prepround.Domain.Accounts.User", null)
@@ -548,6 +617,15 @@ namespace Prepround.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("FieldId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prepround.Domain.Suggestions.QuestionSuggestion", b =>
+                {
+                    b.HasOne("Prepround.Domain.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

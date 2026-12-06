@@ -32,13 +32,14 @@ GRANT SELECT ON TABLE
     "__EFMigrationsHistory"
 TO prepround_app;
 
--- Accounts: the API reads and writes them.
+-- Accounts and question suggestions (ADR 009): the API reads and writes them.
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
     "Users",
     "UserIdentities",
     "UserSessions",
     "TestResults",
-    "UserSeenQuestions"
+    "UserSeenQuestions",
+    "QuestionSuggestions"
 TO prepround_app;
 
 -- The identity sequence of TestResults.Id.
