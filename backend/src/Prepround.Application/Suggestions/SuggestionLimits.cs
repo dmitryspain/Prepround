@@ -30,6 +30,12 @@ public static class SuggestionLimits
 
     public const int MaxSourceUrlLength = 500;
 
+    /// <summary>The optional note sent with a rejection (spec 5.9).</summary>
+    public const int MaxReviewNoteLength = 500;
+
+    /// <summary>One page of the moderation list (spec 5.9).</summary>
+    public const int MaxAdminListSize = 200;
+
     public const int DefaultMaxPendingPerUser = 3;
 
     /// <summary>Guards Neon Free and the owner's time.</summary>

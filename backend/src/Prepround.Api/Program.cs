@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Prepround.Api.Authentication;
 using Prepround.Api.RateLimiting;
 using Prepround.Application;
 using Prepround.Infrastructure;
+using Prepround.Infrastructure.Auth;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,10 +30,14 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
 // Opaque session tokens from our own table (ADR 007, section 2); [Authorize] endpoints use this scheme.
+// The admin key is not a default scheme: only the Admin policy runs it, so it opens nothing but /api/admin/* (ADR 009).
 builder.Services
     .AddAuthentication(SessionAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null)
+    .AddScheme<AuthenticationSchemeOptions, AdminKeyAuthenticationHandler>(AdminKeyAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization(options => options.AddAdminPolicy());
+// Scoped like the database context behind IAdminAccess.
+builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 
 // Behind the Render proxy (and Cloudflare in front of it) the connection comes from a proxy, so the client IP
 // for the rate limit (spec 5.2) and the scheme come from forwarded headers (ADR 005, section 4).
@@ -56,6 +62,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddRateLimitPolicies();
 
 var app = builder.Build();
+
+// A malformed hash turns the machine key off (AdminSettings); say so once, without the value, so a typo in the Render
+// variable does not pass unnoticed.
+if (!string.IsNullOrWhiteSpace(app.Configuration[AdminSettings.ApiKeySha256Key])
+    && app.Services.GetRequiredService<AdminSettings>().ApiKeySha256 is null)
+{
+    app.Logger.LogWarning("{Setting} is set but is not 64 hex digits: the admin key is off.", AdminSettings.ApiKeySha256Key);
+}
 
 // First in the pipeline: HTTPS redirection, CORS and the rate limiter must see the client's scheme and IP.
 app.UseForwardedHeaders();

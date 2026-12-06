@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Prepround.Application.Suggestions;
 using Prepround.Domain.Accounts;
+using Prepround.Domain.Shared;
 using Prepround.Domain.Suggestions;
 
 namespace Prepround.Infrastructure.Repositories;
@@ -65,4 +66,58 @@ public sealed class SuggestionRepository : ISuggestionRepository
             .OrderBy(suggestion => suggestion.CreatedAt)
             .ThenBy(suggestion => suggestion.Id)
             .ToListAsync(cancellationToken);
+
+    public Task<QuestionSuggestion?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        _context.QuestionSuggestions.AsNoTracking()
+            .SingleOrDefaultAsync(suggestion => suggestion.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<QuestionSuggestion>> ListByStatusAsync(
+        string status, int limit, CancellationToken cancellationToken) =>
+        await _context.QuestionSuggestions.AsNoTracking()
+            .Where(suggestion => suggestion.Status == status)
+            .OrderBy(suggestion => suggestion.CreatedAt)
+            .ThenBy(suggestion => suggestion.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public Task<bool> IsActiveQuestionAsync(string questionId, CancellationToken cancellationToken) =>
+        _context.Questions.AnyAsync(question => question.Id == questionId && question.IsActive, cancellationToken);
+
+    /// <summary>
+    /// One transaction with the row locked (<c>FOR UPDATE</c>): a second moderator's request waits, then sees the new
+    /// status and fails the transition, so one change sends one letter.
+    /// </summary>
+    public async Task<Result<QuestionSuggestion>> UpdateAsync(
+        Guid id, Func<QuestionSuggestion, Result> change, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        // Not composed further: FOR UPDATE stays in the outermost query.
+        var rows = await _context.QuestionSuggestions
+            .FromSql($"""SELECT * FROM "QuestionSuggestions" WHERE "Id" = {id} FOR UPDATE""")
+            .ToListAsync(cancellationToken);
+        if (rows is not [var suggestion])
+        {
+            return Result.Failure<QuestionSuggestion>(SuggestionReviewErrors.NotFound);
+        }
+
+        try
+        {
+            var changed = change(suggestion);
+            if (changed.IsFailure)
+            {
+                // Disposing the transaction rolls it back; nothing was written.
+                return Result.Failure<QuestionSuggestion>(changed.Error);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return suggestion;
+        }
+        finally
+        {
+            // A tracked entity would shadow the row on the next lock in this scope (EF keeps tracked values).
+            _context.Entry(suggestion).State = EntityState.Detached;
+        }
+    }
 }

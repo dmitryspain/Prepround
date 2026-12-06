@@ -27,11 +27,17 @@ public static class RateLimitPolicies
     /// </summary>
     public const string Suggestions = "suggestions";
 
+    /// <summary>
+    /// <c>/api/admin/*</c>: 60 requests a minute per user, or per client IP for the machine key (ADR 009, section 5).
+    /// </summary>
+    public const string Admin = "admin";
+
     private const int TestsPermitLimit = 30;
     private const int QuestionsPermitLimit = 30;
     private const int AuthPermitLimit = 10;
     private const int AccountPermitLimit = 60;
     private const int SuggestionsPermitLimit = 5;
+    private const int AdminPermitLimit = 60;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static IServiceCollection AddRateLimitPolicies(this IServiceCollection services) =>
@@ -45,6 +51,7 @@ public static class RateLimitPolicies
 
             options.AddPolicy(Account, context => PerMinute(UserOrIp(context), AccountPermitLimit));
             options.AddPolicy(Suggestions, context => PerMinute(UserOrIp(context), SuggestionsPermitLimit));
+            options.AddPolicy(Admin, context => PerMinute(UserOrIp(context), AdminPermitLimit));
         });
 
     /// <summary>Prefixed, so a user id and an IP never share a partition.</summary>

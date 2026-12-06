@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Prepround.Application.Abstractions;
 using Prepround.Application.Accounts;
 using Prepround.Application.Catalog;
 using Prepround.Application.Content;
@@ -13,6 +14,7 @@ using Prepround.Application.Suggestions;
 using Prepround.Application.TestGeneration;
 using Prepround.Infrastructure.Auth;
 using Prepround.Infrastructure.Content;
+using Prepround.Infrastructure.Mail;
 using Prepround.Infrastructure.Repositories;
 
 namespace Prepround.Infrastructure;
@@ -61,12 +63,23 @@ public static class DependencyInjection
                 .Select(subject => subject.Value?.Trim())
                 .OfType<string>()
                 .Where(subject => subject.Length > 0)
-                .ToList()));
+                .ToList(),
+            ParseSha256(configuration[AdminSettings.ApiKeySha256Key])));
         services.AddSingleton(_ => new SuggestionSettings(
             PositiveOr(configuration[SuggestionSettings.MaxPendingPerUserKey], SuggestionLimits.DefaultMaxPendingPerUser),
             PositiveOr(configuration[SuggestionSettings.MaxPendingTotalKey], SuggestionLimits.DefaultMaxPendingTotal)));
 
+        // No mail service yet (PRP-076): letters stay owed and /notify sends them later.
+        services.AddSingleton<IEmailSender, DisabledEmailSender>();
+
         return services;
+    }
+
+    /// <summary>64 hex digits, any case; anything else turns the machine key off instead of matching by accident.</summary>
+    private static byte[]? ParseSha256(string? value)
+    {
+        var hex = value?.Trim();
+        return hex is { Length: 64 } && hex.All(char.IsAsciiHexDigit) ? Convert.FromHexString(hex) : null;
     }
 
     /// <summary>A missing or malformed limit falls back to the default instead of blocking every suggestion.</summary>

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Prepround.Application.Abstractions.Messaging;
 using Prepround.Application.Accounts;
 using Prepround.Application.Content;
+using Prepround.Application.Suggestions;
 
 namespace Prepround.Application;
 
@@ -42,6 +43,12 @@ public static class DependencyInjection
 
         // The randomness seam of sessions: tests register a factory with known tokens; TryAdd keeps it.
         services.TryAddSingleton<ISessionTokenFactory, RandomSessionTokenFactory>();
+
+        // Shared by the moderation handlers: the letter after a saved transition (ADR 009, section 6).
+        services.AddScoped<SuggestionMailer>();
+
+        // Fixed text until the real letters (PRP-076); TryAdd keeps one registered earlier.
+        services.TryAddSingleton<ISuggestionMailComposer, PlaceholderSuggestionMailComposer>();
 
         return services;
     }

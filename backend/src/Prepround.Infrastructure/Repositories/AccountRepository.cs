@@ -74,8 +74,8 @@ public sealed class AccountRepository : IAccountRepository
 
     /// <summary>
     /// One transaction: the user's row is locked first, so a suggestion being submitted meanwhile waits and then fails
-    /// on the foreign key instead of slipping in with its email. The suggestions are anonymized, and the DELETE cascades
-    /// to the rest (ADR 007, section 7; ADR 009, section 4).
+    /// on the foreign key instead of slipping in with its email. The suggestions are anonymized in one UPDATE, and the
+    /// DELETE cascades to the rest (ADR 007, section 7; ADR 009, section 4).
     /// </summary>
     public async Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -88,15 +88,18 @@ public sealed class AccountRepository : IAccountRepository
             return false;
         }
 
-        var suggestions = await _context.QuestionSuggestions
+        // One statement that sets all three columns (what QuestionSuggestion.Anonymize does), not load-then-save: EF would
+        // write only the columns it saw change, so a moderation transition committed in between could leave its
+        // MailPending on an anonymized row. The UPDATE re-reads a row a concurrent transition just committed, and a
+        // transition that comes later waits for this lock and then sees no email, so it owes no letter.
+        await _context.QuestionSuggestions
             .Where(suggestion => suggestion.UserId == userId)
-            .ToListAsync(cancellationToken);
-        foreach (var suggestion in suggestions)
-        {
-            suggestion.Anonymize();
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(suggestion => suggestion.UserId, (Guid?)null)
+                    .SetProperty(suggestion => suggestion.Email, (string?)null)
+                    .SetProperty(suggestion => suggestion.MailPending, (string?)null),
+                cancellationToken);
         await _context.Users
             .Where(user => user.Id == userId)
             .ExecuteDeleteAsync(cancellationToken);

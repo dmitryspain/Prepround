@@ -1,3 +1,4 @@
+using Prepround.Domain.Shared;
 using Prepround.Domain.Suggestions;
 
 namespace Prepround.Application.Suggestions;
@@ -26,4 +27,22 @@ public interface ISuggestionRepository
 
     /// <summary>Every suggestion of the user, untracked, oldest first.</summary>
     Task<IReadOnlyList<QuestionSuggestion>> GetByUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Untracked; null when there is no such suggestion.</summary>
+    Task<QuestionSuggestion?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Suggestions in the status, untracked, oldest first, at most <paramref name="limit"/>.</summary>
+    Task<IReadOnlyList<QuestionSuggestion>> ListByStatusAsync(
+        string status, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Whether the catalog has an active question with this id.</summary>
+    Task<bool> IsActiveQuestionAsync(string questionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Applies <paramref name="change"/> to the suggestion with its row locked and saves it when the change succeeds,
+    /// so two concurrent moderators never both pass the same transition.
+    /// </summary>
+    /// <returns>The saved suggestion (untracked); <see cref="SuggestionReviewErrors.NotFound"/> or the change's error.</returns>
+    Task<Result<QuestionSuggestion>> UpdateAsync(
+        Guid id, Func<QuestionSuggestion, Result> change, CancellationToken cancellationToken);
 }

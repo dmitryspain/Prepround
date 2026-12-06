@@ -7,8 +7,8 @@
 
 ## Готовність карток (2026-12-04, етап 9 «Пропозиції питань», ADR 009 accepted)
 
-- **Готово для coder зараз (по порядку):** **PRP-075** → PRP-076 → PRP-077 → PRP-078. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
-- **Власник може робити зараз (паралельно):** PRP-072, частина A (Resend, DNS, свій `sub`, ключ адміна).
+- **Готово для coder зараз (по порядку):** **PRP-076** → PRP-077 → PRP-078. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
+- **Головна сесія робить зараз (паралельно, делеговано 2026-12-06):** PRP-072, частина A (Resend, DNS, свій `sub`, ключ адміна).
 - **Наприкінці:** PRP-079 (власник + головна сесія: міграція `QuestionSuggestions` і гранти в Neon, змінні Render, наскрізна перевірка листів адміном, потім `suggestionsEnabled: true`).
 - **Етап 9 (ADR 009 accepted 2026-12-04):** листи на всі три події; ліміти 3 / 100 у конфігурації. Патч spec (3.8–3.10, 5, 5.5, 5.8, 5.9, 6) і ADR 007 внесено; конвенцію CLAUDE.md про email вносить головна сесія (текст — `reports/stage9-plan-pm.md`). План — там же.
 - **Етап 8 «Хвости етапів 6–7» закрито 2026-12-04** (PM): PRP-068…071 PASS з 1 кола, у проді, без міграцій. Хвіст PRP-069 закрито в PRP-070; spec 3.5/5.6, ADR 004, `content-author.md` оновлено. Картки — `backlog-archive.md`; єдиний новий хвіст P3 (витік мови в тестах фронту) — «Ідеї».
@@ -1402,7 +1402,7 @@
 
 ### PRP-072 · Власник: пошта Resend на `prepround.space`, свій `sub`, ключ адміна
 - **Статус:** todo
-- **Виконавець:** власник
+- **Виконавець:** головна сесія через Chrome (делеговано власником 2026-12-06, `process.md` «Кроки власника»)
 - **Пріоритет:** P1
 - **Область:** backend (лише конфігурація зовнішніх сервісів)
 - **Залежить від:** — (частина A — зараз); частина B — після PRP-076 і push бекенду
@@ -1417,6 +1417,7 @@
     6. Дізнатись свій Google `sub`: увійти на `https://prepround.space` → DevTools → Console → `JSON.parse(localStorage['prepround.auth.v1']).sub` → 21 цифра. Записати.
     7. Згенерувати ключ адміна для головної сесії: `openssl rand -base64 32` → дописати в `~/.config/prepround/prod.env` рядок `PREPROUND_ADMIN_KEY=<ключ>`; хеш для Render: `printf %s "<ключ>" | shasum -a 256 | cut -d' ' -f1` (64 hex) — записати.
   - **B (після push бекенду з PRP-076; робиться в PRP-079):** змінні Render — `Mail__ResendApiKey`, `Admin__GoogleSubjects__0`, `Admin__ApiKeySha256`.
+- **Прогрес (2026-12-06, головна сесія через Chrome):** Resend-акаунт на `prepround.app@gmail.com` (Google-вхід, без картки); домен `prepround.space`, регіон eu-west-1 — **Verified**; Cloudflare DNS (DNS only): TXT `resend._domainkey`, CNAME `rsend`→`rsend-euw1.forge.rmta.net`, CNAME `send`→`send.forge.rmta.net`, TXT `_dmarc` `v=DMARC1; p=none;`; ключ `prepround-api-render` (Sending access) — значення в менеджері паролів власника (інструменти Chrome ключі приховують); `PREPROUND_ADMIN_KEY` і `PREPROUND_ADMIN_KEY_SHA256` — у `prod.env`. `sub` власника знайдено (прод `UserIdentities`, звірено з сесією браузера) → `PREPROUND_ADMIN_GOOGLE_SUB` у `prod.env`; ключ Resend власник передав → `RESEND_API_KEY` у `prod.env`. Лишилось: тестовий лист і SPF/DKIM PASS — наскрізно в PRP-079.
 - **Дозволені пакети:** нових немає
 - **Критерії приймання:**
   - [ ] Resend: домен `prepround.space` у статусі `Verified`
@@ -1482,7 +1483,7 @@
 - **Хвости:** ліміти — record з конфігурації (`Suggestions:*`) замість `IOptions` (Application без пакета Options); помилки запиту — `SuggestionRequestErrors`; шов `ISignInAvailability` для раннього `503`; `ApiError.code` на фронті (для PRP-077); `413` перевіряється лише на Kestrel (`AccountTestApi(kestrel: true)`). Звіти: `reports/PRP-074-*.md`.
 
 ### PRP-075 · Адмін: політика `Admin` (`sub` або `X-Admin-Key`), `/api/admin/suggestions`, переходи статусів
-- **Статус:** todo
+- **Статус:** done
 - **Виконавець:** coder
 - **Пріоритет:** P1
 - **Область:** backend + frontend (лише `api.service.ts` / `models.ts`)
@@ -1508,6 +1509,8 @@
 - **Для tester:** гонка двох `approve` одночасно (один перехід, один лист); `X-Admin-Key` разом із Bearer не-адміна → `200` (ключ вирішує); логи тестового хоста не містять ключа.
 - **Контракт API:** новий spec 5.9. Патч — у звіті PM.
 - **Поза скоупом:** Resend і тексти листів (076); UI адмінки (078).
+- **Результат (2026-12-06):** PASS з 2 кола (червоний тест гонки tester позеленів без правок тестів; повторний прогін головною сесією); тести: backend 764 / failed 0, front 730 / failed 0.
+- **Хвости:** `DeleteUserAsync` знеособлює пропозиції одним `ExecuteUpdateAsync` (UserId/Email/MailPending → NULL); невалідний `Admin:ApiKeySha256` — попередження на старті; rate limit з ключем — за IP; `InvalidNote` перевіряється до 404 (spec порядок не задає). Пошта — `DisabledEmailSender` + заглушка composer до PRP-076. Звіти: `reports/PRP-075-*.md`.
 
 ### PRP-076 · Листи через Resend: `ResendEmailSender`, тексти uk/en, конфігурація
 - **Статус:** todo
@@ -1614,7 +1617,7 @@
 
 ### PRP-079 · Власник: пропозиції в проді (Neon, Render, перевірка листів, увімкнення форми)
 - **Статус:** todo
-- **Виконавець:** власник (з головною сесією)
+- **Виконавець:** головна сесія через Chrome (делеговано власником 2026-12-06, `process.md` «Кроки власника»)
 - **Пріоритет:** P1
 - **Область:** backend + frontend
 - **Платформа:** web
