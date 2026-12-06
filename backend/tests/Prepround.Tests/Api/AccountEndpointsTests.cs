@@ -89,7 +89,7 @@ public class AccountEndpointsTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, status);
         var body = JsonNode.Parse(text)!.AsObject();
-        Assert.Equal(["createdAt", "provider"], body.Select(pair => pair.Key).ToArray());
+        Assert.Equal(["createdAt", "provider", "isAdmin"], body.Select(pair => pair.Key).ToArray());
         Assert.Equal("google", body["provider"]!.GetValue<string>());
         Assert.Equal(Start, body["createdAt"]!.GetValue<DateTimeOffset>());
     }
@@ -244,7 +244,7 @@ public class AccountEndpointsTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, status);
         var body = JsonNode.Parse(text)!.AsObject();
-        Assert.Equal(["createdAt", "provider", "results", "seenQuestionIds"], body.Select(pair => pair.Key).ToArray());
+        Assert.Equal(["createdAt", "provider", "results", "seenQuestionIds", "suggestions"], body.Select(pair => pair.Key).ToArray());
         Assert.Equal("google", body["provider"]!.GetValue<string>());
         Assert.Empty(body["results"]!.AsArray());
         Assert.Empty(body["seenQuestionIds"]!.AsArray());
@@ -498,8 +498,10 @@ public class AccountEndpointsTests(PostgresFixture postgres)
 /// <summary>Google without Google: the credential text is the <c>sub</c>; "bad" is a credential that fails the checks.</summary>
 internal sealed class FakeGoogleVerifier : IGoogleIdTokenVerifier
 {
-    public Task<Result<string>> VerifyAsync(string credential, CancellationToken cancellationToken) =>
-        Task.FromResult(credential == "bad" ? Result.Failure<string>(AuthErrors.InvalidCredential) : Result.Success(credential));
+    public Task<Result<GoogleIdentity>> VerifyAsync(string credential, CancellationToken cancellationToken) =>
+        Task.FromResult(credential == "bad"
+            ? Result.Failure<GoogleIdentity>(AuthErrors.InvalidCredential)
+            : Result.Success(new GoogleIdentity(credential, null, false)));
 }
 
 /// <summary>A clock that moves only when the test says so.</summary>

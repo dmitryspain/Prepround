@@ -9,6 +9,7 @@ using Prepround.Application.Content;
 using Prepround.Application.Content.Import;
 using Prepround.Application.History;
 using Prepround.Application.Questions;
+using Prepround.Application.Suggestions;
 using Prepround.Application.TestGeneration;
 using Prepround.Infrastructure.Auth;
 using Prepround.Infrastructure.Content;
@@ -38,6 +39,8 @@ public static class DependencyInjection
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IHistoryRepository, HistoryRepository>();
         services.AddScoped<IQuestionReadRepository, QuestionReadRepository>();
+        services.AddScoped<ISuggestionRepository, SuggestionRepository>();
+        services.AddScoped<IAdminAccess, AdminAccess>();
 
         // Read on first resolve, like the connection string: a missing Client ID turns only sign-in off.
         services.AddSingleton(_ => new GoogleAuthSettings(configuration[GoogleAuthSettings.ClientIdKey]));
@@ -50,7 +53,23 @@ public static class DependencyInjection
                 new OpenIdConnectConfigurationRetriever(),
                 new HttpDocumentRetriever { RequireHttps = true }));
         services.AddSingleton<IGoogleIdTokenVerifier, GoogleIdTokenVerifier>();
+        services.AddSingleton<ISignInAvailability, SignInAvailability>();
+
+        // Read on first resolve like the rest, so a Render variable or a test setting changes them without a build.
+        services.AddSingleton(_ => new AdminSettings(
+            configuration.GetSection(AdminSettings.GoogleSubjectsKey).GetChildren()
+                .Select(subject => subject.Value?.Trim())
+                .OfType<string>()
+                .Where(subject => subject.Length > 0)
+                .ToList()));
+        services.AddSingleton(_ => new SuggestionSettings(
+            PositiveOr(configuration[SuggestionSettings.MaxPendingPerUserKey], SuggestionLimits.DefaultMaxPendingPerUser),
+            PositiveOr(configuration[SuggestionSettings.MaxPendingTotalKey], SuggestionLimits.DefaultMaxPendingTotal)));
 
         return services;
     }
+
+    /// <summary>A missing or malformed limit falls back to the default instead of blocking every suggestion.</summary>
+    private static int PositiveOr(string? value, int fallback) =>
+        int.TryParse(value, out var parsed) && parsed > 0 ? parsed : fallback;
 }

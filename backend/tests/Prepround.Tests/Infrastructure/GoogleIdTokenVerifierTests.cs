@@ -29,7 +29,7 @@ public class GoogleIdTokenVerifierTests
         var result = await verifier.VerifyAsync(Token(), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-        Assert.Equal(Subject, result.Value);
+        Assert.Equal(Subject, result.Value.Subject);
         Assert.Equal(0, keys.Refreshes);
     }
 

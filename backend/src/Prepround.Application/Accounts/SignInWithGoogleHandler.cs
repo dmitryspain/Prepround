@@ -34,18 +34,21 @@ public sealed class SignInWithGoogleHandler : ICommandHandler<SignInWithGoogleCo
             return Result.Failure<SignInResponse>(AuthErrors.CredentialRequired);
         }
 
-        var subject = await _verifier.VerifyAsync(command.Credential, cancellationToken);
-        if (subject.IsFailure)
+        var identity = await _verifier.VerifyAsync(command.Credential, cancellationToken);
+        if (identity.IsFailure)
         {
-            return Result.Failure<SignInResponse>(subject.Error);
+            return Result.Failure<SignInResponse>(identity.Error);
         }
+
+        // Only sub identifies the user; the email in the token is ignored here (ADR 007, section 2).
+        var subject = identity.Value.Subject;
 
         var now = _timeProvider.GetUtcNow();
 
         // Two first sign-ins with the same sub at once (two tabs) both find no user, and the identity key rejects the
         // second insert; that request then starts over and signs in to the account the other one created.
-        return await TrySignInAsync(subject.Value, now, cancellationToken)
-               ?? await TrySignInAsync(subject.Value, now, cancellationToken)
+        return await TrySignInAsync(subject, now, cancellationToken)
+               ?? await TrySignInAsync(subject, now, cancellationToken)
                ?? throw new InvalidOperationException("The sign-in lost a unique-key race twice in a row.");
     }
 

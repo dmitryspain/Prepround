@@ -6,4 +6,5 @@ namespace Prepround.Application.Accounts;
 public sealed record GetMeQuery(Guid UserId) : IQuery<MeResponse>;
 
 /// <param name="Provider">One of <see cref="Domain.Accounts.IdentityProviders"/>.</param>
-public sealed record MeResponse(DateTimeOffset CreatedAt, string Provider);
+/// <param name="IsAdmin">Whether the user moderates suggestions (ADR 009, section 5); the frontend shows the admin page by it.</param>
+public sealed record MeResponse(DateTimeOffset CreatedAt, string Provider, bool IsAdmin);

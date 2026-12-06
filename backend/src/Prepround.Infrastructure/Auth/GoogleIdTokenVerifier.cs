@@ -10,6 +10,7 @@ namespace Prepround.Infrastructure.Auth;
 /// <summary>
 /// Checks a Google ID token the way Google documents it (ADR 007, section 2): an RS256 signature by a key from Google's
 /// JWKS, either form of Google's issuer, our Client ID as the audience, an unexpired token and a non-empty <c>sub</c>.
+/// The email claims come along for suggestions (ADR 009, section 4).
 /// </summary>
 /// <remarks>
 /// Logs nothing on purpose, so neither the credential nor anything read from it can reach the logs.
@@ -37,17 +38,17 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
         _configurationManager = configurationManager;
     }
 
-    public async Task<Result<string>> VerifyAsync(string credential, CancellationToken cancellationToken)
+    public async Task<Result<GoogleIdentity>> VerifyAsync(string credential, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(_settings.ClientId))
         {
-            return Result.Failure<string>(AuthErrors.SignInDisabled);
+            return Result.Failure<GoogleIdentity>(AuthErrors.SignInDisabled);
         }
 
         // Before fetching Google's keys: text that is not even a JWT costs no network call.
         if (!_tokenHandler.CanReadToken(credential))
         {
-            return Result.Failure<string>(AuthErrors.InvalidCredential);
+            return Result.Failure<GoogleIdentity>(AuthErrors.InvalidCredential);
         }
 
         var configuration = await _configurationManager.GetConfigurationAsync(cancellationToken);
@@ -61,9 +62,25 @@ public sealed class GoogleIdTokenVerifier : IGoogleIdTokenVerifier
             result = await ValidateAsync(credential, configuration, _settings.ClientId);
         }
 
-        return result.IsValid && result.SecurityToken is JsonWebToken { Subject: { Length: > 0 } subject }
-            ? subject
-            : Result.Failure<string>(AuthErrors.InvalidCredential);
+        return result.IsValid && result.SecurityToken is JsonWebToken { Subject: { Length: > 0 } subject } token
+            ? new GoogleIdentity(subject, Email(token), EmailVerified(token))
+            : Result.Failure<GoogleIdentity>(AuthErrors.InvalidCredential);
+    }
+
+    private static string? Email(JsonWebToken token) =>
+        token.TryGetPayloadValue<string>("email", out var email) && !string.IsNullOrWhiteSpace(email) ? email : null;
+
+    /// <summary>Google sends a JSON boolean; older tokens carried the string "true", so both count.</summary>
+    private static bool EmailVerified(JsonWebToken token)
+    {
+        if (token.TryGetPayloadValue<bool>("email_verified", out var verified))
+        {
+            return verified;
+        }
+
+        return token.TryGetPayloadValue<string>("email_verified", out var text)
+               && bool.TryParse(text, out verified)
+               && verified;
     }
 
     private Task<TokenValidationResult> ValidateAsync(

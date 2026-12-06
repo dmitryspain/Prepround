@@ -24,7 +24,12 @@ internal sealed class AccountTestApi : IAsyncDisposable
     private readonly HttpClient _client;
     private readonly string _db;
 
-    public AccountTestApi(string db, int seed = 1, Action<IServiceCollection>? services = null)
+    public AccountTestApi(
+        string db,
+        int seed = 1,
+        Action<IServiceCollection>? services = null,
+        IReadOnlyDictionary<string, string?>? settings = null,
+        bool kestrel = false)
     {
         _db = db;
         Time = new ManualTimeProvider(Start);
@@ -32,6 +37,11 @@ internal sealed class AccountTestApi : IAsyncDisposable
         {
             builder.UseEnvironment("Development");
             builder.UseSetting(ApiFactory.ConnectionStringKey, db);
+            foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureTestServices(collection =>
             {
                 collection.RemoveAll<IGoogleIdTokenVerifier>();
@@ -43,6 +53,12 @@ internal sealed class AccountTestApi : IAsyncDisposable
                 services?.Invoke(collection);
             });
         });
+        // Kestrel enforces request body limits (413); TestServer does not.
+        if (kestrel)
+        {
+            _factory.UseKestrel(0);
+        }
+
         _client = _factory.CreateClient();
     }
 
