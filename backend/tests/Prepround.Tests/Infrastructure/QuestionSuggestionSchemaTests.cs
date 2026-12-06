@@ -8,7 +8,7 @@ namespace Prepround.Tests.Infrastructure;
 
 /// <summary>
 /// PRP-073, ADR 009: the <c>QuestionSuggestions</c> table on a Testcontainers Postgres — check constraints built from the
-/// domain lists, the account cascade, the jsonb payload and the migration over an existing schema.
+/// domain lists, the account link (SET NULL since PRP-080), the jsonb payload and the migration over an existing schema.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public class QuestionSuggestionSchemaTests(PostgresFixture postgres)
@@ -54,7 +54,7 @@ public class QuestionSuggestionSchemaTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Deleting_a_user_removes_only_their_suggestions()
+    public async Task Deleting_a_user_unlinks_only_their_suggestions()
     {
         var db = await postgres.CreateDatabaseAsync();
         await PostgresFixture.ExecuteAsync(db, InsertUserSql(UserId) + InsertUserSql(OtherId)
@@ -63,6 +63,8 @@ public class QuestionSuggestionSchemaTests(PostgresFixture postgres)
         await PostgresFixture.ExecuteAsync(db, $"""DELETE FROM "Users" WHERE "Id" = '{UserId}'""");
 
         Assert.Equal(0L, await ScalarAsync<long>(db, $"""SELECT count(*) FROM "QuestionSuggestions" WHERE "UserId" = '{UserId}'"""));
+        // PRP-080 (ADR 009, section 4): the rows stay, the foreign key only clears the link.
+        Assert.Equal(2L, await ScalarAsync<long>(db, """SELECT count(*) FROM "QuestionSuggestions" WHERE "UserId" IS NULL"""));
         Assert.Equal(1L, await ScalarAsync<long>(db, $"""SELECT count(*) FROM "QuestionSuggestions" WHERE "UserId" = '{OtherId}'"""));
     }
 
@@ -134,7 +136,9 @@ public class QuestionSuggestionSchemaTests(PostgresFixture postgres)
         var migrations = context.Database.GetMigrations().ToList();
         var migrator = context.GetService<IMigrator>();
 
-        await migrator.MigrateAsync(migrations[^2], cancellationToken: ct);
+        // The schema right before PRP-073; later migrations (PRP-080) apply on top in the same run.
+        var beforeSuggestions = migrations.FindIndex(migration => migration.EndsWith("_QuestionSuggestions")) - 1;
+        await migrator.MigrateAsync(migrations[beforeSuggestions], cancellationToken: ct);
         Assert.Equal(0L, await ScalarAsync<long>(db, "SELECT count(*) FROM pg_tables WHERE tablename = 'QuestionSuggestions'"));
         await PostgresFixture.ExecuteAsync(db, InsertUserSql(UserId));
 

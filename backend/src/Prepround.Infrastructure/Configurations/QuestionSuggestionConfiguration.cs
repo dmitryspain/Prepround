@@ -32,11 +32,11 @@ internal sealed class QuestionSuggestionConfiguration : IEntityTypeConfiguration
 
         builder.HasKey(suggestion => suggestion.Id);
 
-        // Deleting the account removes its suggestions together with the email (ADR 009, section 4).
+        // Suggestions outlive the account (ADR 009, section 4): the delete clears the email first, the key clears the link.
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(suggestion => suggestion.UserId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.SetNull);
 
         // The moderation queue by status and age; the per-person pending limit (ADR 009, section 2).
         builder.HasIndex(suggestion => new { suggestion.Status, suggestion.CreatedAt });

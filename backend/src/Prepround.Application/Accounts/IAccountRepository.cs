@@ -37,7 +37,10 @@ public interface IAccountRepository
     /// <returns>False when the session was already gone.</returns>
     Task<bool> DeleteSessionAsync(Guid sessionId, CancellationToken cancellationToken);
 
-    /// <summary>One DELETE; the database cascades it to identities, sessions, results and seen questions.</summary>
+    /// <summary>
+    /// Anonymizes the user's suggestions and deletes the user in one transaction; the database cascades the delete to
+    /// identities, sessions, results and seen questions.
+    /// </summary>
     /// <returns>False when the user was already gone.</returns>
     Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken);
 

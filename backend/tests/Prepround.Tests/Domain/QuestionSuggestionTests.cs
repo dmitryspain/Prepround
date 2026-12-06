@@ -146,6 +146,83 @@ public class QuestionSuggestionTests
         Assert.Null(suggestion.Email);
     }
 
+    [Theory]
+    [InlineData(SuggestionStatuses.Pending)]
+    [InlineData(SuggestionStatuses.Approved)]
+    [InlineData(SuggestionStatuses.Rejected)]
+    [InlineData(SuggestionStatuses.Published)]
+    public void Anonymize_clears_user_email_and_owed_letter_but_keeps_status_and_text(string status)
+    {
+        var suggestion = In(status);
+        var before = (suggestion.Status, suggestion.Payload, suggestion.RejectReason, suggestion.ReviewedAt, suggestion.PublishedQuestionId);
+
+        suggestion.Anonymize();
+
+        Assert.Null(suggestion.UserId);
+        Assert.Null(suggestion.Email);
+        Assert.Null(suggestion.MailPending);
+        Assert.Equal(before, (suggestion.Status, suggestion.Payload, suggestion.RejectReason, suggestion.ReviewedAt, suggestion.PublishedQuestionId));
+    }
+
+    [Fact]
+    public void Anonymized_pending_can_be_approved_and_published_without_owing_a_letter()
+    {
+        var suggestion = New();
+        suggestion.Anonymize();
+
+        Assert.True(suggestion.Approve(Reviewed).IsSuccess);
+        Assert.Equal(SuggestionStatuses.Approved, suggestion.Status);
+        Assert.Null(suggestion.MailPending);
+
+        Assert.True(suggestion.Publish("sql-125", Reviewed).IsSuccess);
+        Assert.Equal(SuggestionStatuses.Published, suggestion.Status);
+        Assert.Equal("sql-125", suggestion.PublishedQuestionId);
+        Assert.Null(suggestion.MailPending);
+        Assert.Null(suggestion.Email);
+    }
+
+    [Theory]
+    [InlineData(SuggestionStatuses.Pending)]
+    [InlineData(SuggestionStatuses.Approved)]
+    public void Anonymized_pending_or_approved_can_be_rejected_without_owing_a_letter(string from)
+    {
+        var suggestion = In(from);
+        suggestion.Anonymize();
+
+        var result = suggestion.Reject(RejectReasons.Duplicate, "note", Reviewed);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SuggestionStatuses.Rejected, suggestion.Status);
+        Assert.Equal(RejectReasons.Duplicate, suggestion.RejectReason);
+        Assert.Null(suggestion.MailPending);
+    }
+
+    [Fact]
+    public void Approved_letter_owed_at_deletion_is_dropped_and_mark_sent_has_nothing_to_notify()
+    {
+        var suggestion = In(SuggestionStatuses.Approved);
+        Assert.Equal(SuggestionStatuses.Approved, suggestion.MailPending);
+
+        suggestion.Anonymize();
+        var result = suggestion.MarkMailSent();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Suggestions.NothingToNotify", result.Error.Code);
+    }
+
+    [Fact]
+    public void Mark_sent_after_a_transition_of_an_anonymized_suggestion_has_nothing_to_notify()
+    {
+        var suggestion = New();
+        suggestion.Anonymize();
+        suggestion.Reject(RejectReasons.Other, null, Reviewed);
+
+        var result = suggestion.MarkMailSent();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Suggestions.NothingToNotify", result.Error.Code);
+    }
+
     private static void AssertInvalidTransition(string from, Func<QuestionSuggestion, Result> transition)
     {
         var suggestion = In(from);

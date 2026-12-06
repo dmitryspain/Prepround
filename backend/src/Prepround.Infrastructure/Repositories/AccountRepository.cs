@@ -72,11 +72,37 @@ public sealed class AccountRepository : IAccountRepository
             .Where(session => session.Id == sessionId)
             .ExecuteDeleteAsync(cancellationToken) > 0;
 
-    /// <summary>A single statement is atomic, and ON DELETE CASCADE removes the rest in it (ADR 007, section 7).</summary>
-    public async Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// One transaction: the user's row is locked first, so a suggestion being submitted meanwhile waits and then fails
+    /// on the foreign key instead of slipping in with its email. The suggestions are anonymized, and the DELETE cascades
+    /// to the rest (ADR 007, section 7; ADR 009, section 4).
+    /// </summary>
+    public async Task<bool> DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await _context.Database
+            .SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM "Users" WHERE "Id" = {userId} FOR UPDATE""")
+            .ToListAsync(cancellationToken);
+        if (locked.Count == 0)
+        {
+            return false;
+        }
+
+        var suggestions = await _context.QuestionSuggestions
+            .Where(suggestion => suggestion.UserId == userId)
+            .ToListAsync(cancellationToken);
+        foreach (var suggestion in suggestions)
+        {
+            suggestion.Anonymize();
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
         await _context.Users
             .Where(user => user.Id == userId)
-            .ExecuteDeleteAsync(cancellationToken) > 0;
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
 
     /// <summary>
     /// The earliest identity names the provider: today every user has exactly one. One statement, so an account deleted

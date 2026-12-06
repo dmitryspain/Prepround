@@ -29,12 +29,14 @@ public class AccountsSchemaTests(PostgresFixture postgres)
         var applied = (await context.Database.GetAppliedMigrationsAsync(ct)).ToList();
 
         Assert.Equal(context.Database.GetMigrations(), applied);
-        Assert.Equal(6, applied.Count);
-        Assert.EndsWith("_Accounts", applied[^3]);
+        Assert.Equal(7, applied.Count);
+        Assert.EndsWith("_Accounts", applied[^4]);
         // PRP-062 (ADR 008): the question sources column came after the accounts.
-        Assert.EndsWith("_QuestionSources", applied[^2]);
+        Assert.EndsWith("_QuestionSources", applied[^3]);
         // PRP-073 (ADR 009): question suggestions.
-        Assert.EndsWith("_QuestionSuggestions", applied[^1]);
+        Assert.EndsWith("_QuestionSuggestions", applied[^2]);
+        // PRP-080 (ADR 009, section 4): suggestions outlive the account.
+        Assert.EndsWith("_AnonymizeSuggestionsOnUserDelete", applied[^1]);
         Assert.Empty(await context.Database.GetPendingMigrationsAsync(ct));
     }
 

@@ -4,12 +4,13 @@ namespace Prepround.Domain.Suggestions;
 
 /// <summary>
 /// A question suggested by a signed-in person, kept apart from the catalog until an author rewrites it into YAML
-/// (ADR 009, section 1). Deleting the user cascades to their suggestions, email included.
+/// (ADR 009, section 1). Deleting the user keeps their suggestions but anonymizes them (ADR 009, section 4).
 /// </summary>
 /// <remarks>
 /// <see cref="TopicId"/> and <see cref="LevelId"/> have no foreign keys: catalog entries get deactivated and the
 /// suggestion must outlive that. Every status change that owes the person a letter sets <see cref="MailPending"/>;
-/// the email stays until the last letter (rejected or published) is sent (ADR 009, section 4).
+/// the email stays until the last letter (rejected or published) is sent, or until the account is deleted and the
+/// suggestion is anonymized (ADR 009, section 4).
 /// </remarks>
 public sealed class QuestionSuggestion
 {
@@ -21,6 +22,20 @@ public sealed class QuestionSuggestion
         string language,
         SuggestionPayload payload,
         string email,
+        DateTimeOffset createdAt)
+        : this(id, (Guid?)userId, topicId, levelId, language, payload, email, createdAt)
+    {
+    }
+
+    // EF Core binds a constructor by property type; an anonymized suggestion has no user.
+    private QuestionSuggestion(
+        Guid id,
+        Guid? userId,
+        string topicId,
+        string levelId,
+        string language,
+        SuggestionPayload payload,
+        string? email,
         DateTimeOffset createdAt)
     {
         Id = id;
@@ -36,7 +51,8 @@ public sealed class QuestionSuggestion
 
     public Guid Id { get; private set; }
 
-    public Guid UserId { get; private set; }
+    /// <summary>The author; null once the account is deleted.</summary>
+    public Guid? UserId { get; private set; }
 
     public string TopicId { get; private set; }
 
@@ -81,7 +97,7 @@ public sealed class QuestionSuggestion
 
         Status = SuggestionStatuses.Approved;
         ReviewedAt = at;
-        MailPending = SuggestionStatuses.Approved;
+        MailPending = OwedLetter(SuggestionStatuses.Approved);
         return Result.Success();
     }
 
@@ -102,7 +118,7 @@ public sealed class QuestionSuggestion
         RejectReason = reason;
         ReviewNote = note;
         ReviewedAt = at;
-        MailPending = SuggestionStatuses.Rejected;
+        MailPending = OwedLetter(SuggestionStatuses.Rejected);
         return Result.Success();
     }
 
@@ -117,7 +133,7 @@ public sealed class QuestionSuggestion
         Status = SuggestionStatuses.Published;
         PublishedQuestionId = questionId;
         PublishedAt = at;
-        MailPending = SuggestionStatuses.Published;
+        MailPending = OwedLetter(SuggestionStatuses.Published);
         return Result.Success();
     }
 
@@ -137,4 +153,18 @@ public sealed class QuestionSuggestion
 
         return Result.Success();
     }
+
+    /// <summary>
+    /// The account is being deleted: the suggestion stays, but nothing links it to the person any more and no letter
+    /// is owed (ADR 009, section 4). Status, text and review stay as they are.
+    /// </summary>
+    public void Anonymize()
+    {
+        UserId = null;
+        Email = null;
+        MailPending = null;
+    }
+
+    // Without an email there is nobody to write to: the transition still happens, the letter is not owed.
+    private string? OwedLetter(string status) => Email is null ? null : status;
 }

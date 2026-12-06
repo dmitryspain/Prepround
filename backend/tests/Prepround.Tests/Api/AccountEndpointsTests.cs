@@ -206,7 +206,7 @@ public class AccountEndpointsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Delete_me_removes_every_row_of_the_user_in_six_tables_and_kills_the_token()
+    public async Task Delete_me_removes_every_row_of_the_user_anonymizes_suggestions_and_kills_the_token()
     {
         var db = await postgres.CreateDatabaseAsync();
         await using var api = Api(db);
@@ -229,6 +229,15 @@ public class AccountEndpointsTests(PostgresFixture postgres)
             Assert.Equal(0L, await ScalarAsync<long>(db, $"""SELECT count(*) FROM "{table}" WHERE "UserId" = '{userId}'"""));
             Assert.True(await ScalarAsync<long>(db, $"""SELECT count(*) FROM "{table}" WHERE "UserId" = '{otherId}'""") > 0, table);
         }
+
+        // PRP-080 (ADR 009, section 4): the suggestion stays, without the link and the email; the other one is untouched.
+        Assert.Equal(1L, await ScalarAsync<long>(db, """
+            SELECT count(*) FROM "QuestionSuggestions"
+            WHERE "UserId" IS NULL AND "Email" IS NULL AND "MailPending" IS NULL AND "Status" = 'pending'
+            """));
+        Assert.Equal(1L, await ScalarAsync<long>(db, $"""
+            SELECT count(*) FROM "QuestionSuggestions" WHERE "UserId" = '{otherId}' AND "Email" = 'person@example.com'
+            """));
 
         Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Get, "/api/me", other)).Status);
     }
