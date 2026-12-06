@@ -47,8 +47,8 @@ public static class DependencyInjection
         // Shared by the moderation handlers: the letter after a saved transition (ADR 009, section 6).
         services.AddScoped<SuggestionMailer>();
 
-        // Fixed text until the real letters (PRP-076); TryAdd keeps one registered earlier.
-        services.TryAddSingleton<ISuggestionMailComposer, PlaceholderSuggestionMailComposer>();
+        // Scoped: it reads the topic title through the scoped repository. TryAdd keeps one registered earlier.
+        services.TryAddScoped<ISuggestionMailComposer, SuggestionMailComposer>();
 
         return services;
     }

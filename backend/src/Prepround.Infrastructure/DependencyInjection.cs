@@ -69,7 +69,7 @@ public static class DependencyInjection
             PositiveOr(configuration[SuggestionSettings.MaxPendingPerUserKey], SuggestionLimits.DefaultMaxPendingPerUser),
             PositiveOr(configuration[SuggestionSettings.MaxPendingTotalKey], SuggestionLimits.DefaultMaxPendingTotal)));
 
-        // No mail service yet (PRP-076): letters stay owed and /notify sends them later.
+        // Without Mail:ResendApiKey letters stay owed and /notify sends them later; the API swaps in Resend (AddResendMail).
         services.AddSingleton<IEmailSender, DisabledEmailSender>();
 
         return services;

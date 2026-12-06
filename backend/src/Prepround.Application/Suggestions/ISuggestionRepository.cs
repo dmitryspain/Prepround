@@ -9,6 +9,12 @@ public interface ISuggestionRepository
     /// <summary>Fields that have an active topic with this id; empty when none does.</summary>
     Task<IReadOnlyList<string>> GetActiveTopicFieldIdsAsync(string topicId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The topic's title in <paramref name="language"/>, falling back to the base title (spec 5.1); an active topic
+    /// wins over a deactivated one. Null when no topic has this id.
+    /// </summary>
+    Task<string?> GetTopicTitleAsync(string topicId, string language, CancellationToken cancellationToken);
+
     /// <summary>Whether the scale of one of the fields has an active level with this id.</summary>
     Task<bool> IsActiveLevelAsync(
         IReadOnlyCollection<string> fieldIds, string levelId, CancellationToken cancellationToken);

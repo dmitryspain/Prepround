@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Prepround.Api.Authentication;
+using Prepround.Api.Extensions;
 using Prepround.Api.RateLimiting;
 using Prepround.Application;
 using Prepround.Infrastructure;
@@ -12,7 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services
     .AddApplication()
-    .AddInfrastructure(builder.Configuration);
+    .AddInfrastructure(builder.Configuration)
+    .AddResendMail(builder.Configuration);
 
 if (builder.Environment.IsDevelopment())
 {

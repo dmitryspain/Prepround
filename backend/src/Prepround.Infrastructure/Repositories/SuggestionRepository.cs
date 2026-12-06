@@ -22,6 +22,21 @@ public sealed class SuggestionRepository : ISuggestionRepository
             .Select(topic => topic.FieldId)
             .ToListAsync(cancellationToken);
 
+    public async Task<string?> GetTopicTitleAsync(string topicId, string language, CancellationToken cancellationToken)
+    {
+        var topic = await _context.Topics.AsNoTracking()
+            .Where(topic => topic.Id == topicId)
+            .OrderByDescending(topic => topic.IsActive)
+            .ThenBy(topic => topic.FieldId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (topic is null)
+        {
+            return null;
+        }
+
+        return topic.TitleTranslations.TryGetValue(language, out var title) ? title : topic.Title;
+    }
+
     public Task<bool> IsActiveLevelAsync(
         IReadOnlyCollection<string> fieldIds, string levelId, CancellationToken cancellationToken) =>
         _context.Levels.AnyAsync(

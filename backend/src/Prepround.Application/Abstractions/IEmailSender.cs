@@ -18,5 +18,9 @@ public static class MailErrors
 {
     public const string DisabledCode = "Mail.Disabled";
 
+    public const string SendFailedCode = "Mail.SendFailed";
+
     public static readonly Error Disabled = new(DisabledCode, "Пошту вимкнено: лист не надіслано.");
+
+    public static readonly Error SendFailed = new(SendFailedCode, "Поштовий сервіс не прийняв лист: його можна повторити через notify.");
 }
