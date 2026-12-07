@@ -7,7 +7,7 @@
 
 ## Готовність карток (2026-12-07, етап 10 «AI: Claude»; етап 9 чекає власника)
 
-- **Етап 10: PRP-081 і PRP-082 — done 2026-12-07, у проді.** Було: PRP-082 (coder, іконки) і **PRP-081** (хвиля: 3 автори `sonnet` паралельно — claude-api, claude-code, mcp; спершу головна сесія дописує бриф, п. 1) → content-lint → tester `sonnet` → `field.yaml`, імпорт. Картки — розділ «Етап 10».
+- **Етап 10: PRP-083 (Codex) — done 2026-12-07, у проді.** PRP-081 і PRP-082 — done 2026-12-07, у проді. Було: PRP-082 (coder, іконки) і **PRP-081** (хвиля: 3 автори `sonnet` паралельно — claude-api, claude-code, mcp; спершу головна сесія дописує бриф, п. 1) → content-lint → tester `sonnet` → `field.yaml`, імпорт. Картки — розділ «Етап 10».
 - **Етап 9 чекає власника:** PRP-079 крок 5 (наскрізна перевірка листів) — «пізніше» (власник 2026-12-07); потім крок 6 (`suggestionsEnabled: true`) і 7.
 
 - **Готово для coder зараз (по порядку):** ~~PRP-076~~, ~~PRP-077~~, ~~PRP-078~~ (done 2026-12-06/07) — coder-черга етапу 9 порожня; лишилось PRP-079. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
@@ -1745,6 +1745,58 @@
 - **Для tester:** не потрібен — головна сесія перевіряє критерії командами (як PRP-060).
 - **Контракт API:** без змін
 - **Поза скоупом:** зміни `src`, бренд-логотипи.
+
+### PRP-083 · Стек Codex: 3 теми × 12 питань (codex-cli, codex-config, codex-cloud) + `mcp` спільною темою
+- **Статус:** done
+- **Результат (2026-12-07):** PASS з 1 кола tester (автор codex-cloud — 2 кола: перше спиралось на сторінки «Codex Cloud (Legacy)», переписано за `learn.chatgpt.com/docs/environments/cloud-environments`; бриф дозволяє цей домен); правки tester застосовано (codex-cloud-003/011/012, мова). +36, каталог 1620, тем 72, стеків 30 (`codex`, `mcp`); тести total 799 / failed 0; spec 4.1/4.2.
+- **Хвости:** (1) Codex змінюється швидко: профілі — файли `~/.codex/<name>.config.toml`, `untrusted` прибрано (0.134+); codex-cli-009 залежить від дефолту `project_doc_max_bytes` 32 КіБ — перевіряти при оновленнях. (2) Розбіжність у доках Codex: `project_doc_max_bytes` «на файл» (config-advanced) проти «сукупно» (agents-md). Звіт — `reports/PRP-083-tester.md`.
+- **Виконавець:** content-author (одна тема на запуск, `model: sonnet`), tester (`sonnet`, одна група), головна сесія (бриф, іконки, `field.yaml`, зняття `draft`, імпорт)
+- **Пріоритет:** P1
+- **Область:** content (+ `PreproundWeb/public/tech/` — дві піктограми, робить головна сесія)
+- **Залежить від:** PRP-081 (напрям AI, тема `mcp`). Іконки — у проді до прод-імпорту.
+- **Навіщо:** власник 2026-12-07: «36 питань по codex тепер» — другий AI-стек після Claude.
+- **Обсяг:** 3 нові файли × 12 (4/4/4) uk+en, **+36**, тем 69 → 72, стеків 28 → 30 (`codex` і стек з однієї теми `mcp`, бо `mcp` стає спільною).
+
+- **Що зробити:**
+  1. **Автор створює** `content/it/topics/<тема>.yaml`: шапка з таблиці, `draft: true` після `icon`, id `<тема>-001`…`-012`.
+
+     | id | title = title_en | description | description_en | icon |
+     |---|---|---|---|---|
+     | `codex-cli` | Codex CLI | Інтерактивний режим, slash-команди, AGENTS.md, `codex exec`, відновлення сесій, IDE. | Interactive mode, slash commands, AGENTS.md, `codex exec`, resuming sessions, IDE. | `squareterminal` |
+     | `codex-config` | Codex: налаштування й безпека / Codex: Config and Security | `config.toml`, профілі, режими пісочниці, політики підтверджень, мережа, MCP-сервери, skills. | `config.toml`, profiles, sandbox modes, approval policies, network, MCP servers, skills. | `shieldcheck` |
+     | `codex-cloud` | Codex Cloud | Хмарні задачі, середовища й setup-скрипти, доступ до інтернету, код-рев'ю в GitHub, делегування, SDK. | Cloud tasks, environments and setup scripts, internet access, GitHub code review, delegation, SDK. | `cloud` |
+
+  2. **Версії (перевірено 2026-12-07):** документація `developers.openai.com/codex/…` на дату хвилі; Codex CLI **0.174.0** (npm `@openai/codex`). Версію в умові — лише коли від неї залежить відповідь. Experimental / beta / preview у правильну відповідь не беремо.
+  3. **Швидкозмінні факти — не питаємо** (як PRP-081, бриф «Швидкозмінні факти AI»): назви й ID моделей OpenAI, «найновіша модель», ціни, плани ChatGPT і що в них входить, ліміти використання, розміри контексту. Питаємо поведінку, конфіг і рішення.
+  4. **Джерела:** лише `developers.openai.com/codex/…`. **Не джерело:** сторонні блоги, курси, відповідь AI. Слів «офіційний» / «official», назв сертифікацій немає.
+  5. **Баланс:** `level` 4/4/4, `multiple` 3–4, `code` ≥ 4 на тему: `config.toml` (`lang: toml`; якщо підсвітки немає — `ini`, перевір `validate`), фрагмент `AGENTS.md` (`markdown`), команда CLI (`bash`), JSON. Код SDK не пишемо.
+  6. **Підтеми (на рівні 4; одна концепція — одне питання):**
+     - **codex-cli** — **J:** що таке AGENTS.md і де шукається (глобальний / репо / вкладені теки, порядок і перевизначення), інтерактивний режим проти `codex exec`, базові slash-команди (`/init`, `/status`, `/diff`, `/review`, `/compact`…, що роблять), передача зображень / файлів у промпт. **M:** `codex exec` у скриптах і CI (вивід, JSON-події, код виходу, `--output-last-message` / схема виводу — що є в доках), відновлення сесій (`codex resume`, `exec resume`), `/review` і локальне код-рев'ю, IDE-розширення проти CLI (що спільне: конфіг, AGENTS.md). **S:** розмір і злиття AGENTS.md (ліміт байтів, override-файли — якщо в доках), автоматизація з `exec` + пісочниця в CI, вибір між локальною й хмарною задачею.
+     - **codex-config** — **J:** де лежить `config.toml` і що в ньому, профілі (`--profile`), режими пісочниці (`read-only`, `workspace-write`, `danger-full-access`), політики підтверджень. **M:** комбінації sandbox × approval (що станеться в кожній), доступ до мережі в `workspace-write`, перевизначення з CLI (`-c key=value`) і пріоритет, MCP-сервери в `config.toml` (`[mcp_servers.<name>]`, stdio проти HTTP). **S:** `--dangerously-bypass-approvals-and-sandbox` / `--yolo` і коли це допустимо, writable roots і захищені шляхи (`.git`), skills (де лежать, як підвантажуються), безпека: prompt injection з веб-пошуку / репо й чому пісочниця.
+     - **codex-cloud** — **J:** що таке хмарна задача й чим відрізняється від локальної, середовище (репо, setup-скрипт), результат як diff / PR. **M:** setup-скрипт проти maintenance-скрипту й кешування контейнера, доступ до інтернету агента (вимкнено типово, allowlist доменів, методи HTTP), секрети проти змінних середовища (коли доступні), делегування з IDE / `@codex` у GitHub. **S:** автоматичне код-рев'ю в GitHub і AGENTS.md-настанови для рев'ю, ризики увімкненого інтернету (ексфільтрація, injection), кілька спроб (best-of-N) і вибір результату, Codex SDK / GitHub Action — коли що.
+  7. **Межі тем:** MCP-сервери в конфігу Codex — `codex-config`; протокол — `mcp` (не чіпаємо). Конфіг пісочниці — `codex-config`; що робить CLI-команда — `codex-cli`; хмара й GitHub — `codex-cloud`. Порівнянь із Claude Code немає.
+  8. **Запуск:** `codex --help`, `codex exec --help`, `codex --version` локально — дозволено для назв прапорців; сесій Codex автор не запускає (без входу й ключа). Решта — точковою звіркою за джерелом, цитата одного речення на кожне `correct` у звіті.
+  9. **Порядок:** 3 автори одночасно. Звіт — `reports/PRP-083-<тема>-author.md`. Далі `content-lint <тема> --urls` і один tester (`sonnet`) на групу: фактчек кожного `correct` + швидкозмінні факти. Звіт — `reports/PRP-083-tester.md`.
+  10. **Головна сесія:** іконки `PreproundWeb/public/tech/shieldcheck.svg` (Lucide 1.83.0 `shield-check`) і `openai.svg` (simple-icons 13.21.0, одноколірний — малюється маскою теми; брендовий колір OpenAI — чорний / білий); README. Після PASS — зняти `draft`, `field.yaml` (у напрямі `ai` після `claude`):
+      ```yaml
+            - id: codex
+              title: Codex
+              icon: openai
+              symbol: Cx
+              topics: [codex-cli, codex-config, codex-cloud, mcp]
+            - id: mcp
+              title: MCP
+              icon: plug
+              symbol: Mc
+              topics: [mcp]
+      ```
+      `validate` → `import --include-drafts` → `dotnet test` (лічильники) → spec 4.1/4.2 → коміт → прод-імпорт → smoke.
+- **Критерії приймання:**
+  - [ ] 3 файли × 12, 4/4/4, uk+en; `validate` → `0`; `content-lint codex-cli codex-config codex-cloud --urls` без `✗`
+  - [ ] `sources` лише `developers.openai.com/codex/…`
+  - [ ] `grep -niE 'gpt-[0-9]|o[0-9]-|\$[0-9]|plus|pro plan|сертиф|certif|official|офіційн' content/it/topics/codex-*.yaml` → порожньо або пояснено tester
+  - [ ] tester PASS; `dotnet test` → `failed: 0`; у проді стек `codex` (4 теми, 48 питань) і `mcp`
+- **Поза скоупом:** OpenAI API як тема, порівняння з Claude Code, кольоровий логотип OpenAI (бренд одноколірний).
 
 ## Етапи 7–8 — закрито 2026-12-04
 

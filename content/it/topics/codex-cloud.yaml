@@ -1,0 +1,414 @@
+id: codex-cloud
+title: Codex Cloud
+title_en: Codex Cloud
+description: Хмарні задачі, середовища й скрипти встановлення, доступ до інтернету, код-рев'ю в GitHub, делегування, SDK.
+description_en: Cloud tasks, environments and install scripts, internet access, GitHub code review, delegation, SDK.
+icon: cloud
+questions:
+  - id: codex-cloud-001
+    level: junior
+    type: single
+    text: >-
+      Ви хочете, щоб Codex у хмарі написав і протестував невеликий скрипт на прикладах даних, не
+      вказуючи жодного репозиторію. Що для цього зробити?
+    text_en: >-
+      You want Codex in the cloud to write and test a small script on sample data without specifying
+      any repository. What should you do?
+    options:
+      - text: >-
+          Вибрати Work in > Cloud і Default environment, якщо він доступний: репозиторій не потрібен
+        text_en: >-
+          Choose Work in > Cloud and Default environment, if it is available: no repository is required
+        correct: true
+      - text: >-
+          Спершу створити й опублікувати власне середовище з обраним репозиторієм, бо без нього
+          хмарна задача не стартує
+        text_en: >-
+          First create and publish your own environment with a chosen repository, because a cloud task
+          cannot start without one
+      - text: >-
+          Запустити задачу локально в CLI, адже хмарні задачі завжди потребують клонованого
+          репозиторію на GitHub
+        text_en: >-
+          Run the task locally in the CLI, because cloud tasks always need a cloned repository on
+          GitHub
+      - text: >-
+          Підключити VPN через Tailscale, щоб хмарна віртуальна машина отримала доступ до файлів
+          вашого комп'ютера
+        text_en: >-
+          Connect a VPN through Tailscale so the cloud virtual machine gets access to the files on your
+          computer
+    explanation: >
+      Якщо в списку є Default environment, його можна вибрати й почати без репозиторію; якщо пізніше знадобиться наявний код, Codex попросять клонувати потрібний репозиторій.
+      Власне середовище потрібне лише для повторного використання налаштувань між задачами.
+    explanation_en: >
+      If Default environment appears in the picker, you can select it and start without a repository; if the task later needs existing code, you tell Codex which repository to clone.
+      A custom environment is only needed to reuse a setup across tasks.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#start-a-task-in-codex-cloud
+  - id: codex-cloud-002
+    level: junior
+    type: single
+    text: >-
+      Codex у хмарному середовищі записує перевірене налаштування у двох полях. Для чого призначене
+      поле, у якому лежать такі команди?
+    text_en: >-
+      Codex records the tested setup of a cloud environment in two fields. What is the field that
+      holds commands like these meant for?
+    code:
+      lang: bash
+      source: |
+        npm ci
+        npm run build:assets
+    options:
+      - text: 'Install script: команди, що встановлюють залежності й готують ресурси для розробки'
+        text_en: 'Install script: commands that install dependencies and prepare development assets'
+        correct: true
+      - text: 'Start skill: інструкції, як запустити сервіси й перевірити, що вони готові до роботи'
+        text_en: 'Start skill: instructions for starting services and checking that they are ready to work'
+      - text: 'Personal vault: власні змінні та секрети, які бачите лише ви в кожному середовищі'
+        text_en: 'Personal vault: your own variables and secrets that only you see in every environment'
+      - text: 'Additional allowed domains: список хостів, до яких агентові дозволено звертатися в мережі'
+        text_en: 'Additional allowed domains: a list of hosts the agent is allowed to reach on the network'
+    explanation: >
+      Install script тримає команди встановлення залежностей і підготовки ресурсів, а Start skill описує, як підняти сервіси й переконатися, що вони готові.
+      Personal vault і Additional allowed domains відповідають за значення й мережу, а не за встановлення.
+    explanation_en: >
+      The Install script holds the commands that install dependencies and prepare assets, while the Start skill describes how to bring services up and confirm they are ready.
+      Personal vault and Additional allowed domains handle values and networking, not installation.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#customize-installation-and-startup
+  - id: codex-cloud-003
+    level: junior
+    type: single
+    text: >-
+      Хмарна задача має завантажувати пакети лише зі стандартних реєстрів пакетів, а решту публічного інтернету
+      лишити закритою. Що налаштувати в середовищі?
+    text_en: >-
+      A cloud task must download packages only from standard package registries and keep the rest of the public
+      internet closed. What do you configure in the environment?
+    options:
+      - text: >-
+          Вимкнути Enable all public internet access і дозволити пресет Package managers
+        text_en: >-
+          Turn off Enable all public internet access and allow the Package managers preset
+        correct: true
+      - text: >-
+          Увімкнути Enable all public internet access: вузькі контролі пакетів і доменів лишаться
+          додатковим фільтром поверх нього
+        text_en: >-
+          Turn on Enable all public internet access: the narrower package and domain controls remain
+          an extra filter on top of it
+      - text: >-
+          Налаштувати VPN через Tailscale, бо лише він обмежує вихід задачі до публічних реєстрів
+        text_en: >-
+          Set up a Tailscale VPN, because only it restricts the task's access to public registries
+      - text: >-
+          Додати токен реєстру як змінну середовища, і тоді доступ до решти доменів закриється
+        text_en: >-
+          Add the registry token as an environment variable, and access to all other domains will close
+    explanation: >
+      Повний публічний доступ вимикають, а потрібні реєстри відкривають пресетом Package managers або полем Additional allowed domains. Коли Enable all public internet access увімкнене,
+      вужчі контролі пакетів і доменів стають неактивними. VPN незалежний від публічних налаштувань, а облікові дані не керують доступом.
+    explanation_en: >
+      You turn full public access off and open the needed registries with the Package managers preset or the Additional allowed domains field. When Enable all public internet access is on,
+      the narrower package and domain controls are disabled. A VPN is independent of public settings, and credentials do not control access.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#connect-to-services
+  - id: codex-cloud-004
+    level: junior
+    type: multiple
+    text: >-
+      Які твердження про код-рев'ю Codex у GitHub (інтеграція з підключеним репозиторієм) правильні?
+    text_en: >-
+      Which statements about Codex code review in GitHub (an integration with a connected repository)
+      are correct?
+    options:
+      - text: "Рев'ю можна замовити коментарем `@codex review` у pull request"
+        text_en: 'A review can be requested with an `@codex review` comment on a pull request'
+        correct: true
+      - text: "Codex публікує стандартне GitHub-рев'ю, як це робив би колега по команді"
+        text_en: 'Codex posts a standard GitHub review, the way a teammate would'
+        correct: true
+      - text: 'У GitHub Codex позначає лише проблеми рівня P0 і P1, щоб коментарі лишалися предметними'
+        text_en: 'In GitHub, Codex flags only P0 and P1 issues so that the comments stay focused'
+        correct: true
+      - text: "Рев'ю Codex автоматично блокує злиття, доки його коментарі не закриті"
+        text_en: 'A Codex review automatically blocks merging until its comments are resolved'
+    explanation: >
+      Рев'ю запускають згадкою `@codex review` або вмикають автоматичне рев'ю в налаштуваннях. Результатом є звичайне GitHub-рев'ю лише з P0 і P1.
+      Блокування злиття забезпечують захист гілок і обов'язкові схвалення, а не рев'ю Codex.
+    explanation_en: >
+      You start a review by mentioning `@codex review`, or turn on automatic review in the settings. The result is a normal GitHub review with only P0 and P1 issues.
+      Merge blocking comes from branch protections and required approvals, not from the Codex review.
+    sources:
+      - https://developers.openai.com/codex/integrations/github
+  - id: codex-cloud-005
+    level: middle
+    type: single
+    text: >-
+      Токен реєстру збережено як network secret з Allowed domains `packages.example.com`. Задача
+      виконує команди нижче. Що станеться?
+    text_en: >-
+      A registry token is saved as a network secret with Allowed domains `packages.example.com`. The
+      task runs the commands below. What happens?
+    code:
+      lang: bash
+      source: |
+        echo "$REGISTRY_TOKEN"
+        curl -sS -H "Authorization: Bearer $REGISTRY_TOKEN" https://packages.example.com/index.json
+    options:
+      - text: >-
+          `echo` виведе placeholder, а проксі підставить справжнє значення в HTTPS-запит до дозволеного домену
+        text_en: >-
+          `echo` prints a placeholder, and the proxy substitutes the real value in the HTTPS request to the allowed domain
+        correct: true
+      - text: >-
+          `echo` виведе справжній токен, бо network secret передається програмам напряму, як і змінна середовища
+        text_en: >-
+          `echo` prints the real token, because a network secret is passed to programs directly, like an environment variable
+      - text: >-
+          Обидві команди бачитимуть лише placeholder, а справжнє значення підставляється тільки у файли на диску
+        text_en: >-
+          Both commands see only the placeholder, and the real value is substituted only into files on disk
+      - text: >-
+          Запит `curl` піде з placeholder до сервера, бо підстановка працює лише на етапі встановлення
+        text_en: >-
+          The `curl` request goes to the server with the placeholder, because substitution works only during the installation phase
+    explanation: >
+      Network secret не потрапляє в локальний процес чи файл: програми отримують placeholder, а проксі підставляє справжнє значення для дозволених доменів через HTTPS на порту 443.
+      Підстановка працює і під час setup, і під час задач, а пряме передавання значення притаманне звичайній змінній середовища.
+    explanation_en: >
+      A network secret does not enter a local process or file: programs receive a placeholder, and the proxy substitutes the real value for allowed domains over HTTPS on port 443.
+      Substitution works both during setup and during tasks, while direct delivery of the value is what a plain environment variable does.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#configure-environment-variables-and-network-secrets
+  - id: codex-cloud-006
+    level: middle
+    type: single
+    text: >-
+      Ви змінили залежності, відкрили налаштування опублікованого середовища, протестували зміну й
+      натиснули Republish. Що станеться з наявною задачею та з новою?
+    text_en: >-
+      You changed the dependencies, opened the settings of a published environment, tested the change
+      and selected Republish. What happens to the existing task and to a new one?
+    options:
+      - text: 'Нова задача використає оновлене налаштування, а наявна лишить власний збережений стан'
+        text_en: 'A new task uses the updated setup, while the existing one keeps its own saved state'
+        correct: true
+      - text: 'Наявна задача автоматично перезапуститься з оновленого середовища й втратить незакомічені зміни'
+        text_en: 'The existing task restarts from the updated environment automatically and loses its uncommitted changes'
+      - text: 'Оновлення побачать і наявна, і нова задача, бо всі вони читають одне спільне середовище'
+        text_en: 'Both the existing and the new task see the update, because they all read one shared environment'
+      - text: 'Нова задача стартує з попереднього стану, доки хтось не вручну очистить кеш середовища'
+        text_en: 'A new task starts from the previous state until someone manually clears the environment cache'
+    explanation: >
+      Republish оновлює підготовлену файлову систему, з якої стартують нові задачі, а наявні продовжують із власними файлами, зокрема з незакоміченими змінами й встановленими інструментами.
+      Саме тому, щоб скористатися оновленням, починають нову задачу.
+    explanation_en: >
+      Republish updates the prepared filesystem that new tasks start from, while existing tasks continue with their own files, including uncommitted changes and installed tools.
+      That is why you start a new task to use the update.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#reuse-and-update-saved-state
+  - id: codex-cloud-007
+    level: middle
+    type: multiple
+    text: >-
+      Ви ділитеся підготовленим хмарним середовищем із колегами в Enterprise-робочому просторі через
+      Privacy > Who can use. Які твердження правильні?
+    text_en: >-
+      You share a prepared cloud environment with colleagues in an Enterprise workspace through
+      Privacy > Who can use. Which statements are correct?
+    options:
+      - text: 'У Who can use обирають робочий простір, а варіант Only me лишає середовище приватним'
+        text_en: 'In Who can use you choose the workspace, and the Only me option keeps the environment private'
+        correct: true
+      - text: 'Доступ до середовища не дає доступу до чужих задач і не дає права редагувати це середовище'
+        text_en: 'Access to the environment does not grant access to other people''s tasks or permission to edit the environment'
+        correct: true
+      - text: 'Ділиться вимога до значень, а не ваші особисті облікові дані: кожен вносить свої у Personal vault'
+        text_en: 'What is shared is the requirement for values, not your personal credentials: each person enters their own in Personal vault'
+        correct: true
+      - text: 'Колеги отримують робочі файли ваших задач, зокрема незакомічені зміни, бо задачі діляться середовищем'
+        text_en: 'Colleagues receive the working files of your tasks, including uncommitted changes, because tasks share the environment'
+    explanation: >
+      Спільне середовище дає колегам лише змогу починати власні задачі з готового налаштування: кожна задача має окремі робочі файли, а редагувати середовище дозволяють окремі права.
+      Особисті облікові дані не передаються, а кожна людина вносить свої значення сама.
+    explanation_en: >
+      A shared environment only lets colleagues start their own tasks from the prepared setup: each task has separate working files, and editing the environment needs separate permissions.
+      Personal credentials are not shared, and each person supplies their own values.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#share-within-an-enterprise-workspace
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#supply-personal-values
+  - id: codex-cloud-008
+    level: middle
+    type: single
+    text: >-
+      У Personal vault змінну `APP_MODE=development` застосовано до All environments, а для вибраного
+      середовища Billing окремо задано `APP_MODE=production`. Яке значення отримає задача у Billing?
+    text_en: >-
+      In Personal vault, the variable `APP_MODE=development` applies to All environments, and for the
+      selected Billing environment `APP_MODE=production` is set separately. Which value does a task in Billing get?
+    options:
+      - text: '`production`: значення для конкретного середовища має пріоритет над загальним'
+        text_en: '`production`: a value for a specific environment takes precedence over the general one'
+        correct: true
+      - text: '`development`: загальне значення All environments завжди перекриває вужче правило'
+        text_en: '`development`: the All environments value always overrides the narrower rule'
+      - text: 'Обидва значення передаються задачі, і програма сама вибирає, яке з них прочитати'
+        text_en: 'Both values are passed to the task, and the program itself chooses which one to read'
+      - text: 'Жодного: задача вимагає, щоб значення лишилося не заданим, поки середовище не буде опубліковане'
+        text_en: 'None: the task requires the value to stay unset until the environment is published'
+    explanation: >
+      У Personal vault значення для конкретного середовища має перевагу над загальним, тож у Billing буде `production`. До задачі потрапляють лише ті значення, які вона запитує.
+    explanation_en: >
+      In Personal vault, a value for a specific environment takes precedence over a general default, so Billing gets `production`. Only the values a task requests reach it.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#supply-personal-values
+  - id: codex-cloud-009
+    level: senior
+    type: single
+    text: >-
+      Репозиторій — монорепо, підключене до Codex code review. Правило нижче стосується лише коду в
+      `services/billing`. Де розмістити секцію з цим правилом, щоб воно не шумело в рев'ю змін в
+      інших сервісах?
+    text_en: >-
+      The repository is a monorepo connected to Codex code review. The rule below concerns only the code
+      in `services/billing`. Where should you place the section with this rule so it does not add noise
+      to reviews of changes in other services?
+    code:
+      lang: markdown
+      source: |
+        ## Code Review Rules
+
+        ### Money amounts
+
+        - Flag any arithmetic on prices that uses floating point.
+          Safe path: use the shared `Money` decimal type.
+    options:
+      - text: 'У `services/billing/AGENTS.md`: Codex застосовує кореневі й найближчі настанови до змінених файлів'
+        text_en: 'In `services/billing/AGENTS.md`: Codex applies the root and the closest guidance to changed files'
+        correct: true
+      - text: 'У кореневому `AGENTS.md`: Codex сам вирішить, до яких змінених файлів належить кожне правило'
+        text_en: 'In the root `AGENTS.md`: Codex decides on its own which changed files each rule applies to'
+      - text: 'У кореневому `AGENTS.md` й дублювати в кожному сервісі, щоб правило точно спрацювало'
+        text_en: 'In the root `AGENTS.md`, duplicated in every service so the rule definitely triggers'
+      - text: 'У тексті кожного pull request, бо файли `AGENTS.md` читаються лише для локальних сесій'
+        text_en: 'In the text of every pull request, because `AGENTS.md` files are read only for local sessions'
+    explanation: >
+      Codex шукає в репозиторії файли `AGENTS.md` і для кожного зміненого файлу застосовує кореневі та найспецифічніші правила.
+      Тож сервісне правило тримають у вкладеному файлі, а репозиторне — у кореневому. Коментар до PR підходить лише для разового акценту.
+    explanation_en: >
+      Codex searches the repository for `AGENTS.md` files and, for each changed file, applies the root and the more specific rules.
+      So you keep a service rule in a nested file and a repository-wide rule in the root one. A PR comment fits only a one-off focus.
+    sources:
+      - https://developers.openai.com/codex/integrations/github#customize-what-codex-reviews
+  - id: codex-cloud-010
+    level: senior
+    type: multiple
+    text: >-
+      Хмарній задачі потрібні пакети з публічних реєстрів, приватний реєстр із токеном і внутрішній
+      сервіс у закритій мережі. Які рішення відповідають принципу мінімальних прав?
+    text_en: >-
+      A cloud task needs packages from public registries, a private registry with a token and an
+      internal service on a closed network. Which decisions follow the principle of least privilege?
+    options:
+      - text: 'Вимкнути повний публічний доступ, дозволити пресет Package managers і потрібні хости в Additional allowed domains'
+        text_en: 'Turn off full public access, allow the Package managers preset and the needed hosts in Additional allowed domains'
+        correct: true
+      - text: 'Дати токен приватного реєстру як network secret із Allowed domains: програми побачать лише placeholder'
+        text_en: 'Provide the private registry token as a network secret with Allowed domains: programs see only a placeholder'
+        correct: true
+      - text: 'Підключити закриту мережу через VPN Tailscale: його не вимикає обмеження публічного інтернету'
+        text_en: 'Connect the closed network through a Tailscale VPN: restricting public internet access does not disable it'
+        correct: true
+      - text: 'Увімкнути повний публічний доступ, а хости й пресет пакетів лишити як додаткове звуження'
+        text_en: 'Turn on full public access and keep the hosts and package preset as an additional narrowing'
+    explanation: >
+      Публічний доступ обмежують пресетом і списком доменів, облікові дані реєстру передають через network secret, а приватну мережу відкривають окремо через VPN.
+      Повний публічний доступ вимикає вужчі контролі, тож «додаткове звуження» не працює.
+    explanation_en: >
+      You limit public access with the preset and a domain list, pass the registry credentials through a network secret, and open the private network separately through a VPN.
+      Full public access disables the narrower controls, so an "additional narrowing" does not work.
+    sources:
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#connect-to-services
+      - https://learn.chatgpt.com/docs/environments/cloud-environments#configure-environment-variables-and-network-secrets
+  - id: codex-cloud-011
+    level: senior
+    type: single
+    text: >-
+      Команда запускає Codex у workflow GitHub Actions на хостованому Linux-раннері для pull request від
+      зовнішніх контриб'юторів, ключ API лежить у `secrets`. Що правильно сказати про захист ключа?
+    text_en: >-
+      A team runs Codex in a GitHub Actions workflow on a hosted Linux runner for pull requests from
+      external contributors, and the API key is stored in `secrets`. What is correct about protecting the key?
+    code:
+      lang: yaml
+      source: |
+        - name: Run Codex
+          uses: openai/codex-action@v1
+          with:
+            openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+            prompt-file: .github/codex/prompts/review.md
+            safety-strategy: read-only
+    options:
+      - text: >-
+          Самого `read-only` замало: Codex усе одно працює з підвищеними привілеями, тож залишають
+          типовий `drop-sudo` і довірених користувачів
+        text_en: >-
+          `read-only` alone is not enough: Codex still runs with elevated privileges, so keep
+          the default `drop-sudo` and trusted users
+        correct: true
+      - text: >-
+          `read-only` повністю ховає ключ від Codex, бо забороняє зміну файлів і мережеві звернення,
+          тож решта налаштувань зайві
+        text_en: >-
+          `read-only` fully hides the key from Codex because it forbids file changes and network calls,
+          so the remaining settings are unnecessary
+      - text: >-
+          Ключ захищає сама назва `secrets`: у виводі й пам'яті раннера GitHub він ніколи не
+          доступний процесам кроку
+        text_en: >-
+          The key is protected by `secrets` itself: GitHub never exposes it in the output or memory of
+          the runner to the step processes
+      - text: >-
+          Для Linux потрібен `safety-strategy: unsafe`, бо `drop-sudo` не підтримується на
+          хостованих раннерах
+        text_en: >-
+          Linux requires `safety-strategy: unsafe`, because `drop-sudo` is not supported on hosted
+          runners
+    explanation: >
+      У режимі `read-only` Codex усе одно працює з підвищеними привілеями. Документація радить не покладатися на `read-only` самостійно,
+      залишати типовий `drop-sudo`, який безповоротно знімає `sudo` у job, і обмежувати, хто може запускати workflow. `unsafe` потрібен лише на Windows.
+    explanation_en: >
+      In `read-only` mode Codex still runs with elevated privileges. The documentation advises not to rely on `read-only` alone,
+      to keep the default `drop-sudo`, which irreversibly removes `sudo` in the job, and to restrict who can trigger the workflow. `unsafe` is needed only on Windows.
+    sources:
+      - https://developers.openai.com/codex/github-action#manage-privileges
+  - id: codex-cloud-012
+    level: senior
+    type: single
+    text: >-
+      Внутрішньому сервісу потрібно з коду програмно запускати агента Codex, продовжувати й відновлювати його
+      потоки (threads). Яка властивість Codex SDK важлива для вибору між SDK і хмарними задачами?
+    text_en: >-
+      An internal service needs to programmatically start a Codex agent from code, and continue and resume its
+      threads. Which property of the Codex SDK matters when choosing between the SDK and cloud tasks?
+    options:
+      - text: 'SDK запускає, продовжує й відновлює локальні потоки Codex у вашому застосунку'
+        text_en: 'The SDK starts, continues and resumes local Codex threads inside your application'
+        correct: true
+      - text: 'SDK створює задачі в Codex Cloud, тож локальне середовище для агента не потрібне'
+        text_en: 'The SDK creates tasks in Codex Cloud, so no local environment is needed for the agent'
+      - text: "SDK є лише обгорткою над командою `@codex review` і придатний тільки для рев'ю pull request"
+        text_en: 'The SDK is only a wrapper over the `@codex review` command and is suitable only for pull request reviews'
+      - text: 'SDK працює лише всередині GitHub Actions, а поза ним потрібен `openai/codex-action`'
+        text_en: 'The SDK works only inside GitHub Actions, and outside it you need `openai/codex-action`'
+    explanation: >
+      TypeScript-бібліотека запускає, продовжує й відновлює локальні потоки Codex, тож агент працює на тій машині, де запущено ваш сервіс.
+      Хмарні задачі запускають у середовищі Codex Cloud, а GitHub Action призначена для CI-запуску `codex exec`.
+    explanation_en: >
+      The TypeScript library starts, continues and resumes local Codex threads, so the agent runs on the machine where your service runs.
+      Cloud tasks run in a Codex Cloud environment, and the GitHub Action is meant for running `codex exec` in CI.
+    sources:
+      - https://developers.openai.com/codex/sdk#typescript-library

@@ -31,6 +31,8 @@ public class CatalogEndpointTests(PostgresFixture postgres)
     private static readonly (string Direction, string Stack, string[] TopicIds)[] Spec41 =
     [
         ("ai", "claude", ["claude-api", "claude-code", "mcp"]),
+        ("ai", "codex", ["codex-cli", "codex-config", "codex-cloud", "mcp"]),
+        ("ai", "mcp", ["mcp"]),
         ("backend", "dotnet", ["csharp", "dotnet-clr", "dotnet-async", "aspnet-core", "ef-core", "sql", "architecture", "messaging", "azure", "docker-k8s"]),
         ("backend", "java", ["java-core", "jvm", "java-concurrency", "spring-boot", "hibernate-jpa", "sql", "architecture", "messaging", "aws", "docker-k8s"]),
         ("backend", "python", ["python-core", "python-async", "django", "fastapi", "sqlalchemy", "celery", "pytest", "sql", "nosql", "docker-k8s"]),
@@ -96,7 +98,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         Assert.Equal(".NET (C#)", Str(stacks.Single(s => Str(s.Stack, "id") == "dotnet").Stack, "title"));
 
         var topics = field["topics"]!.AsArray().Select(topic => topic!.AsObject()).ToList();
-        Assert.Equal(69, topics.Count);
+        Assert.Equal(72, topics.Count);
         Assert.All(topics, topic => Assert.Equal(["id", "title", "description", "questionCounts", "icon"], Names(topic)));
         var titles = topics.Select(topic => Str(topic, "title")).ToList();
         Assert.Equal(titles.Order(StringComparer.InvariantCulture), titles);
@@ -246,7 +248,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         var (_, body) = await GetCatalogAsync(db);
 
         var topicIds = Field(body)["topics"]!.AsArray().Select(topic => Str(topic!.AsObject(), "id")).ToList();
-        Assert.Equal(68, topicIds.Count);
+        Assert.Equal(71, topicIds.Count);
         Assert.DoesNotContain("azure", topicIds);
         var dotnet = Stack(body, "dotnet")["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()).ToList();
         Assert.Equal(DotnetTopicIds.Where(id => id != "azure"), dotnet);

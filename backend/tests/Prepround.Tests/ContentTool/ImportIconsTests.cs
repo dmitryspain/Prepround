@@ -17,7 +17,7 @@ public partial class ImportCommandTests
         ("messaging", "rabbitmq", "Mq"),         ("api-design", "swagger", "Ap"),         ("javascript", "javascript", "Js"),
         ("typescript", "typescript", "Ts"),         ("html-css", "html5", "Hc"),         ("web-performance", "gauge", "Wp"),
         ("frontend-testing", "jest", "Ft"),         ("docker-k8s", "kubernetes", "K8"),         ("aws", "amazonwebservices", "Aw"),
-        ("azure", "microsoftazure", "Az"),         ("claude", "claudecolor", "Cl"),
+        ("azure", "microsoftazure", "Az"),         ("claude", "claudecolor", "Cl"),         ("codex", "openai", "Cx"),         ("mcp", "plug", "Mc"),
     ];
 
     [Fact]

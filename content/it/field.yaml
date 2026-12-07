@@ -17,6 +17,16 @@ directions:
         icon: claudecolor
         symbol: Cl
         topics: [claude-api, claude-code, mcp]
+      - id: codex
+        title: Codex
+        icon: openai
+        symbol: Cx
+        topics: [codex-cli, codex-config, codex-cloud, mcp]
+      - id: mcp
+        title: MCP
+        icon: plug
+        symbol: Mc
+        topics: [mcp]
   - id: backend
     title: Backend
     stacks:

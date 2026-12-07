@@ -1,0 +1,414 @@
+id: codex-config
+title: 'Codex: налаштування й безпека'
+title_en: 'Codex: Config and Security'
+description: '`config.toml`, профілі, режими пісочниці, політики підтверджень, мережа, MCP-сервери, skills.'
+description_en: '`config.toml`, profiles, sandbox modes, approval policies, network, MCP servers, skills.'
+icon: shieldcheck
+questions:
+  - id: codex-config-001
+    level: junior
+    type: single
+    text: >-
+      Ви хочете один раз задати типовий режим пісочниці й політику підтверджень для Codex CLI
+      в усіх своїх репозиторіях. У якому файлі лежать такі особисті налаштування за замовчуванням?
+    text_en: >-
+      You want to set the default sandbox mode and approval policy for Codex CLI once, for all
+      of your repositories. Which file holds such personal defaults?
+    options:
+      - text: '`~/.codex/config.toml` у домашній теці користувача'
+        text_en: '`~/.codex/config.toml` in the user home folder'
+        correct: true
+      - text: '`.codex/settings.json` у корені кожного репозиторію'
+        text_en: '`.codex/settings.json` in the root of every repository'
+      - text: '`~/.codex/config.json` у домашній теці користувача'
+        text_en: '`~/.codex/config.json` in the user home folder'
+      - text: '`codex.toml` у корені поточного проєкту'
+        text_en: '`codex.toml` in the root of the current project'
+    explanation: >
+      Особисті типові значення Codex зберігає в `~/.codex/config.toml`, а CLI й розширення для IDE
+      читають одні й ті самі шари конфігурації. Файл у репозиторії теж існує, але це `.codex/config.toml`
+      з перевизначеннями для одного проєкту, а не особисті налаштування для всіх.
+    explanation_en: >
+      Codex keeps personal defaults in `~/.codex/config.toml`, and the CLI and the IDE extension read the
+      same configuration layers. A file inside a repository exists too, but it is `.codex/config.toml`
+      with overrides for a single project, not personal settings for all of them.
+    sources:
+      - https://developers.openai.com/codex/config-basic
+  - id: codex-config-002
+    level: junior
+    type: single
+    text: >-
+      Який режим пісочниці Codex дозволяє агенту читати файли, редагувати їх у робочій області
+      й запускати звичайні локальні команди в її межах, а мережу типово тримає вимкненою?
+    text_en: >-
+      Which Codex sandbox mode lets the agent read files, edit them inside the workspace, and run
+      routine local commands within it, while keeping network access off by default?
+    options:
+      - text: '`workspace-write`'
+        text_en: '`workspace-write`'
+        correct: true
+      - text: '`read-only`'
+        text_en: '`read-only`'
+      - text: '`danger-full-access`'
+        text_en: '`danger-full-access`'
+      - text: '`on-request`'
+        text_en: '`on-request`'
+    explanation: >
+      `workspace-write` дає запис у робочій області й виконання локальних команд у її межах, а мережа
+      в ньому вимкнена, поки її не ввімкнути в конфігурації. `read-only` не дає редагувати файли,
+      `danger-full-access` знімає межі, а `on-request` взагалі не режим пісочниці, а політика підтверджень.
+    explanation_en: >
+      `workspace-write` allows writes in the workspace and local commands within it, and its network
+      access stays off until you enable it in the configuration. `read-only` does not allow edits,
+      `danger-full-access` removes the boundaries, and `on-request` is not a sandbox mode at all
+      but an approval policy.
+    sources:
+      - https://developers.openai.com/codex/concepts/sandboxing
+      - https://developers.openai.com/codex/agent-approvals-security
+  - id: codex-config-003
+    level: junior
+    type: single
+    text: >-
+      Ви створили файл `~/.codex/deep-review.config.toml` лише з тими ключами, які відрізняються
+      від ваших звичайних налаштувань, і запустили команду нижче (Codex CLI 0.174). Як Codex
+      застосує цей файл?
+    text_en: >-
+      You created `~/.codex/deep-review.config.toml` containing only the keys that differ from your
+      usual settings, and ran the command below (Codex CLI 0.174). How does Codex apply this file?
+    code:
+      lang: bash
+      source: |
+        codex --profile deep-review
+    options:
+      - text: 'Завантажить `~/.codex/config.toml` і накладе поверх нього значення з файлу профілю'
+        text_en: 'It loads `~/.codex/config.toml` and overlays the values from the profile file on top of it'
+        correct: true
+      - text: 'Повністю замінить `config.toml`, тож ключі поза профілем скинуться до вбудованих значень'
+        text_en: 'It fully replaces `config.toml`, so keys outside the profile fall back to built-in values'
+      - text: 'Проігнорує файл, доки його ключі не перенесуть у таблицю `[profiles.deep-review]` у `config.toml`'
+        text_en: 'It ignores the file until its keys are moved into a `[profiles.deep-review]` table in `config.toml`'
+      - text: 'Запустить `codex exec` з параметрами профілю замість інтерактивного режиму'
+        text_en: 'It starts `codex exec` with the profile settings instead of the interactive mode'
+    explanation: >
+      З `--profile name` Codex читає `~/.codex/config.toml`, а потім накладає `~/.codex/name.config.toml`,
+      тому у файлі профілю потрібні лише відмінні значення. Таблиця `[profiles.name]` у `config.toml`
+      з Codex 0.134.0 `--profile` більше не читається.
+    explanation_en: >
+      With `--profile name`, Codex loads `~/.codex/config.toml` and then overlays `~/.codex/name.config.toml`,
+      so the profile file only needs the values that differ. Since Codex 0.134.0, `--profile` no longer
+      reads a `[profiles.name]` table from `config.toml`.
+    sources:
+      - https://developers.openai.com/codex/config-advanced#profiles
+  - id: codex-config-004
+    level: junior
+    type: single
+    text: >-
+      Що станеться в Codex з такою конфігурацією, якщо агентові потрібно змінити файл
+      за межами робочої області?
+    text_en: >-
+      What happens in Codex with this configuration if the agent needs to modify a file
+      outside the workspace?
+    code:
+      lang: toml
+      source: |
+        sandbox_mode = "workspace-write"
+        approval_policy = "on-request"
+    options:
+      - text: 'Codex зупиниться й попросить вас підтвердити цю дію'
+        text_en: 'Codex stops and asks you to approve the action'
+        correct: true
+      - text: 'Codex змінить файл без запиту, бо `workspace-write` дозволяє записи будь-де'
+        text_en: 'Codex changes the file without asking, because `workspace-write` allows writes anywhere'
+      - text: 'Codex відмовить без запиту, бо `on-request` забороняє будь-який вихід за межі пісочниці'
+        text_en: 'Codex refuses without asking, because `on-request` forbids any step outside the sandbox'
+      - text: 'Codex вимкне пісочницю до кінця сесії й виконає дію'
+        text_en: 'Codex turns the sandbox off for the rest of the session and performs the action'
+    explanation: >
+      У пресеті `workspace-write` + `on-request` Codex сам працює в робочій області, а для редагування
+      поза нею або для команд із мережею просить підтвердження. Межу задає пісочниця, а політика лише
+      визначає, коли зупинитися й запитати.
+    explanation_en: >
+      With the `workspace-write` plus `on-request` preset, Codex works inside the workspace on its own and
+      asks for approval to edit outside it or to run commands that need network access. The sandbox sets the
+      boundary, and the policy only decides when to stop and ask.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security
+  - id: codex-config-005
+    level: middle
+    type: multiple
+    text: >-
+      Скрипт для CI запускає Codex з `--ask-for-approval never` (скорочено `-a never`). Які
+      твердження про цю політику правильні?
+    text_en: >-
+      A CI script runs Codex with `--ask-for-approval never` (short form `-a never`). Which
+      statements about this policy are correct?
+    options:
+      - text: 'Codex більше не зупиняється, щоб запитати підтвердження'
+        text_en: 'Codex no longer stops to ask you for approval'
+        correct: true
+      - text: 'Працює з усіма значеннями `--sandbox`: межі файлів і мережі далі задає режим пісочниці'
+        text_en: 'Works with every `--sandbox` value: the sandbox mode still sets the file and network limits'
+        correct: true
+      - text: 'Пара з `--sandbox read-only` задокументована для неінтерактивних запусків'
+        text_en: 'Pairing it with `--sandbox read-only` is documented for non-interactive runs'
+        correct: true
+      - text: '`never` вимикає пісочницю, тож агент отримує повний доступ до файлів, мережі та всієї системи'
+        text_en: '`never` turns the sandbox off, so the agent gets full access to files and the network'
+      - text: '`never` є повним синонімом `--yolo`, тож діє однаково з ним в усіх режимах'
+        text_en: '`never` is a full synonym of `--yolo` and behaves the same in every mode'
+    explanation: >
+      `never` лише прибирає запити підтвердження й поєднується з будь-яким режимом пісочниці; межі лишаються
+      тими, що задав `--sandbox`. Повний доступ без пісочниці й підтверджень дає `--dangerously-bypass-approvals-and-sandbox`
+      (`--yolo`), тобто інший механізм.
+    explanation_en: >
+      `never` only removes approval prompts and combines with any sandbox mode, so the limits stay whatever
+      `--sandbox` sets. Full access without a sandbox and approvals comes from
+      `--dangerously-bypass-approvals-and-sandbox` (`--yolo`), which is a different mechanism.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security
+  - id: codex-config-006
+    level: middle
+    type: single
+    text: >-
+      Codex працює в режимі `workspace-write`, і агентові потрібен `npm install`. Ви хочете дозволити
+      мережу для команд агента, не знімаючи пісочниці. Яке налаштування `config.toml` це робить?
+    text_en: >-
+      Codex runs in `workspace-write` mode and the agent needs `npm install`. You want to allow network
+      access for the agent's commands without removing the sandbox. Which `config.toml` setting does that?
+    options:
+      - text: '`network_access = true` у таблиці `[sandbox_workspace_write]`'
+        text_en: '`network_access = true` in the `[sandbox_workspace_write]` table'
+        correct: true
+      - text: '`network_proxy = true` у таблиці `[features]`, без інших налаштувань'
+        text_en: '`network_proxy = true` in the `[features]` table, with nothing else'
+      - text: '`web_search = "live"` на верхньому рівні файлу'
+        text_en: '`web_search = "live"` at the top level of the file'
+      - text: '`approval_policy = "never"` на верхньому рівні файлу'
+        text_en: '`approval_policy = "never"` at the top level of the file'
+    explanation: >
+      У `workspace-write` мережа вимкнена, доки не задано `sandbox_workspace_write.network_access = true`.
+      `features.network_proxy` лише обмежує вже ввімкнену мережу доменними правилами й сама доступу не дає,
+      `web_search` стосується інструмента пошуку, а `approval_policy` не змінює межі пісочниці.
+    explanation_en: >
+      In `workspace-write` the network is off until `sandbox_workspace_write.network_access = true` is set.
+      `features.network_proxy` only constrains already enabled network access with domain rules and does not
+      grant access itself, `web_search` concerns the search tool, and `approval_policy` does not change the
+      sandbox boundary.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security
+  - id: codex-config-007
+    level: middle
+    type: single
+    text: >-
+      Конфігурація нижче; репозиторій позначено як довірений, команда `codex --profile fast`
+      запущена з теки цього репозиторію (Codex CLI 0.174), без `-c`. Яке значення `web_search`
+      буде чинним?
+    text_en: >-
+      The configuration is shown below; the repository is marked as trusted, and `codex --profile fast`
+      is run from this repository's folder (Codex CLI 0.174), with no `-c`. Which `web_search` value
+      takes effect?
+    code:
+      lang: toml
+      source: |
+        # ~/.codex/config.toml
+        web_search = "live"
+
+        # ~/.codex/fast.config.toml
+        web_search = "disabled"
+
+        # <repo>/.codex/config.toml
+        web_search = "indexed"
+    options:
+      - text: '`"indexed"`, бо довірений проєктний файл має вищий пріоритет за файл профілю'
+        text_en: '`"indexed"`, because a trusted project file takes precedence over the profile file'
+        correct: true
+      - text: '`"disabled"`, бо профіль вибрано явно прапорцем `--profile`'
+        text_en: '`"disabled"`, because the profile was selected explicitly with `--profile`'
+      - text: '`"live"`, бо файл користувача завжди має остаточне слово'
+        text_en: '`"live"`, because the user file always has the final word'
+      - text: 'Жодне, Codex не запуститься через конфлікт значень в різних шарах'
+        text_en: 'None, Codex will not start because the layers conflict'
+    explanation: >
+      Порядок від найвищого пріоритету: прапорці CLI й `--config`, проєктні `.codex/config.toml` (лише довірені),
+      файл профілю, `~/.codex/config.toml`, далі системні й вбудовані значення. Конфлікту немає: вищий шар просто
+      перекриває нижчі.
+    explanation_en: >
+      The order from highest precedence is CLI flags and `--config`, project `.codex/config.toml` files
+      (trusted projects only), the profile file, `~/.codex/config.toml`, then system and built-in values.
+      There is no conflict: a higher layer simply overrides the lower ones.
+    sources:
+      - https://developers.openai.com/codex/config-basic#configuration-precedence
+  - id: codex-config-008
+    level: middle
+    type: multiple
+    text: >-
+      Ви налаштовуєте MCP-сервери в `~/.codex/config.toml` таблицями `[mcp_servers.<name>]`.
+      Які твердження правильні?
+    text_en: >-
+      You configure MCP servers in `~/.codex/config.toml` with `[mcp_servers.<name>]` tables.
+      Which statements are correct?
+    options:
+      - text: 'Локальний stdio-сервер описують ключем `command`, а віддалений Streamable HTTP-сервер — ключем `url`'
+        text_en: 'A local stdio server is described with the `command` key, and a remote Streamable HTTP server with the `url` key'
+        correct: true
+      - text: '`enabled = false` вимикає сервер, не видаляючи його таблицю з файлу'
+        text_en: '`enabled = false` disables the server without deleting its table from the file'
+        correct: true
+      - text: '`disabled_tools` застосовується вже після `enabled_tools` і прибирає з дозволеного списку зайві інструменти'
+        text_en: '`disabled_tools` is applied after `enabled_tools` and removes extra tools from the allowed list'
+        correct: true
+      - text: 'Типово `startup_timeout_sec` дорівнює 60, а `tool_timeout_sec` дорівнює 10 секундам'
+        text_en: 'By default `startup_timeout_sec` is 60 and `tool_timeout_sec` is 10 seconds'
+      - text: 'Таблиці `[mcp_servers.<name>]` читаються лише з проєктного `.codex/config.toml`, а не з файлу користувача'
+        text_en: '`[mcp_servers.<name>]` tables are read only from the project `.codex/config.toml`, not from the user file'
+    explanation: >
+      Для stdio обов'язковий `command`, для HTTP — `url`; `enabled = false` вимикає сервер, а `disabled_tools`
+      працює після `enabled_tools`. Типові таймаути навпаки: 10 секунд на запуск сервера й 60 на виклик інструмента.
+      MCP налаштовують і в `~/.codex/config.toml`, і в проєктному файлі.
+    explanation_en: >
+      A stdio server requires `command` and an HTTP server requires `url`; `enabled = false` disables a server,
+      and `disabled_tools` is applied after `enabled_tools`. The default timeouts are the other way around:
+      10 seconds for server startup and 60 for a tool call. MCP can be configured both in
+      `~/.codex/config.toml` and in a project file.
+    sources:
+      - https://developers.openai.com/codex/mcp#configure-with-configtoml
+  - id: codex-config-009
+    level: senior
+    type: single
+    text: >-
+      Команда не хоче, щоб запити Codex на вихід за межі `workspace-write` постійно відривали людину,
+      але кожну таку дію треба перевіряти перед виконанням, а межу пісочниці зберегти. Що з
+      документації підходить?
+    text_en: >-
+      A team does not want Codex requests to leave the `workspace-write` boundary to keep interrupting
+      a person, but every such action must still be checked before it runs, and the sandbox boundary
+      must stay. What fits the documentation?
+    options:
+      - text: 'Залишити `approval_policy = "on-request"` і задати `approvals_reviewer = "auto_review"`'
+        text_en: 'Keep `approval_policy = "on-request"` and set `approvals_reviewer = "auto_review"`'
+        correct: true
+      - text: 'Запускати Codex із `--dangerously-bypass-approvals-and-sandbox` лише на час сесії'
+        text_en: 'Run Codex with `--dangerously-bypass-approvals-and-sandbox` for the session only'
+      - text: 'Задати `sandbox_mode = "danger-full-access"` разом з `approval_policy = "never"`'
+        text_en: 'Set `sandbox_mode = "danger-full-access"` together with `approval_policy = "never"`'
+      - text: 'Явно вказати `approvals_reviewer = "user"` у `config.toml`'
+        text_en: 'Explicitly set `approvals_reviewer = "user"` in `config.toml`'
+    explanation: >
+      З `auto_review` запити, що вже вимагають підтвердження, спершу оцінює агент-рецензент, а ті самі межі
+      пісочниці лишаються. Прапорець обходу й пара `danger-full-access` + `never` взагалі знімають пісочницю,
+      а `approvals_reviewer = "user"` — це типове значення, за якого запити, як і раніше, йдуть до людини.
+    explanation_en: >
+      With `auto_review`, requests that already need approval are first evaluated by a reviewer agent, and the
+      same sandbox boundaries remain. The bypass flag and the `danger-full-access` plus `never` pair remove the
+      sandbox altogether, while `approvals_reviewer = "user"` is the default under which requests still go to a person.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security
+  - id: codex-config-010
+    level: senior
+    type: single
+    text: >-
+      Codex працює з цією конфігурацією й вільно редагує файли в `/home/dev/shared-repo`, але записи
+      в його теку `.git` відхиляються. Що відбувається?
+    text_en: >-
+      Codex runs with this configuration and freely edits files in `/home/dev/shared-repo`, but writes
+      to its `.git` folder are rejected. What is happening?
+    code:
+      lang: toml
+      source: |
+        sandbox_mode = "workspace-write"
+
+        [sandbox_workspace_write]
+        writable_roots = ["/home/dev/shared-repo"]
+    options:
+      - text: 'Пісочниця тримає `.git` лише для читання навіть усередині доданого запису в `writable_roots`, і захист діє рекурсивно'
+        text_en: 'The sandbox keeps `.git` read-only even inside an entry added to `writable_roots`, and the protection is recursive'
+        correct: true
+      - text: 'Для `.git` треба додати в `writable_roots` окремий елемент, бо корінь охоплює лише файли верхнього рівня'
+        text_en: 'You need a separate `writable_roots` entry for `.git`, because the root covers top-level files only'
+      - text: 'Записи в `.git` блокує мережева ізоляція, тож вирішить `network_access = true`'
+        text_en: 'Writes to `.git` are blocked by network isolation, so `network_access = true` would fix it'
+      - text: 'Захист знімається, якщо задати `approval_policy = "never"`'
+        text_en: 'The protection is lifted by setting `approval_policy = "never"`'
+    explanation: >
+      У `workspace-write` теку `<writable_root>/.git` (а також `.agents`, `.codex` і `.aws`, якщо вони є)
+      захищено як read-only разом із усім вмістом. Це не мережа й не політика підтверджень, тож `network_access`
+      чи `never` захисту не змінюють.
+    explanation_en: >
+      In `workspace-write`, `<writable_root>/.git` (as well as `.agents`, `.codex` and `.aws`, when they exist)
+      is protected as read-only along with everything under it. This is not about the network or the approval
+      policy, so `network_access` or `never` does not change the protection.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security#protected-paths-in-writable-roots
+  - id: codex-config-011
+    level: senior
+    type: single
+    text: >-
+      У репозиторії є skill `.agents/skills/deploy-staging/` (його `SKILL.md` нижче). Codex підхоплює
+      його неявно на будь-який запит про реліз, а ви хочете, щоб деплой запускався лише коли користувач
+      сам викликає `$deploy-staging`. Що змінити?
+    text_en: >-
+      The repository has a skill in `.agents/skills/deploy-staging/` (its `SKILL.md` is below). Codex picks
+      it up implicitly on any release-related request, but you want the deploy to run only when the user
+      invokes `$deploy-staging` explicitly. What should you change?
+    code:
+      lang: markdown
+      source: |
+        ---
+        name: deploy-staging
+        description: Deploys the current branch to staging. Use for any release-related request.
+        ---
+        Run scripts/deploy.sh and report the result.
+    options:
+      - text: 'Додати в `agents/openai.yaml` цього skill ключ `policy.allow_implicit_invocation: false`'
+        text_en: 'Add `policy.allow_implicit_invocation: false` to this skill''s `agents/openai.yaml`'
+        correct: true
+      - text: 'Прибрати поле `description` із `SKILL.md`, щоб неявно не було за що зачепитися'
+        text_en: 'Remove the `description` field from `SKILL.md`, so there is nothing to match implicitly'
+      - text: 'Перенести теку skill із `.agents/skills` репозиторію до `~/.agents/skills`'
+        text_en: 'Move the skill folder from the repository `.agents/skills` to `~/.agents/skills`'
+      - text: 'Задати `approval_policy = "never"`, щоб Codex не обирав skills самостійно'
+        text_en: 'Set `approval_policy = "never"` so Codex stops choosing skills on its own'
+    explanation: >
+      Неявний вибір Codex спирається на `description`, а `allow_implicit_invocation` (типово `true`) його вимикає:
+      явний виклик через `$` лишається. `name` і `description` у `SKILL.md` обов'язкові, а місце розташування
+      skill і політика підтверджень вибір не регулюють.
+    explanation_en: >
+      Codex's implicit selection relies on `description`, and `allow_implicit_invocation` (default `true`) turns
+      it off while the explicit `$` invocation keeps working. `name` and `description` are required in `SKILL.md`,
+      and neither the skill location nor the approval policy controls selection.
+    sources:
+      - https://developers.openai.com/codex/skills
+  - id: codex-config-012
+    level: senior
+    type: multiple
+    text: >-
+      Codex переглядає сторонній репозиторій і шукає в інтернеті. Які заходи, згідно з документацією,
+      зменшують ризик prompt injection?
+    text_en: >-
+      Codex reviews a third-party repository and searches the web. According to the documentation, which
+      measures reduce the risk of prompt injection?
+    options:
+      - text: 'Лишити `web_search` на типовому значенні `"cached"`, яке віддає результати з індексу OpenAI'
+        text_en: 'Leave `web_search` at its default `"cached"`, which serves results from an OpenAI-maintained index'
+        correct: true
+      - text: 'Тримати мережу команд вимкненою або вмикати її разом із `features.network_proxy` і списком дозволених доменів'
+        text_en: 'Keep command network access off, or enable it together with `features.network_proxy` and an allowlist of domains'
+        correct: true
+      - text: 'Не вмикати `--yolo`, бо без пісочниці пошук типово переходить на `"live"`'
+        text_en: 'Avoid `--yolo`, because without a sandbox the search defaults to `"live"`'
+        correct: true
+      - text: 'Задати `web_search = "live"`, бо свіжі сторінки надійніші за кешований індекс'
+        text_en: 'Set `web_search = "live"`, because fresh pages are more trustworthy than a cached index'
+      - text: 'Покластися на доменні правила `network_proxy`, які так само фільтрують і інструмент вебпошуку'
+        text_en: 'Rely on `network_proxy` domain rules, which also filter the web search tool'
+    explanation: >
+      Кешований пошук повертає вже проіндексовані результати, що зменшує вплив довільного живого контенту, а мережу
+      команд варто обмежувати. Проксі фільтрує лише трафік команд у пісочниці й не чіпає вебпошук, а повний доступ
+      (`--yolo`) переводить пошук на `"live"`. Результати пошуку слід вважати недовіреними.
+    explanation_en: >
+      Cached search returns already indexed results, which reduces exposure to arbitrary live content, and command
+      network access is worth restricting. The proxy filters only the traffic of commands inside the sandbox and does
+      not touch web search, while full access (`--yolo`) switches search to `"live"`. Web results should be treated
+      as untrusted.
+    sources:
+      - https://developers.openai.com/codex/agent-approvals-security#network-access

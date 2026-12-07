@@ -1,0 +1,330 @@
+id: codex-cli
+title: Codex CLI
+title_en: Codex CLI
+description: Інтерактивний режим, slash-команди, AGENTS.md, `codex exec`, відновлення сесій, IDE.
+description_en: Interactive mode, slash commands, AGENTS.md, `codex exec`, resuming sessions, IDE.
+icon: squareterminal
+questions:
+  - id: codex-cli-001
+    level: junior
+    type: single
+    text: >-
+      У домашній теці Codex лежить глобальний `AGENTS.md`, у корені репозиторію свій, а в
+      підтеці `services/api` ще один. Ви запускаєте Codex із `services/api`. Як вони поєднуються?
+    text_en: >-
+      The Codex home folder has a global `AGENTS.md`, the repository root has its own, and the
+      `services/api` subfolder has another one. You start Codex from `services/api`. How are they combined?
+    options:
+      - text: Усі три зливаються від глобального до найглибшого, а найближчий до поточної теки читається останнім
+        text_en: All three are merged from the global one down to the deepest, and the one closest to the current folder is read last
+        correct: true
+      - text: Береться лише `AGENTS.md` із поточної теки, а решту Codex ігнорує, щоб інструкції не суперечили
+        text_en: Only the `AGENTS.md` from the current folder is used, and Codex ignores the rest so instructions do not conflict
+      - text: Береться лише `AGENTS.md` із кореня репозиторію, бо Codex не заходить глибше за Git-корінь
+        text_en: Only the `AGENTS.md` from the repository root is used, because Codex does not look deeper than the Git root
+      - text: Глобальний файл повністю замінює файли проєкту, бо домашня тека має найвищий пріоритет
+        text_en: The global file fully replaces the project files, because the home folder has the highest priority
+    explanation: >
+      Codex читає глобальний файл, а потім іде від кореня проєкту до поточної теки й додає файли в цьому порядку. Найближчі до поточної теки інструкції стоять у підсумковому промпті пізніше, тому мають вагу над раніше доданими. Заміни одного файла іншим тут немає.
+    explanation_en: >
+      Codex reads the global file, then walks from the project root down to the current folder and adds files in that order. The instructions closest to the current folder come later in the combined prompt, so they take precedence over earlier ones. One file does not replace the others here.
+    sources:
+      - https://developers.openai.com/codex/guides/agents-md
+  - id: codex-cli-002
+    level: junior
+    type: single
+    text: >-
+      Ви відкрили Codex у репозиторії, де ще немає жодного `AGENTS.md`, і хочете швидко
+      отримати заготовку для постійних інструкцій. Яка slash-команда це робить?
+    text_en: >-
+      You opened Codex in a repository that has no `AGENTS.md` yet and want a starting draft
+      for persistent instructions. Which slash command does this?
+    options:
+      - text: '`/init`: створює заготовку `AGENTS.md` у поточній теці, яку ви потім редагуєте'
+        text_en: '`/init`: creates an `AGENTS.md` scaffold in the current folder that you then edit'
+        correct: true
+      - text: '`/status`: збирає з історії чату висновки й записує їх у `AGENTS.md` проєкту'
+        text_en: '`/status`: collects conclusions from the chat history and writes them into the project `AGENTS.md`'
+      - text: '`/compact`: стискає чат і зберігає стислий виклад як `AGENTS.md` для наступних сесій'
+        text_en: '`/compact`: condenses the chat and saves the summary as `AGENTS.md` for later sessions'
+      - text: '`/diff`: порівнює репозиторій із шаблоном і дописує відсутні правила в `AGENTS.md`'
+        text_en: '`/diff`: compares the repository with a template and appends the missing rules to `AGENTS.md`'
+    explanation: >
+      `/init` генерує заготовку `AGENTS.md` у теці, де ви її запустили, і її варто переглянути та підігнати під конвенції репозиторію. `/status` лише показує конфігурацію сесії, `/compact` стискає розмову, а `/diff` показує зміни Git.
+    explanation_en: >
+      `/init` generates an `AGENTS.md` scaffold in the folder where you ran it, and you should review it and adapt it to the repository conventions. `/status` only shows the session configuration, `/compact` condenses the conversation, and `/diff` shows Git changes.
+    sources:
+      - https://developers.openai.com/codex/cli/slash-commands
+  - id: codex-cli-003
+    level: junior
+    type: multiple
+    text: Які твердження про slash-команди інтерактивного Codex CLI правильні?
+    text_en: Which statements about slash commands in the interactive Codex CLI are correct?
+    options:
+      - text: '`/diff` показує Git-diff, зокрема файли, які Git ще не відстежує'
+        text_en: '`/diff` shows the Git diff, including files that Git does not track yet'
+        correct: true
+      - text: '`/status` показує конфігурацію сесії: активну політику підтверджень і залишок контексту'
+        text_en: '`/status` shows the session configuration: the active approval policy and the remaining context capacity'
+        correct: true
+      - text: '`/compact` замінює ранні ходи розмови стислим викладом, щоб звільнити місце в контексті'
+        text_en: '`/compact` replaces earlier turns of the conversation with a summary to free up context space'
+        correct: true
+      - text: '`/new` скидає всі зміни у файлах, які Codex зробив у поточній сесії, і починає з чистого дерева'
+        text_en: '`/new` discards all file changes Codex made in the current session and starts from a clean tree'
+      - text: '`/review` одразу вносить знайдені виправлення у файли робочого дерева без додаткового запиту'
+        text_en: '`/review` immediately applies the fixes it finds to the working tree files without a further request'
+    explanation: >
+      `/diff`, `/status` і `/compact` роблять саме те, що описано. `/new` лише починає новий чат і не відкочує файли, а `/review` лише повідомляє про знахідки й не змінює робоче дерево.
+    explanation_en: >
+      `/diff`, `/status` and `/compact` do exactly what is described. `/new` only starts a new chat and does not roll files back, while `/review` only reports findings and does not modify the working tree.
+    sources:
+      - https://developers.openai.com/codex/cli/slash-commands
+      - https://developers.openai.com/codex/cli/features
+  - id: codex-cli-004
+    level: junior
+    type: single
+    text: Що робить прапорець `-i` у цій команді?
+    text_en: What does the `-i` flag do in this command?
+    code:
+      lang: bash
+      source: |
+        codex -i error-screenshot.png "Why does this build step fail?"
+    options:
+      - text: Додає зображення до першого промпту, щоб Codex бачив скриншот помилки
+        text_en: Attaches the image to the first prompt so Codex can see the error screenshot
+        correct: true
+      - text: Вмикає інтерактивний режим, а файл `error-screenshot.png` лише читається як текстовий журнал
+        text_en: Turns on interactive mode, and `error-screenshot.png` is only read as a plain text log
+      - text: Додає теку зі скриншотом до записуваних тек пісочниці, як це робить `--add-dir`
+        text_en: Adds the screenshot folder to the sandbox writable folders, the way `--add-dir` does
+      - text: Ініціалізує `AGENTS.md` на основі скриншота й завершує запуск без виконання промпту
+        text_en: Initializes `AGENTS.md` from the screenshot and ends the run without executing the prompt
+    explanation: >
+      `-i` (`--image`) передає одне чи кілька зображень разом із першим промптом: скриншот помилки, схему чи макет. Права запису в пісочниці задає окремий `--add-dir`, а `-i` на них не впливає.
+    explanation_en: >
+      `-i` (`--image`) passes one or more images along with the first prompt: an error screenshot, a diagram or a design reference. Sandbox write access is set by the separate `--add-dir`, and `-i` does not affect it.
+    sources:
+      - https://developers.openai.com/codex/cli/features
+  - id: codex-cli-005
+    level: middle
+    type: single
+    text: >-
+      Скрипт запускає команду нижче в Codex CLI. Що потрапить у `summary.md`, а що
+      залишиться в терміналі?
+    text_en: >-
+      A script runs the command below in Codex CLI. What ends up in `summary.md`, and
+      what stays in the terminal?
+    code:
+      lang: bash
+      source: |
+        codex exec "summarize the repo structure" > summary.md
+    options:
+      - text: У файл піде лише фінальне повідомлення агента, а прогрес роботи піде в stderr, тобто в термінал
+        text_en: Only the agent's final message goes to the file, while progress goes to stderr, so it shows in the terminal
+        correct: true
+      - text: У файл піде весь потік подій у JSON Lines, а термінал покаже лише код виходу команди
+        text_en: The whole event stream in JSON Lines goes to the file, and the terminal shows only the command exit code
+      - text: У файл потрапить усе, зокрема прогрес і виклики інструментів, бо stdout збирає увесь вивід
+        text_en: Everything goes to the file, including progress and tool calls, because stdout collects all the output
+      - text: Файл лишиться порожнім, бо без `--json` `codex exec` нічого не пише в stdout
+        text_en: The file stays empty, because without `--json` `codex exec` writes nothing to stdout
+    explanation: >
+      Під час `codex exec` прогрес іде в stderr, а в stdout друкується лише фінальне повідомлення агента, тому перенаправлення `>` дає чистий результат. JSON Lines з'являється лише з `--json`.
+    explanation_en: >
+      While `codex exec` runs, progress is streamed to stderr and only the final agent message is printed to stdout, so the `>` redirect captures a clean result. JSON Lines appears only with `--json`.
+    sources:
+      - https://developers.openai.com/codex/noninteractive
+  - id: codex-cli-006
+    level: middle
+    type: multiple
+    text: Які твердження про `codex exec` у скриптах і CI правильні?
+    text_en: Which statements about `codex exec` in scripts and CI are correct?
+    options:
+      - text: З `--json` stdout стає потоком JSON Lines із подіями, як-от `turn.completed` чи `item.*`
+        text_en: With `--json`, stdout becomes a JSON Lines stream of events such as `turn.completed` or `item.*`
+        correct: true
+      - text: '`-o` (`--output-last-message`) записує фінальне повідомлення у файл і при цьому все одно друкує його в stdout'
+        text_en: '`-o` (`--output-last-message`) writes the final message to a file and still prints it to stdout'
+        correct: true
+      - text: '`--output-schema` просить, щоб фінальна відповідь відповідала заданій схемі JSON, для структурованих даних далі в пайплайні'
+        text_en: '`--output-schema` asks for the final response to conform to the given JSON Schema, for structured data later in the pipeline'
+        correct: true
+      - text: За замовчуванням `codex exec` працює в пісочниці `workspace-write`, тож редагує файли без додаткових прапорців
+        text_en: By default `codex exec` runs in the `workspace-write` sandbox, so it edits files without extra flags
+      - text: Із `-o` фінальне повідомлення йде лише у файл, а stdout лишається порожнім для наступної команди пайплайна
+        text_en: With `-o` the final message goes only to the file, and stdout stays empty for the next pipeline command
+    explanation: >
+      `--json`, `-o` та `--output-schema` описані саме так. За замовчуванням `codex exec` працює в пісочниці `read-only`, а редагування вмикається через `--sandbox workspace-write`. `-o` не відключає stdout.
+    explanation_en: >
+      `--json`, `-o` and `--output-schema` are described exactly this way. By default `codex exec` runs in a `read-only` sandbox, and editing is enabled with `--sandbox workspace-write`. `-o` does not silence stdout.
+    sources:
+      - https://developers.openai.com/codex/noninteractive
+  - id: codex-cli-007
+    level: middle
+    type: single
+    text: >-
+      Двоетапний скрипт: перший крок шукає у зміні гонки даних, другий має виправити саме
+      знайдені проблеми. Що запустити на другому кроці?
+    text_en: >-
+      A two-stage script: the first step looks for data races in the change, and the second must
+      fix exactly the problems that were found. What should run in the second step?
+    code:
+      lang: bash
+      source: |
+        codex exec "review the change for race conditions"
+    options:
+      - text: '`codex exec resume --last "fix the race conditions you found"`, що продовжує останню сесію'
+        text_en: '`codex exec resume --last "fix the race conditions you found"`, which continues the last session'
+        correct: true
+      - text: '`codex exec "fix the race conditions you found"`, бо кожен виклик автоматично успадковує попередній'
+        text_en: '`codex exec "fix the race conditions you found"`, because each call automatically inherits the previous one'
+      - text: '`codex exec --ephemeral "fix the race conditions you found"`, що зберігає контекст у пам''яті процесу'
+        text_en: '`codex exec --ephemeral "fix the race conditions you found"`, which keeps the context in process memory'
+      - text: '`codex exec --json "fix them"`, бо потік подій перенесе висновки першого кроку у другий'
+        text_en: '`codex exec --json "fix them"`, because the event stream carries the first step findings into the second'
+    explanation: >
+      Підкоманда `resume` із `--last` (або з ID сесії) продовжує попередній запуск, тож модель пам'ятає, що знайшла. Звичайний новий `codex exec` починає нову сесію, а `--ephemeral` навпаки не зберігає файли сесії на диск.
+    explanation_en: >
+      The `resume` subcommand with `--last` (or a session ID) continues the previous run, so the model remembers what it found. A plain new `codex exec` starts a fresh session, and `--ephemeral` on the contrary does not persist session files to disk.
+    sources:
+      - https://developers.openai.com/codex/noninteractive
+  - id: codex-cli-008
+    level: middle
+    type: single
+    text: >-
+      Ви додали MCP-сервер у `config.toml` і перевірили його в Codex CLI. Колега користується
+      тим самим обліковим записом у IDE-розширенні Codex на тій самій машині. Що з цим сервером в IDE?
+    text_en: >-
+      You added an MCP server to `config.toml` and tested it in Codex CLI. A colleague uses the
+      same account in the Codex IDE extension on the same machine. What happens with that server in the IDE?
+    options:
+      - text: Сервер доступний і там, бо конфігурація MCP живе в `config.toml`, спільному для CLI й IDE
+        text_en: The server is available there too, because MCP configuration lives in `config.toml`, shared by the CLI and the IDE
+        correct: true
+      - text: Сервер у IDE треба додати окремо, бо розширення тримає власний список серверів у налаштуваннях редактора
+        text_en: The server must be added separately in the IDE, because the extension keeps its own server list in the editor settings
+      - text: Сервер працює лише в CLI, а IDE-розширення вимагає перенести його опис у `AGENTS.md`
+        text_en: The server works only in the CLI, and the IDE extension requires moving its description into `AGENTS.md`
+      - text: Сервер з'явиться в IDE лише після `codex exec resume`, який синхронізує сесію між поверхнями
+        text_en: The server appears in the IDE only after `codex exec resume`, which syncs the session between surfaces
+    explanation: >
+      CLI, IDE-розширення й застосунок Codex ділять одну конфігурацію, а MCP-налаштування лежать у `config.toml`, тому діють на всіх поверхнях. `AGENTS.md` призначений для інструкцій моделі, а не для підключення серверів.
+    explanation_en: >
+      The CLI, the IDE extension and the Codex app share one configuration, and MCP settings live in `config.toml`, so they apply on every surface. `AGENTS.md` is for model instructions, not for connecting servers.
+    sources:
+      - https://developers.openai.com/codex/ide/settings
+  - id: codex-cli-009
+    level: senior
+    type: single
+    text: >-
+      У монорепозиторії кореневий `AGENTS.md` розрісся понад 32 КіБ, а правила
+      сервісу лежать у `services/api/AGENTS.md`. Codex запущено з `services/api`, але
+      модель ігнорує правила сервісу. Яка причина найімовірніша і що робити?
+    text_en: >-
+      In a monorepo the root `AGENTS.md` has grown beyond 32 KiB, and the service rules
+      are in `services/api/AGENTS.md`. Codex is started from `services/api`, but the model
+      ignores the service rules. What is the most likely cause and what should you do?
+    options:
+      - text: Ліміт `project_doc_max_bytes` вичерпано кореневим файлом, тож вкладений не додано. Скоротіть корінь або підніміть ліміт
+        text_en: The `project_doc_max_bytes` limit is used up by the root file, so the nested one is skipped. Trim the root or raise it
+        correct: true
+      - text: Вкладені `AGENTS.md` взагалі не читаються, тому правила сервісу треба перенести в кореневий файл
+        text_en: Nested `AGENTS.md` files are never read, so the service rules must be moved into the root file
+      - text: Кореневий файл завжди має пріоритет над вкладеним, тож правила сервісу можна задати лише в `config.toml`
+        text_en: The root file always takes priority over a nested one, so service rules can only be set in `config.toml`
+      - text: Codex читає лише перший `AGENTS.md`, який знайде, рухаючись від поточної теки вгору до домашньої
+        text_en: Codex reads only the first `AGENTS.md` it finds, moving up from the current folder to the home folder
+    explanation: >
+      Codex склеює файли від кореня вниз і припиняє додавати нові, щойно сукупний розмір досягає `project_doc_max_bytes` (типово 32 КіБ). Файл, найближчий до поточної теки, іде останнім і першим випадає, тому правила сервісу не потрапляють у промпт. Лікують це скороченням кореня, винесенням правил у вкладені файли або підняттям ліміту.
+    explanation_en: >
+      Codex concatenates files from the root down and stops adding more once the combined size reaches `project_doc_max_bytes` (32 KiB by default). The file closest to the current folder comes last and is the first to drop out, so the service rules never reach the prompt. The cure is trimming the root, moving rules into nested files, or raising the limit.
+    sources:
+      - https://developers.openai.com/codex/guides/agents-md
+  - id: codex-cli-010
+    level: senior
+    type: single
+    text: >-
+      У теці `services/api` лежать і `AGENTS.md`, і `AGENTS.override.md`. Що з цих двох
+      файлів Codex включить у промпт для цієї теки?
+    text_en: >-
+      The `services/api` folder contains both `AGENTS.md` and `AGENTS.override.md`. Which of
+      these two files will Codex include in the prompt for this folder?
+    options:
+      - text: Лише `AGENTS.override.md`, бо в кожній теці береться щонайбільше один файл і override перевіряється першим
+        text_en: Only `AGENTS.override.md`, because at most one file is taken per folder and the override is checked first
+        correct: true
+      - text: 'Обидва: спочатку `AGENTS.md`, а за ним `AGENTS.override.md`, який дописує свої правила в кінці'
+        text_en: 'Both: first `AGENTS.md`, followed by `AGENTS.override.md`, which appends its rules at the end'
+      - text: Лише `AGENTS.md`, а override-файл діє тільки в домашній теці Codex як глобальна заміна
+        text_en: Only `AGENTS.md`, while the override file works only in the Codex home folder as a global replacement
+      - text: 'Жоден: за наявності двох файлів Codex пропускає теку й іде до батьківської'
+        text_en: 'Neither: when two files exist, Codex skips the folder and goes on to the parent'
+    explanation: >
+      У кожній теці Codex перевіряє `AGENTS.override.md`, потім `AGENTS.md`, потім запасні імена з `project_doc_fallback_filenames` і додає найперший знайдений файл. Override діє не лише глобально, тож у цій теці `AGENTS.md` пропущено, а батьківські теки обробляються як завжди.
+    explanation_en: >
+      In each folder Codex checks `AGENTS.override.md`, then `AGENTS.md`, then the fallback names from `project_doc_fallback_filenames`, and includes only the first file it finds. The override is not limited to the global level, so `AGENTS.md` is skipped in this folder, while parent folders are processed as usual.
+    sources:
+      - https://developers.openai.com/codex/guides/agents-md
+  - id: codex-cli-011
+    level: senior
+    type: single
+    text: >-
+      Команда додає до CI-завдання GitHub Actions крок із Codex. Конфігурація нижче працює,
+      але рев'юер каже, що вона небезпечна. У чому ризик і як його прибрати?
+    text_en: >-
+      A team adds a Codex step to a GitHub Actions job. The configuration below works, but a
+      reviewer says it is unsafe. What is the risk and how do you remove it?
+    code:
+      lang: yaml
+      source: |
+        jobs:
+          triage:
+            runs-on: ubuntu-latest
+            env:
+              CODEX_API_KEY: ${{ secrets.CODEX_API_KEY }}
+            steps:
+              - uses: actions/checkout@v4
+              - run: npm test
+              - run: codex exec --json "triage open bug reports"
+    options:
+      - text: Ключ видно всьому коду в завданні, зокрема тестам і скриптам залежностей. Задайте його лише для кроку з Codex
+        text_en: The key is visible to all code in the job, including tests and dependency scripts. Set it only for the Codex step
+        correct: true
+      - text: Змінну `CODEX_API_KEY` Codex ігнорує в CI, тож замість неї треба зберегти `auth.json` у репозиторії
+        text_en: Codex ignores `CODEX_API_KEY` in CI, so you must commit `auth.json` to the repository instead
+      - text: Ризик лише в прапорці `--json`, бо потік подій друкує значення секретів у лог без маскування
+        text_en: The risk is only the `--json` flag, because the event stream prints secret values to the log without masking
+      - text: Ключ слід передавати як аргумент командного рядка, бо змінні середовища завжди читає будь-який підпроцес
+        text_en: The key should be passed as a command-line argument, because any subprocess can always read environment variables
+    explanation: >
+      Змінна на рівні завдання потрапляє в оточення кожного кроку, тож `npm test`, скрипти життєвого циклу залежностей чи скомпрометована дія можуть її прочитати. Документація радить не ставити ключ на рівні завдання там, де виконується код із репозиторію, а передавати його лише на запуск Codex. Файл `auth.json` не комітять, бо він містить токени доступу.
+    explanation_en: >
+      A job-level variable ends up in the environment of every step, so `npm test`, dependency lifecycle scripts or a compromised action can read it. The documentation advises not setting the key at job level where repository code runs, and passing it only to the Codex invocation. The `auth.json` file must not be committed, since it holds access tokens.
+    sources:
+      - https://developers.openai.com/codex/noninteractive
+  - id: codex-cli-012
+    level: senior
+    type: multiple
+    text: Які твердження про безпечний запуск `codex exec` в автоматизації правильні?
+    text_en: Which statements about running `codex exec` safely in automation are correct?
+    options:
+      - text: Для редагування досить `--sandbox workspace-write`, а `danger-full-access` лишають для ізольованого раннера
+        text_en: '`--sandbox workspace-write` is enough for editing, and `danger-full-access` is kept for an isolated runner'
+        correct: true
+      - text: Codex вимагає Git-репозиторій, а `--skip-git-repo-check` вимикає цю перевірку лише в безпечному середовищі
+        text_en: Codex requires running inside a Git repository, and `--skip-git-repo-check` turns this check off only in a justifiably safe environment
+        correct: true
+      - text: Локальний `exec` завантажує проєктний конфіг і MCP-сервери лише для довірених проєктів, навіть у пісочниці із записом
+        text_en: A local `exec` loads project config and MCP servers only for trusted projects, even in a writable sandbox
+        correct: true
+      - text: Прапорець `--full-auto` лишається рекомендованим способом дозволити скриптам редагувати файли без жодних підтверджень
+        text_en: The `--full-auto` flag remains the recommended way to let scripts edit files without any approval prompts
+      - text: Проєктні MCP-сервери завжди запускаються всередині пісочниці, тож довіра до самого проєкту для них не має значення
+        text_en: Project MCP servers always run inside the sandbox, so trusting the project itself does not matter for them
+    explanation: >
+      Мінімальні права, перевірка Git і довіра до проєкту описані саме так. `--full-auto` більше не підтримується, а замість нього скрипти мають використовувати `--sandbox workspace-write`. Проєктні MCP-сервери можуть виконувати команди поза пісочницею, тому їх завантажують лише для довірених проєктів.
+    explanation_en: >
+      Least privilege, the Git check and project trust are described exactly this way. `--full-auto` is no longer supported, and scripts should use `--sandbox workspace-write` instead. Project MCP servers can run commands outside the sandbox, which is why they load only for trusted projects.
+    sources:
+      - https://developers.openai.com/codex/noninteractive
