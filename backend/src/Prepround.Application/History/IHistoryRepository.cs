@@ -22,14 +22,17 @@ public interface IHistoryRepository
     /// <summary>
     /// In one transaction that holds the user's row, so uploads of one user never interleave: adds the results whose
     /// device id the user does not have yet (the others stay as they are), drops the oldest by <c>FinishedAt</c> beyond
-    /// <paramref name="maxResults"/>, and marks <paramref name="seenQuestionIds"/> seen while the user has fewer than
-    /// <paramref name="maxSeen"/>.
+    /// <paramref name="maxResults"/>, and marks the shown questions of every added result seen while the user has fewer
+    /// than <paramref name="maxSeen"/>. Added results go oldest first; a topic of which a result shows a question the
+    /// user has seen already starts a new round: its seen questions are dropped before that result's are added
+    /// (spec 3.5).
     /// </summary>
+    /// <param name="shown">The questions of each result by its device id; a result missing here marks nothing seen.</param>
     /// <returns><see cref="HistoryWriteStatus.AccountNotFound"/> when the user is gone; otherwise how many results were added.</returns>
     Task<HistoryWrite> AddResultsAsync(
         Guid userId,
         IReadOnlyList<TestResult> results,
-        IReadOnlyCollection<string> seenQuestionIds,
+        IReadOnlyDictionary<long, IReadOnlyList<ShownQuestion>> shown,
         int maxResults,
         int maxSeen,
         CancellationToken cancellationToken);
@@ -57,6 +60,9 @@ public sealed record StoredResultSummary(
     int Percent,
     long ElapsedMs,
     string Topics);
+
+/// <summary>A question of a saved test with its topic from the database.</summary>
+public sealed record ShownQuestion(string QuestionId, string TopicId);
 
 /// <param name="Options">In file order: the index is the key.</param>
 public sealed record GradingQuestion(string Id, string TopicId, IReadOnlyList<QuestionOption> Options);

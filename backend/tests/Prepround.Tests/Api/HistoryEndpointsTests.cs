@@ -75,10 +75,11 @@ public class HistoryEndpointsTests(PostgresFixture postgres)
         Assert.Equal(entry.ToJsonString(), (await api.OkAsync(HttpMethod.Get, $"{Results}/1001?lang=en", token)).ToJsonString());
         Assert.Equal(list.ToJsonString(), (await api.OkAsync(HttpMethod.Get, $"{Results}?lang=uk", token)).ToJsonString());
 
-        // The questions of the results are seen now, and the export carries both.
+        // The questions of the results are seen now, and the export carries both. 1002 repeats two questions of the
+        // first topic, so that topic starts a new round with them (spec 3.5); the second topic keeps all of 1001.
         var export = await api.OkAsync(HttpMethod.Get, "/api/me/export", token);
         Assert.Equal(2, export["results"]!.AsArray().Count);
-        Assert.Equal(picked.Select(question => question.Id).Order(StringComparer.Ordinal),
+        Assert.Equal(picked.Take(2).Concat(picked.Skip(3)).Select(question => question.Id).Order(StringComparer.Ordinal),
             export["seenQuestionIds"]!.AsArray().Select(id => id!.GetValue<string>()));
     }
 
@@ -475,6 +476,33 @@ public class HistoryEndpointsTests(PostgresFixture postgres)
     internal sealed record Q(string Id, string TopicId, string LevelId, bool IsActive, IReadOnlyList<QuestionOption> Options)
     {
         public int Count => Options.Count;
+    }
+
+    [Fact]
+    public async Task A_result_with_a_seen_question_starts_a_new_round_of_its_topic_only_and_a_repeat_changes_nothing()
+    {
+        var (db, questions) = await SeededAsync();
+        await using var api = new AccountTestApi(db);
+        var token = await api.SignInAsync("sub-1");
+        var picked = TwoTopics(questions, 3, 2);
+        var (a0, a1, a2, b0, b1) = (picked[0], picked[1], picked[2], picked[3], picked[4]);
+        List<(Q, int[])> Answered(params Q[] shown) => shown.Select(question => (question, Right(question))).ToList();
+        async Task<string[]> SeenAsync() =>
+            (await api.OkAsync(HttpMethod.Get, "/api/me/export", token))["seenQuestionIds"]!.AsArray()
+            .Select(id => id!.GetValue<string>()).ToArray();
+        string[] Sorted(params Q[] seen) => seen.Select(question => question.Id).Order(StringComparer.Ordinal).ToArray();
+
+        // Listed newest first: the older result still counts first, so a1 is seen when the newer one comes.
+        await api.OkAsync(HttpMethod.Post, Results, token, Batch(
+            Entry(2, Start.AddMinutes(-1), Answered(a1, a2, b1)),
+            Entry(1, Start.AddMinutes(-5), Answered(a0, a1, b0))));
+
+        // Topic A ran out of unseen questions (a1 again), so its round starts over with the newer test; B just grows.
+        Assert.Equal(Sorted(a1, a2, b0, b1), await SeenAsync());
+
+        // A retry of a saved result is skipped and does not start a round again.
+        await api.OkAsync(HttpMethod.Post, Results, token, Batch(Entry(1, Start.AddMinutes(-5), Answered(a0, a1, b0))));
+        Assert.Equal(Sorted(a1, a2, b0, b1), await SeenAsync());
     }
 
     private async Task<(string Db, IReadOnlyList<Q> Questions)> SeededAsync()

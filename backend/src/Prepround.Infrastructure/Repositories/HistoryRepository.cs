@@ -61,7 +61,7 @@ public sealed class HistoryRepository : IHistoryRepository
     public async Task<HistoryWrite> AddResultsAsync(
         Guid userId,
         IReadOnlyList<TestResult> results,
-        IReadOnlyCollection<string> seenQuestionIds,
+        IReadOnlyDictionary<long, IReadOnlyList<ShownQuestion>> shown,
         int maxResults,
         int maxSeen,
         CancellationToken cancellationToken)
@@ -98,10 +98,14 @@ public sealed class HistoryRepository : IHistoryRepository
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
-        // Past the limit the questions are not marked seen rather than failing the upload of a finished test.
-        var unseen = await GetUnseenAsync(userId, seenQuestionIds, cancellationToken);
-        var room = maxSeen - await CountSeenAsync(userId, cancellationToken);
-        await InsertSeenAsync(userId, unseen.Take(Math.Max(room, 0)).ToArray(), cancellationToken);
+        // Only the added results: a repeated upload must not start a round over again.
+        foreach (var result in added.OrderBy(result => result.FinishedAt).ThenBy(result => result.ClientId))
+        {
+            if (shown.TryGetValue(result.ClientId, out var questions))
+            {
+                await MarkSeenAsync(userId, questions, maxSeen, cancellationToken);
+            }
+        }
 
         await transaction.CommitAsync(cancellationToken);
         return new HistoryWrite(HistoryWriteStatus.Done, added.Count);
@@ -145,6 +149,38 @@ public sealed class HistoryRepository : IHistoryRepository
             .SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM "Users" WHERE "Id" = {userId} FOR UPDATE""")
             .ToListAsync(cancellationToken);
         return locked.Count > 0;
+    }
+
+    /// <summary>
+    /// The server picks a seen question only when the topic has no unseen ones left (spec 5.2), so a seen question in
+    /// the test means the round of its topic is over: the topic's seen questions go, and this test's start the next
+    /// round. Past the limit the questions are not marked seen rather than failing the upload of a finished test.
+    /// </summary>
+    private async Task MarkSeenAsync(
+        Guid userId, IReadOnlyList<ShownQuestion> questions, int maxSeen, CancellationToken cancellationToken)
+    {
+        var ids = questions.Select(question => question.QuestionId).ToList();
+        var unseen = await GetUnseenAsync(userId, ids, cancellationToken);
+        var unseenSet = unseen.ToHashSet(StringComparer.Ordinal);
+        var finished = questions.Where(question => !unseenSet.Contains(question.QuestionId))
+            .Select(question => question.TopicId)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (finished.Length > 0)
+        {
+            // Every question of the topic, active or not: a deactivated one may still be among the seen.
+            var topicQuestionIds = _context.Questions
+                .Where(question => finished.Contains(question.TopicId))
+                .Select(question => question.Id);
+            await _context.UserSeenQuestions
+                .Where(seen => seen.UserId == userId && topicQuestionIds.Contains(seen.QuestionId))
+                .ExecuteDeleteAsync(cancellationToken);
+            unseen = await GetUnseenAsync(userId, ids, cancellationToken);
+        }
+
+        var room = maxSeen - await CountSeenAsync(userId, cancellationToken);
+        await InsertSeenAsync(userId, unseen.Take(Math.Max(room, 0)).ToArray(), cancellationToken);
     }
 
     /// <summary>The ids the user has not seen yet, in the order given.</summary>

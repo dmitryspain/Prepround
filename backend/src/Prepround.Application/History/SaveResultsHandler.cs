@@ -9,7 +9,7 @@ namespace Prepround.Application.History;
 /// <summary>
 /// Validates the whole batch first (ADR 007, section 6), stopping at the first violation, so a bad result saves nothing
 /// of the batch. Then grades every result from the options in the database (spec 3.3) and stores it with its
-/// questions marked seen.
+/// questions marked seen, starting a new round of a topic whose unseen questions ran out (spec 3.5).
 /// </summary>
 public sealed class SaveResultsHandler : ICommandHandler<SaveResultsCommand, UploadResponse>
 {
@@ -69,10 +69,14 @@ public sealed class SaveResultsHandler : ICommandHandler<SaveResultsCommand, Upl
             rows.Add(row.Value);
         }
 
-        var seen = valid.SelectMany(result => result.Answers).Select(answer => answer.QuestionId)
-            .Distinct(StringComparer.Ordinal).ToList();
+        // Every answer's question exists: grading above failed otherwise.
+        var shown = valid.ToDictionary(
+            result => result.Id,
+            IReadOnlyList<ShownQuestion> (result) => result.Answers
+                .Select(answer => new ShownQuestion(answer.QuestionId, questions[answer.QuestionId].TopicId))
+                .ToList());
         var write = await _repository.AddResultsAsync(
-            command.UserId, rows, seen, HistoryLimits.MaxResultsPerUser, HistoryLimits.MaxSeenPerUser, cancellationToken);
+            command.UserId, rows, shown, HistoryLimits.MaxResultsPerUser, HistoryLimits.MaxSeenPerUser, cancellationToken);
 
         return write.Status == HistoryWriteStatus.Done
             ? new UploadResponse(write.Added, rows.Count - write.Added)
