@@ -5,7 +5,10 @@
 > Статус `deferred` означає, що власник відклав картку. Такі картки в «Готовність карток» не потрапляють.
 > **Два репозиторії (рішення 003):** «Область» `backend` і `content` — це `Prepround` (`/Users/dmitryspain/RiderProjects/Prepround`), `frontend` — це `PreproundWeb` (`/Users/dmitryspain/RiderProjects/PreproundWeb`). Шляхи в картці відносно кореня свого репо. Якщо картка зачіпає обидва, шляхи мають префікс `Prepround/` або `PreproundWeb/`.
 
-## Готовність карток (2026-12-04, етап 9 «Пропозиції питань», ADR 009 accepted)
+## Готовність карток (2026-12-07, етап 10 «AI: Claude»; етап 9 чекає власника)
+
+- **Наступне (етап 10, план 2026-12-07):** PRP-082 (coder, іконки) і **PRP-081** (хвиля: 3 автори `sonnet` паралельно — claude-api, claude-code, mcp; спершу головна сесія дописує бриф, п. 1) → content-lint → tester `sonnet` → `field.yaml`, імпорт. Картки — розділ «Етап 10».
+- **Етап 9 чекає власника:** PRP-079 крок 5 (наскрізна перевірка листів) — «пізніше» (власник 2026-12-07); потім крок 6 (`suggestionsEnabled: true`) і 7.
 
 - **Готово для coder зараз (по порядку):** ~~PRP-076~~, ~~PRP-077~~, ~~PRP-078~~ (done 2026-12-06/07) — coder-черга етапу 9 порожня; лишилось PRP-079. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
 - **Головна сесія робить зараз (паралельно, делеговано 2026-12-06):** PRP-072, частина A (Resend, DNS, свій `sub`, ключ адміна).
@@ -1654,6 +1657,90 @@
 - **Для tester:** не стосується (smoke — головна сесія).
 - **Контракт API:** без змін
 - **Поза скоупом:** перша контентна партія зі схвалених (окрема контентна картка, коли накопичаться).
+
+## Етап 10 · AI: Claude (рішення власника 2026-12-07)
+
+> Порядок: PRP-082 (іконка, coder) ∥ PRP-081 (контент, 3 автори паралельно) → tester (одна група з 3 тем) → головна сесія: `field.yaml`, зняття `draft`, прод-імпорт. PRP-079 крок 5 (перевірка листів власником) — паралельно, коли власник скаже.
+> Рішення власника 2026-12-07: «тести на знання Claude (потім для інших AI)». Готової бази питань немає й копіювати не можна: питання сертифікацій і практичних тестів захищені авторським правом (а іспитові — конфіденційні), тож пишемо своїми словами за офіційною документацією (ADR 004), як для решти тем.
+
+### PRP-081 · Напрям AI, стек Claude: 3 теми × 12 питань (claude-api, claude-code, mcp)
+- **Статус:** todo
+- **Виконавець:** content-author (одна тема на запуск, `model: sonnet`), tester (`sonnet`, одна група), головна сесія (`field.yaml`, бриф, зняття `draft`, імпорт)
+- **Пріоритет:** P1
+- **Область:** content (тести backend править tester, якщо `ImportCommandTests` рахують каталог)
+- **Залежить від:** —; PRP-082 має бути в проді до прод-імпорту. Знімок `--base` — `content/` до початку хвилі.
+- **Навіщо:** люди готуються до співбесід і сертифікацій з AI-інструментів; Claude — перший стек нового напряму, за ним — інші AI.
+- **Обсяг:** 3 нові файли × 12 питань (4/4/4) uk+en, **+36**, тем 66 → 69, стеків 27 → 28, напрямів 3 → 4.
+
+- **Що зробити:**
+  1. **Головна сесія до хвилі** — у `pm/content-brief.md`: у «Версії» рядок **AI** (нижче, п. 3) і підрозділ «Швидкозмінні факти AI» (п. 4); у «Джерела» — URL з п. 5.
+  2. **Автор створює** `content/it/topics/<тема>.yaml`: шапка з таблиці, `draft: true` після `icon`, id `<тема>-001`…`-012`. Знімає `draft` лише головна сесія.
+
+     | id | title = title_en | description | description_en | icon |
+     |---|---|---|---|---|
+     | `claude-api` | Claude API | Messages API, tool use, кешування промптів, стримінг, Batch, мислення, помилки. | Messages API, tool use, prompt caching, streaming, Batch, thinking, errors. | `sparkles` |
+     | `claude-code` | Claude Code | CLAUDE.md, налаштування й дозволи, hooks, субагенти, skills, MCP, неінтерактивний режим. | CLAUDE.md, settings and permissions, hooks, subagents, skills, MCP, headless mode. | `squareterminal` |
+     | `mcp` | Model Context Protocol | Примітиви сервера й клієнта, життєвий цикл, транспорти, авторизація, безпека. | Server and client primitives, lifecycle, transports, authorization, security. | `plug` |
+
+  3. **Версії (перевірено 2026-12-07):** Claude API — документація `platform.claude.com/docs/en/…` на дату хвилі; Claude Code — `code.claude.com/docs/en/…` на дату хвилі; MCP — специфікація **2026-07-28** (`/specification/latest` туди переадресовує). Версію в умові — лише коли від неї залежить відповідь. Beta / preview / research preview у правильну відповідь не беремо.
+  4. **Швидкозмінні факти — не питаємо** (головне правило теми; tester перевіряє кожне питання): ID і назви конкретних моделей, «найновіша / найсильніша модель», ціни й знижки у відсотках, rate limits і квоти, розміри контекстного вікна та `max_tokens` конкретних моделей, назви beta-заголовків, мінімальні довжини для кешу за моделями, тарифи й плани claude.ai. Числа — лише ті, що є частиною контракту API й не залежать від моделі (наприклад, що `tool_result` іде в повідомленні `user`), і з джерелом. Питаємо поведінку, контракт і рішення: «що станеться», «що виправити», «що обрати й чому».
+  5. **Джерела (`sources`)**: `platform.claude.com/docs/en/…` (старий `docs.claude.com` переадресовує — не використовувати) · `code.claude.com/docs/en/…` · `modelcontextprotocol.io/specification/2026-07-28/…` (не `latest`: сторінка має відповідати версії). **Не джерело:** гайди й питання сертифікацій чи курсів, сторонні блоги, відповідь AI. Назв сертифікацій, слів «офіційний», «сертифікаційний» у текстах немає.
+  6. **Баланс:** `level` 4/4/4, `multiple` 3–4 на тему, `code` ≥ 4 на тему: claude-api — JSON запиту/відповіді Messages API (`lang: json`); claude-code — `settings.json`, конфіг hooks, фрагмент `CLAUDE.md`, команда CLI (`json` / `markdown` / `bash`); mcp — повідомлення JSON-RPC (`json`). Код клієнтських SDK не пишемо — лише сирі JSON/HTTP.
+  7. **Підтеми** (на рівні 4; одна концепція — одне питання):
+     - **claude-api** — **J:** ролі й чергування `user`/`assistant`, `system` окремим параметром, `stop_reason` (`end_turn`, `max_tokens`, `tool_use`, `stop_sequence`), stateless API (історію шле клієнт), prefill відповіді асистента. **M:** цикл tool use (`tool_use` → `tool_result` з тим самим `tool_use_id` у `user`), `tool_choice` (`auto`/`any`/`tool`/`none`), `cache_control` і порядок префікса (tools → system → messages; зміна раніше інвалідовує далі), стримінг: послідовність подій і де береться `stop_reason`, `input_schema`/опис інструмента як підказка моделі. **S:** паралельні виклики інструментів і всі `tool_result` в одному повідомленні, Message Batches (асинхронно, результати не по порядку → `custom_id`), extended thinking (блоки думок і передача їх назад з tool use), `429` проти `529`/overloaded і повтори з backoff, кешування й розташування точок `cache_control` для багатоходової розмови.
+     - **claude-code** — **J:** що таке `CLAUDE.md` і де лежать його рівні (користувач / проєкт / локальний), `/clear` проти `/compact`, режим плану, `-p` (неінтерактивний запуск), `!`-префікс. **M:** області `settings.json` і пріоритет (managed → CLI → local → project → user), правила `permissions` (`allow`/`ask`/`deny`, синтаксис `Bash(npm run test:*)`, `deny` перемагає), режими дозволів, MCP-сервери: області (`local`/`project`/`user`) і `.mcp.json`, власні slash-команди / skills (де лежать, як викликаються). **S:** події hooks (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop`, `SessionStart`) і що блокує дію (код виходу 2 / JSON-рішення), `matcher`, субагенти (окремий контекст, свої інструменти, файл визначення), skills: поступове завантаження (опис → тіло), безпека: чому hooks виконуються з правами користувача і що з цього випливає.
+     - **mcp** — **J:** роль host / client / server, три примітиви сервера (tools — модель, resources — застосунок, prompts — користувач), JSON-RPC 2.0 як формат, транспорт stdio (stdout лише для протоколу, логи — в stderr). **M:** життєвий цикл (`initialize` → відповідь з capabilities → `notifications/initialized`), узгодження capabilities і версії протоколу, Streamable HTTP (один endpoint, POST + опційно SSE, `Mcp-Session-Id`), `tools/list` і `notifications/tools/list_changed`, `isError` у результаті інструмента проти помилки JSON-RPC. **S:** клієнтські можливості (sampling, roots, elicitation — хто кого просить і навіщо), авторизація для HTTP (OAuth, сервер — resource server, audience токена; заборона token passthrough), анотації інструментів — лише підказки, не довіряти від недовіреного сервера, prompt injection через результати інструментів / confused deputy і людина в циклі.
+  8. **Межі тем:** MCP у Claude Code (області, `.mcp.json`, команди `claude mcp`) — лише в `claude-code`; протокол — лише в `mcp`. Tool use в API — `claude-api`; MCP-інструменти — `mcp`. Наш продукт, процес і ці агенти — не тема.
+  9. **Запуск:** коду не запускаємо (ключа API в агентів немає й не буде); перевірка — за джерелом точковою звіркою (бриф, «Джерела»). Автор цитує у звіті одне речення джерела на кожне `correct`. `claude --help` / `claude --version` локально — дозволено для назв прапорців; сесій Claude Code автор не запускає.
+  10. **Порядок:** 3 автори одночасно (claude-api, claude-code, mcp). Звіт — `reports/PRP-081-<тема>-author.md`. Після трьох — `content-lint <тема> --urls`, далі один tester (`sonnet`) на групу: фактчек кожного `correct` за `sources` + п. 4 (швидкозмінні факти) + п. 5 (без назв сертифікацій). Звіт — `reports/PRP-081-tester.md`.
+  11. **Завершення (головна сесія, після PASS усіх 3 тем; раніше `field.yaml` не чіпати):**
+      - зняти `draft: true` у 3 файлах;
+      - `field.yaml` — новий напрям після `devops`:
+        ```yaml
+          - id: ai
+            title: AI
+            title_en: AI
+            stacks:
+              - id: claude
+                title: Claude
+                icon: sparkles
+                symbol: Cl
+                topics: [claude-api, claude-code, mcp]
+        ```
+        Окремого стеку `mcp` поки немає (12 питань, з одним рівнем 4 < мінімуму 10); з'явиться, коли MCP стане спільною темою кількох AI-стеків.
+      - `validate` → `import --include-drafts` (dev) → `dotnet test` з `backend/` (оновити очікувані лічильники, якщо тести їх рахують) → коміт → прод-імпорт без `--include-drafts` (PRP-082 уже в проді) → smoke `curl` каталогу uk/en: напрям `ai`, стек `claude`, 36 питань.
+      - Chrome 1440×800: четвертий напрям видно, головна без прокрутки (PRP-040) — якщо ні, хвіст P2 у «Ідеї»; 390×844 — без горизонтальної прокрутки.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] 3 файли × 12 питань, 4/4/4, uk+en; `validate` → `0`; `content-lint claude-api claude-code mcp --urls` без `✗`
+  - [ ] кожен `sources` — з доменів п. 5; MCP — з `/2026-07-28/`
+  - [ ] `grep -niE 'claude-(opus|sonnet|haiku|fable)-|\$[0-9]|сертиф|certif|official|офіційн' content/it/topics/{claude-api,claude-code,mcp}.yaml` → порожньо (або кожне входження пояснено у звіті tester)
+  - [ ] tester PASS за фактчеком; `dotnet test` → `failed: 0`
+  - [ ] у проді: `/api/catalog?lang=en` містить напрям `ai` зі стеком `claude`; тест на 20 питань зі стеку стартує
+- **Для tester:** окремо підтверди п. 4 для кожного питання (рядок у звіті «швидкозмінних фактів немає / є в …»).
+- **Контракт API:** без змін
+- **Поза скоупом:** інші AI-стеки (OpenAI, Gemini, …), окремий стек `mcp`, prompt engineering окремою темою, логотипи брендів Anthropic/Claude (беремо нейтральні піктограми Lucide, щоб не створювати враження офіційного тесту).
+
+### PRP-082 · Фронт: три піктограми для напряму AI
+- **Статус:** todo
+- **Виконавець:** coder (tester — пропорційно: лише критерії нижче)
+- **Пріоритет:** P1
+- **Область:** frontend
+- **Платформа:** web
+- **Залежить від:** —; має бути в проді до прод-імпорту PRP-081
+- **Навіщо:** клітинка стеку й теми беруть `public/tech/<icon>.svg`; без файлу логотип порожній.
+- **Що зробити** (`PreproundWeb/public/tech/`):
+  1. `sparkles.svg`, `squareterminal.svg`, `plug.svg` — з Lucide 1.83.0 (ISC; `https://unpkg.com/lucide-static@1.83.0/icons/<name>.svg`, де `<name>` — `sparkles`, `square-terminal`, `plug`; у нас файл без дефіса, бо slug — `^[a-z0-9]+$`). Без `style` і кольорових `fill`, за зразком `boxes.svg` / `orbit.svg`. Якщо якоїсь назви в 1.83.0 немає — найближча за змістом з Lucide 1.83.0, назву повідомити головній сесії (вона виправить таблицю PRP-081).
+  2. `README.md`: додати три піктограми до переліку Lucide.
+  Код `src` не змінюється.
+- **Дозволені пакети:** нових немає
+- **Критерії приймання:**
+  - [ ] 3 файли є, `xmllint --noout` → `0`; `grep -lE 'style=|fill="#'` по них — порожньо; `viewBox="0 0 24 24"`
+  - [ ] `git diff --stat` — лише `public/tech/`
+  - [ ] `npx ng test --watch=false && npm run build` → `0`; файли є в `dist/web/browser/tech/`
+- **Для tester:** не потрібен — головна сесія перевіряє критерії командами (як PRP-060).
+- **Контракт API:** без змін
+- **Поза скоупом:** зміни `src`, бренд-логотипи.
 
 ## Етапи 7–8 — закрито 2026-12-04
 
