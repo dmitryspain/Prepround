@@ -72,6 +72,7 @@
 - **Пріоритет:** офіційна документація продукту → специфікація (ECMA-262, RFC, PEP) → офіційний блог розробників продукту. Для тем без продукту — Azure Architecture Center, .NET Architecture Guides і першоджерело автора концепції (martinfowler.com, microservices.io), але лише як факт.
 - **Не є джерелом:** Stack Overflow, Medium, особисті блоги, відповідь AI.
 - **URL:** learn.microsoft.com — з `/en-us/`; PostgreSQL — `/docs/18/`, а не `/docs/current/`; Prisma — `prisma.io/docs/orm/v7/…`, бо без `/v7/` сторінки вже описують наступну версію (Prisma Next); Laravel — `laravel.com/docs/13.x/…`. Сторінка має підтверджувати саме правильну відповідь.
+- **AI (PRP-081):** Claude API — `platform.claude.com/docs/en/…` (старий `docs.claude.com` переадресовує — не використовуй); Claude Code — `code.claude.com/docs/en/…`; MCP — `modelcontextprotocol.io/specification/2026-07-28/…` (не `latest`: сторінка має відповідати версії). **Не джерело:** гайди й питання сертифікацій чи курсів, сторонні блоги, відповідь AI. Назв сертифікацій і слів «офіційний», «сертифікаційний» / «official», «certification» у текстах немає.
 - **Точкова звірка.** Сторінку цілком не читай. Шукай `curl -sL -A 'Mozilla/5.0' "<url>" | sed 's/<[^>]*>//g' | grep -i -m3 -C2 '<ключове слово>'` або вузьким запитом WebFetch («Чи сказано, що X? Процитуй одне речення»).
 
 ## Версії (база)
@@ -85,6 +86,12 @@
 - **Go** (реєстри, 2026-12-02): Go 1.27 (1.27.4; запуск на `golang:1.27-alpine`, `-race` — `golang:latest`), Gin 1.12, Echo v5.4, sqlx 1.4, GORM 1.31, pgx v5.13, x/sync 0.25.
 - **PHP** (реєстри, 2026-11-17): PHP 8.5, Laravel 13, Symfony 8.1, Doctrine ORM 3.8, PHPUnit 13.4, Composer 2.
 - **Frontend** (npm, 2026-11-18; Angular-частина — 2026-11-30): Angular 22.3 (standalone, signals, zoneless — типово з 21; з 22 типова стратегія — `OnPush`, а колишня `Default` зветься `Eager`, підтверджено запуском 2026-11-27; Signal Forms `@angular/forms/signals`, `resource()` і `httpResource` — stable з 22.0 за angular.dev/api), RxJS 7.8.2 (9.0 — лише beta, не беремо), NgRx 22.0 (Store, Effects, Entity, SignalStore); для `TestBed` — `@analogjs/vite-plugin-angular` 3.0; React 19.3, Next.js 16.4 (App Router), TanStack Query 5, React Router 8.5, Redux Toolkit 2.14, Zustand 5.1; Vue 3.5, Nuxt 4.6, Pinia 4.1, Vue Router 5.5; Vite 8, Vitest 5, Testing Library (React 16), Playwright 1.65.
+- **AI** (перевірено 2026-12-07): Claude API — документація `platform.claude.com/docs/en/` на дату хвилі; Claude Code — `code.claude.com/docs/en/` на дату хвилі; MCP — специфікація **2026-07-28**. Версію в умові — лише коли від неї залежить відповідь. Beta / preview / research preview у правильну відповідь не беремо. Коду не запускаємо (ключа API немає); перевірка — точковою звіркою за джерелом, у звіті автор цитує одне речення джерела на кожне `correct`. `claude --help` / `claude --version` локально — дозволено для назв прапорців; сесій Claude Code не запускати.
+
+### Швидкозмінні факти AI — не питаємо
+
+Головне правило тем `claude-api`, `claude-code`, `mcp` (tester перевіряє кожне питання): ID і назви конкретних моделей, «найновіша / найсильніша модель», ціни й знижки у відсотках, rate limits і квоти, розміри контекстного вікна та `max_tokens` конкретних моделей, назви beta-заголовків, мінімальні довжини для кешу за моделями, тарифи й плани claude.ai. Числа — лише ті, що є частиною контракту й не залежать від моделі, і з джерелом. Питаємо поведінку, контракт і рішення: «що станеться», «що виправити», «що обрати й чому». Код клієнтських SDK не пишемо — лише сирі JSON/HTTP, `settings.json`, `CLAUDE.md`, команди CLI.
+
 - **Стек без бази тут:** візьми актуальну stable одним WebSearch і назви її у звіті. Головна сесія допише її сюди й в ADR 004, розділ 5.
 
 ## Запуск коду
