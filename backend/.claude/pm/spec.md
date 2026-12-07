@@ -140,6 +140,12 @@
 
 Крім стеків технологій, кожна спільна тема має власний стек з однієї теми (рішення власника 2026-11-29): так спільну тему можна пройти окремо, без фреймворку, а в таблиці на головній вона стає окремою клітинкою. Id такого стеку дорівнює id теми, `icon` — як у теми. Стеки з однієї теми йдуть у напрямі після стеків технологій.
 
+**AI** (першим у списку, власник 2026-12-07, PRP-081; стек Claude — 3 теми × 12, не 10)
+
+| Стек (id) | Теми (id) |
+|---|---|
+| Claude — `claude` | `claude-api`, `claude-code`, `mcp` |
+
 **Backend**
 
 | Стек (id) | Теми (id) |
@@ -167,7 +173,7 @@
 |---|---|
 | Docker/K8s — `docker-k8s`, AWS — `aws`, Azure — `azure` | по одній однойменній темі |
 
-### 4.2 Теми (66): id → назва → що покриває
+### 4.2 Теми (69): id → назва → що покриває
 
 **Спільні (18)**
 
@@ -183,6 +189,9 @@
 | `api-design` | API-дизайн | REST, коди статусів, версіонування, ідемпотентність, gRPC і Protobuf, GraphQL, WebSocket |
 | `messaging` | Брокери повідомлень | Kafka, RabbitMQ, гарантії доставки, outbox, ідемпотентні консюмери |
 | `architecture` | Архітектура й патерни | SOLID, GoF-патерни, Clean Architecture, DDD, мікросервіси, system design |
+| `claude-api` | Claude API | Messages API, tool use, кешування промптів, стримінг, Batch, мислення, помилки |
+| `claude-code` | Claude Code | CLAUDE.md, налаштування й дозволи, hooks, субагенти, skills, MCP у Claude Code, неінтерактивний режим |
+| `mcp` | Model Context Protocol | примітиви, транспорти, авторизація, безпека (специфікація 2026-07-28: без стану, `_meta`, `server/discover`, MRTR) |
 | `docker-k8s` | Docker і Kubernetes | образи, шари, compose, поди, деплойменти, сервіси, probes, ресурси |
 | `aws` | AWS | EC2, S3, Lambda, RDS, SQS/SNS, IAM, VPC |
 | `azure` | Azure | App Service, Functions, Azure SQL, Service Bus, Key Vault, Entra ID |

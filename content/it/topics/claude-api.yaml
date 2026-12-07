@@ -1,0 +1,379 @@
+id: claude-api
+title: Claude API
+title_en: Claude API
+description: Messages API, tool use, кешування промптів, стримінг, Batch, мислення, помилки.
+description_en: Messages API, tool use, prompt caching, streaming, Batch, thinking, errors.
+icon: sparkles
+questions:
+  - id: claude-api-001
+    level: junior
+    type: single
+    text: "Застосунок спершу спитав Claude про столицю Франції й отримав відповідь. Другим викликом він надсилає цей запит (за замовчуванням, без бета-можливостей). Що станеться?"
+    text_en: "An app first asked Claude for the capital of France and got an answer. It then sends this second request (default behaviour, no beta features). What happens?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "max_tokens": 256,
+          "messages": [
+            { "role": "user", "content": "And what is its population?" }
+          ]
+        }
+    options:
+      - text: "Claude бачить лише це повідомлення й не знає, до чого `its`: історію треба надсилати знову"
+        text_en: "Claude sees only this message and cannot tell what `its` means: the history has to be resent"
+        correct: true
+      - text: "Сервер пов'язує запити за API-ключем і підставляє попередню розмову автоматично, тож `its` буде зрозуміло"
+        text_en: "The server links requests by API key and prepends the earlier conversation automatically, so `its` is resolved"
+      - text: "Claude пам'ятає останню розмову, доки не спливе 5 хвилин, тож відповість про Францію"
+        text_en: "Claude remembers the last conversation until 5 minutes pass, so it answers about France"
+      - text: "API повертає `400`, бо розмова має починатися з `assistant`, а не з `user`"
+        text_en: "The API returns `400` because a conversation has to start with `assistant`, not `user`"
+    explanation: >
+      Messages API за замовчуванням не зберігає стан: клієнт сам надсилає всю історію в `messages` з кожним запитом. Без попередніх реплік займенник `its` не має до чого прив'язатися. Таймера пам'яті на боці моделі немає.
+    explanation_en: >
+      By default the Messages API is stateless: the client sends the whole history in `messages` with every request. Without the earlier turns the pronoun `its` has nothing to refer to. There is no model-side memory timer.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+  - id: claude-api-002
+    level: junior
+    type: single
+    text: "Розробник хоче, щоб інструкція про стиль відповідей діяла з першого ходу, і поклав її першим елементом `messages`. Як це виправити?"
+    text_en: "A developer wants a style instruction to apply from the very first turn and put it as the first element of `messages`. How should this be fixed?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "max_tokens": 512,
+          "messages": [
+            { "role": "system", "content": "Answer in two sentences." },
+            { "role": "user", "content": "Explain DNS." }
+          ]
+        }
+    options:
+      - text: "Перенести текст у верхньорівневий `system`: роль `system` не може бути першим записом `messages`"
+        text_en: "Move the text to the top-level `system`: the `system` role cannot be the first entry in `messages`"
+        correct: true
+      - text: "Змінити роль на `assistant`, бо перше повідомлення в розмові завжди належить самій моделі, а не користувачу"
+        text_en: "Change the role to `assistant`, because the first message of a conversation always belongs to the model itself, not the user"
+      - text: "Вставити інструкцію в `tools` як інструмент без `input_schema`, щоб модель завжди її читала"
+        text_en: "Put the instruction into `tools` as a tool without `input_schema` so that the model always reads it"
+      - text: "Залишити як є, але додати поле `priority: high` до повідомлення, і воно стане системним"
+        text_en: "Leave it as is but add a `priority: high` field to the message, which makes it a system message"
+    explanation: >
+      Інструкції з першого ходу йдуть у верхньорівневий `system`. Роль `system` усередині `messages` існує лише для додавання інструкцій посеред розмови, і першим записом вона бути не може. Поля `priority` у цьому форматі немає.
+    explanation_en: >
+      Instructions that apply from the first turn go into the top-level `system`. The `system` role inside `messages` exists only for adding instructions mid-conversation and cannot be the first entry. There is no `priority` field in this format.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+  - id: claude-api-003
+    level: junior
+    type: multiple
+    text: "Відповідь Messages API містить поле `stop_reason`. Які твердження про його значення правильні?"
+    text_en: "A Messages API response contains a `stop_reason` field. Which statements about its values are correct?"
+    code:
+      lang: json
+      source: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "The three main causes are" }],
+          "stop_reason": "max_tokens",
+          "stop_sequence": null
+        }
+    options:
+      - text: "`max_tokens`: відповідь обірвалась на вашому ліміті, його можна збільшити або продовжити відповідь"
+        text_en: "`max_tokens`: the response stopped at your limit, which can be raised, or the response continued"
+        correct: true
+      - text: "`tool_use`: Claude викликає інструмент, клієнт виконує його й повертає результат"
+        text_en: "`tool_use`: Claude calls a tool, the client runs it and sends the result back"
+        correct: true
+      - text: "`stop_sequence`: згенеровано одну з ваших `stop_sequences`, яку саме видно в `stop_sequence`"
+        text_en: "`stop_sequence`: one of your `stop_sequences` was produced, the `stop_sequence` field shows which"
+        correct: true
+      - text: "`end_turn` означає, що відповідь обірвалась через ліміт токенів, тож її треба дозапитати окремим викликом"
+        text_en: "`end_turn` means the response was cut off by the token limit, so it has to be requested again in a separate call"
+      - text: "`max_tokens` означає помилку: API повертає код `400` із порожнім тілом, а текст відповіді втрачено"
+        text_en: "`max_tokens` is an error: the API returns status `400` with an empty body and the response text is lost"
+    explanation: >
+      `stop_reason` пояснює, чому генерація зупинилась. `max_tokens`, `tool_use` і `stop_sequence` описані правильно. `end_turn` — природне завершення відповіді, а обрив на ліміті не помилка: запит успішний, просто текст неповний.
+    explanation_en: >
+      `stop_reason` explains why generation stopped. `max_tokens`, `tool_use` and `stop_sequence` are described correctly. `end_turn` is the natural end of a response, and hitting the limit is not an error: the request succeeds, the text is just incomplete.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+  - id: claude-api-004
+    level: junior
+    type: single
+    text: "Розробник хоче показати Claude приклад бажаного тону й вставляє в `messages` власноруч написану репліку `assistant`, якої модель не генерувала. Що з цього випливає?"
+    text_en: "A developer wants to show Claude an example of the desired tone and inserts a hand-written `assistant` turn that the model never generated into `messages`. What follows?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "max_tokens": 300,
+          "messages": [
+            { "role": "user", "content": "Greet me." },
+            { "role": "assistant", "content": "Ahoy, matey!" },
+            { "role": "user", "content": "Now say goodbye." }
+          ]
+        }
+    options:
+      - text: "Дозволено: репліки `assistant` не мусять бути згенеровані Claude, історію можна складати самому"
+        text_en: "Allowed: `assistant` turns need not be generated by Claude, so you can compose the history yourself"
+        correct: true
+      - text: "API відхилить запит, бо кожна репліка `assistant` має нести підпис, виданий сервером після генерації"
+        text_en: "The API rejects the request because every `assistant` turn must carry a signature issued by the server after generation"
+      - text: "Така репліка ігнорується, і Claude відповідає так, ніби її в історії немає, а враховує лише справжні"
+        text_en: "Such a turn is ignored and Claude answers as if it were not in the history, counting only genuine turns"
+      - text: "Це працює лише тоді, коли репліку `assistant` поставлено останньою в масиві `messages`, як при продовженні"
+        text_en: "This only works when the `assistant` turn is placed last in the `messages` array, as when continuing a response"
+    explanation: >
+      Історія — це дані запиту, і Claude читає її так само, чи репліки справді згенерував він, чи ні. Підписи потрібні лише блокам `thinking`, а останній `assistant` має окреме призначення (продовження відповіді).
+    explanation_en: >
+      The history is request data, and Claude reads it the same way whether or not it generated those turns. Signatures are needed only for `thinking` blocks, and a trailing `assistant` turn has a different purpose (continuing a response).
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+  - id: claude-api-005
+    level: middle
+    type: single
+    text: "Claude відповів блоком `tool_use`, а застосунок виконав інструмент і надіслав наступний запит. Запит завершується помилкою про `tool_use` без `tool_result`. Що треба виправити в останньому повідомленні?"
+    text_en: "Claude replied with a `tool_use` block, the app ran the tool and sent the next request. The request fails with an error about `tool_use` without `tool_result`. What needs to be fixed in the last message?"
+    code:
+      lang: json
+      source: |
+        [
+          { "role": "user", "content": "Weather in Paris?" },
+          { "role": "assistant", "content": [
+            { "type": "tool_use", "id": "toolu_01A", "name": "get_weather",
+              "input": { "city": "Paris" } }
+          ] },
+          { "role": "user", "content": [
+            { "type": "text", "text": "15 degrees" }
+          ] }
+        ]
+    options:
+      - text: "Замінити текстовий блок на `tool_result` із `tool_use_id: toolu_01A` у повідомленні з роллю `user`"
+        text_en: "Replace the text block with a `tool_result` carrying `tool_use_id: toolu_01A` in the message with role `user`"
+        correct: true
+      - text: "Змінити роль повідомлення на `tool`, бо результати інструментів мають окрему роль"
+        text_en: "Change the message role to `tool`, because tool results have a role of their own"
+      - text: "Надіслати результат у повідомленні з роллю `assistant`, щоб він продовжував блок `tool_use`"
+        text_en: "Send the result in a message with role `assistant` so that it continues the `tool_use` block"
+      - text: "Залишити текстовий блок, але дописати до нього поле `tool_use_id`"
+        text_en: "Keep the text block but add a `tool_use_id` field to it"
+    explanation: >
+      Результат інструмента повертається блоком `tool_result`, чий `tool_use_id` дорівнює `id` відповідного `tool_use`, і лежить у повідомленні `user` одразу після повідомлення асистента. Окремих ролей `tool` чи `function` API не має.
+    explanation_en: >
+      A tool result is returned as a `tool_result` block whose `tool_use_id` equals the `id` of the matching `tool_use`, in a `user` message right after the assistant message. The API has no separate `tool` or `function` role.
+    sources:
+      - https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
+  - id: claude-api-006
+    level: middle
+    type: single
+    text: "Історія вже містить блоки `tool_use` і `tool_result`, тому масив `tools` лишається в запиті без змін. Але для цього кроку Claude має відповісти лише текстом, без виклику інструментів. Що вказати?"
+    text_en: "The history already contains `tool_use` and `tool_result` blocks, so the `tools` array stays in the request unchanged. But for this step Claude has to answer with text only, without calling tools. What should be set?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "max_tokens": 512,
+          "tools": [ { "name": "get_weather", "description": "...", "input_schema": { "type": "object" } } ],
+          "messages": [ "...history with tool_use and tool_result..." ]
+        }
+    options:
+      - text: "`\"tool_choice\": {\"type\": \"none\"}`: інструменти лишаються описаними, але модель не викликатиме жодного"
+        text_en: "`\"tool_choice\": {\"type\": \"none\"}`: the tools stay defined but the model will not call any of them"
+        correct: true
+      - text: "`\"tool_choice\": {\"type\": \"auto\"}`: модель сама вирішує, тож виклик інструмента гарантовано не відбудеться"
+        text_en: "`\"tool_choice\": {\"type\": \"auto\"}`: the model decides on its own, so a tool call is guaranteed not to happen"
+      - text: "`\"tool_choice\": {\"type\": \"any\"}`: модель зобов'язана відповісти без вибору конкретного інструмента"
+        text_en: "`\"tool_choice\": {\"type\": \"any\"}`: the model has to answer without choosing a specific tool"
+      - text: "`\"tools\": []`: порожній масив вимикає виклики, а історія з `tool_use` лишається валідною"
+        text_en: "`\"tools\": []`: an empty array disables calls while the history with `tool_use` stays valid"
+    explanation: >
+      `none` забороняє моделі викликати інструменти, не змінюючи масив `tools`. `auto` (типове значення) залишає вибір моделі, `any` навпаки змушує викликати якийсь інструмент. Змінювати набір інструментів посеред розмови ще й шкодить кешу.
+    explanation_en: >
+      `none` prevents the model from calling tools without changing the `tools` array. `auto` (the default) leaves the choice to the model, and `any` on the contrary forces some tool to be called. Changing the toolset mid-conversation also hurts the cache.
+    sources:
+      - https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+      - https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: claude-api-007
+    level: middle
+    type: single
+    text: "Великий системний промпт позначено `cache_control`, але `usage` у кожній відповіді показує нуль прочитаних із кешу токенів, хоча запити йдуть один за одним. Яка причина найімовірніша?"
+    text_en: "A large system prompt is marked with `cache_control`, but `usage` in every response shows zero tokens read from the cache even though requests follow one another. What is the most likely cause?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "max_tokens": 512,
+          "system": [
+            { "type": "text",
+              "text": "Now: 2026-12-07T10:41:03Z. You are a support agent. <long policy text>",
+              "cache_control": { "type": "ephemeral" } }
+          ],
+          "messages": [ { "role": "user", "content": "Where is my order?" } ]
+        }
+    options:
+      - text: "Мінлива мітка часу на початку блока змінює префікс, тож збігу немає; її слід винести після кешованого блока"
+        text_en: "The changing timestamp at the start alters the prefix, so nothing matches; move it after the cached block"
+        correct: true
+      - text: "`cache_control` дозволено ставити лише на останнє повідомлення в `messages`, а не на блок `system` чи інструмент"
+        text_en: "`cache_control` may only be placed on the last message in `messages`, not on a `system` block or a tool"
+      - text: "Кеш читається лише в стримінговому режимі, тож для звичайних запитів без `stream: true` його вимкнено"
+        text_en: "The cache is read only in streaming mode, so for regular requests without `stream: true` it is switched off"
+      - text: "Кеш прив'язано до тексту питання користувача в `messages`, а воно щоразу різне, тож збігів немає"
+        text_en: "The cache is keyed on the user question text in `messages`, and it differs every time, so nothing ever matches"
+    explanation: >
+      Кеш діє за префіксом: порядок tools, system, messages, а збіг має бути точним до позначеного блока. Будь-яка зміна раніше за точку кешування, наприклад поточний час, робить префікс новим. Питання користувача лежить у `messages` після точки кешування й на збіг не впливає.
+    explanation_en: >
+      The cache works by prefix: the order is tools, system, messages, and the match has to be exact up to the marked block. Any change before the breakpoint, such as the current time, makes the prefix new. The user question sits in `messages` after the breakpoint and does not affect the match.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: claude-api-008
+    level: middle
+    type: multiple
+    text: "Клієнт читає відповідь Messages API у потоковому режимі. Які твердження про події потоку правильні?"
+    text_en: "A client reads a Messages API response in streaming mode. Which statements about the stream events are correct?"
+    code:
+      lang: text
+      source: |
+        event: message_start
+        event: content_block_start   (index 0)
+        event: content_block_delta   (x N)
+        event: content_block_stop    (index 0)
+        event: message_delta
+        event: message_stop
+    options:
+      - text: "Підсумкове `stop_reason` приходить у події `message_delta`, а в `message_start` воно ще `null`"
+        text_en: "The final `stop_reason` arrives in the `message_delta` event, while in `message_start` it is still `null`"
+        correct: true
+      - text: "Потік може містити подію `error` (наприклад, `overloaded_error`) уже після початку відповіді зі статусом `200`"
+        text_en: "The stream can contain an `error` event (for example `overloaded_error`) after the response has already started with status `200`"
+        correct: true
+      - text: "Невідомі типи подій слід пропускати, бо API може додавати нові типи без зміни версії"
+        text_en: "Unknown event types should be skipped, because the API may add new types without changing the version"
+        correct: true
+      - text: "`stop_reason` надсилається в `message_start`, тож клієнт знає причину зупинки ще до першого тексту"
+        text_en: "`stop_reason` is sent in `message_start`, so the client knows the stop reason before the first text arrives"
+      - text: "Помилка перевантаження завжди повертається статусом `529` до першої події, тож у потоці її не буває"
+        text_en: "An overload error is always returned as status `529` before the first event, so it never occurs inside a stream"
+    explanation: >
+      Повідомлення в потоці збирається поступово: `message_start` має порожній вміст і `stop_reason: null`, а причина зупинки приходить у `message_delta`. Помилка може трапитись посеред потоку, коли статус `200` уже надіслано, тому обробляти треба й події `error`, і невідомі типи подій.
+    explanation_en: >
+      The message is assembled incrementally in a stream: `message_start` has empty content and `stop_reason: null`, and the stop reason arrives in `message_delta`. An error can happen mid-stream after status `200` was already sent, so both `error` events and unknown event types have to be handled.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/streaming
+  - id: claude-api-009
+    level: senior
+    type: single
+    text: "Claude відповів двома блоками `tool_use` в одному ході (`toolu_01` і `toolu_02`). Як правильно повернути результати?"
+    text_en: "Claude replied with two `tool_use` blocks in a single turn (`toolu_01` and `toolu_02`). What is the correct way to return the results?"
+    code:
+      lang: json
+      source: |
+        { "role": "assistant", "content": [
+          { "type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": { "city": "Paris" } },
+          { "type": "tool_use", "id": "toolu_02", "name": "get_weather", "input": { "city": "Rome" } }
+        ] }
+    options:
+      - text: "Одне повідомлення `user` із двома блоками `tool_result` (за одним на кожен `tool_use_id`), поставленими перед будь-яким текстом"
+        text_en: "One `user` message with two `tool_result` blocks (one per `tool_use_id`), placed before any text"
+        correct: true
+      - text: "Два підряд повідомлення `user`, у кожному по одному `tool_result`: так порядок виконання лишається прозорим"
+        text_en: "Two consecutive `user` messages with one `tool_result` each: this keeps the execution order transparent"
+      - text: "Один `tool_result` із `tool_use_id` першого виклику: результат другого модель відновить сама з контексту"
+        text_en: "A single `tool_result` with the `tool_use_id` of the first call: the model reconstructs the second result from context"
+      - text: "Надіслати лише `toolu_01` зараз, а `toolu_02` додати наступним окремим викликом після нової відповіді моделі"
+        text_en: "Send only `toolu_01` now and add `toolu_02` in a separate later call after the next model response"
+    explanation: >
+      Кожному `tool_use` має відповідати свій `tool_result`, і всі результати одного ходу йдуть в одному повідомленні `user` одразу після повідомлення асистента, до будь-якого тексту. Роздільні повідомлення порушують формат і зменшують схильність моделі до паралельних викликів.
+    explanation_en: >
+      Every `tool_use` needs its own `tool_result`, and all results of one turn go into a single `user` message right after the assistant message, before any text. Separate messages break the format and reduce the model's tendency toward parallel calls.
+    sources:
+      - https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+      - https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
+  - id: claude-api-010
+    level: senior
+    type: single
+    text: "Нічна задача надсилає в Message Batches 10 000 запитів і після завершення пакета читає файл результатів. Порядок рядків не збігається з порядком надсилання. Як надійно зіставити результат із вхідним документом?"
+    text_en: "A nightly job submits 10,000 requests to Message Batches and reads the results file after the batch ends. The row order does not match the submission order. How can each result be reliably matched with its input document?"
+    code:
+      lang: json
+      source: |
+        { "custom_id": "doc-4711",
+          "params": { "model": "MODEL_ID", "max_tokens": 200,
+                      "messages": [ { "role": "user", "content": "Summarize: ..." } ] } }
+    options:
+      - text: "Задати унікальний `custom_id` у кожному запиті й зіставляти результати за ним, а не за позицією"
+        text_en: "Set a unique `custom_id` in every request and match results by it rather than by position"
+        correct: true
+      - text: "Покладатися на позицію рядка, бо API гарантує, що результати йдуть у порядку створення пакета"
+        text_en: "Rely on the row position, because the API guarantees that results come in batch creation order"
+      - text: "Сортувати результати за ідентифікатором повідомлення `msg_…`, він зростає разом із порядком запитів"
+        text_en: "Sort results by the `msg_…` message identifier, which grows in step with the request order"
+      - text: "Надсилати пакет із параметром `ordered: true`, який змушує повертати результати за порядком"
+        text_en: "Submit the batch with an `ordered: true` parameter that makes results come back in order"
+    explanation: >
+      Пакет обробляється асинхронно й паралельно, тому результати можуть повертатися в будь-якому порядку. Зв'язок дає лише `custom_id`, який має бути унікальним в межах пакета. Параметра `ordered` не існує, а ідентифікатор повідомлення порядок запитів не відображає.
+    explanation_en: >
+      The batch is processed asynchronously and in parallel, so results may come back in any order. Only `custom_id`, which has to be unique within the batch, links a result to its request. There is no `ordered` parameter, and the message identifier does not reflect request order.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/batch-processing
+  - id: claude-api-011
+    level: senior
+    type: single
+    text: "Увімкнено мислення з `display: omitted`, тож блок `thinking` у відповіді має порожній текст, але є `signature`. Після виклику інструмента клієнт готує наступний запит. Що робити з цим блоком?"
+    text_en: "Thinking is enabled with `display: omitted`, so the `thinking` block in the response has empty text but carries a `signature`. After a tool call the client prepares the next request. What should it do with this block?"
+    code:
+      lang: json
+      source: |
+        { "role": "assistant", "content": [
+          { "type": "thinking", "thinking": "", "signature": "EqQB..." },
+          { "type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": { "city": "Oslo" } }
+        ] }
+    options:
+      - text: "Передати його назад без змін разом із `tool_use`: підпис потрібен для продовження міркування"
+        text_en: "Send it back unchanged together with `tool_use`: the signature is needed to continue the reasoning"
+        correct: true
+      - text: "Прибрати порожній блок, бо без тексту міркування він не несе корисного навантаження"
+        text_en: "Drop the empty block, because without reasoning text it carries no useful payload"
+      - text: "Замінити `thinking` стислим переказом, який клієнт склав сам, а `signature` лишити"
+        text_en: "Replace `thinking` with a short summary the client wrote itself and keep the `signature`"
+      - text: "Передавати блоки мислення лише тоді, коли `display` дорівнює `summarized`"
+        text_en: "Pass thinking blocks back only when `display` is `summarized`"
+    explanation: >
+      Повертаючи результат інструмента, треба передати всі блоки `thinking` повними й незміненими, бо підпис зберігає зашифровану копію міркування. `omitted` лише ховає текст у відповіді, а в наступних запитах блок передається так само.
+    explanation_en: >
+      When returning a tool result, every `thinking` block has to be passed back complete and unmodified, because the signature holds an encrypted copy of the reasoning. `omitted` only hides the text in the response, and in later requests the block is passed back the same way.
+    sources:
+      - https://platform.claude.com/docs/en/build-with-claude/thinking
+  - id: claude-api-012
+    level: senior
+    type: multiple
+    text: "Сервіс бачить у логах дві відповіді API: `429` із `rate_limit_error` і заголовком `retry-after`, та `529` із `overloaded_error`. Які рішення щодо повторів обґрунтовані?"
+    text_en: "A service sees two API responses in its logs: `429` with `rate_limit_error` and a `retry-after` header, and `529` with `overloaded_error`. Which retry decisions are well-founded?"
+    options:
+      - text: "На `429` чекати стільки, скільки каже `retry-after`, і знизити темп: ліміт стосується вашої організації"
+        text_en: "On `429` wait as long as `retry-after` says and lower the rate: the limit applies to your organization"
+        correct: true
+      - text: "На `529` повторювати з експоненційною затримкою й обмеженням спроб: це навантаження на API, не ваш ліміт"
+        text_en: "On `529` retry with exponential backoff and capped attempts: this is overall API load, not your limit"
+        correct: true
+      - text: "`429` без `retry-after` через вичерпаний ліміт витрат повторювати марно: він триває до відновлення доступу"
+        text_en: "A `429` without `retry-after` from a reached spend cap is pointless to retry: it lasts until access resumes"
+        correct: true
+      - text: "`529` означає, що ваш ліміт вичерпано, тому треба одразу підвищувати рівень доступу й збільшувати витрати"
+        text_en: "`529` means your limit is exhausted, so access should be upgraded immediately and spending increased"
+      - text: "Обидві помилки слід повторювати негайно в циклі без пауз і без ліміту спроб, бо вони завжди тимчасові"
+        text_en: "Both errors should be retried immediately in a loop without pauses or an attempt cap, because they are always temporary"
+    explanation: >
+      `429` стосується ліміту вашої організації й супроводжується `retry-after`, а `529` сигналізує про високе навантаження на API для всіх користувачів. Тому для нього підходить backoff із верхньою межею спроб. Але `429` через вичерпаний ліміт витрат не має `retry-after` і не зникне повторами.
+    explanation_en: >
+      `429` concerns your organization's limit and comes with `retry-after`, while `529` signals high load on the API across all users, so backoff with a cap on attempts fits it. But a `429` caused by a reached spend cap has no `retry-after` and will not go away with retries.
+    sources:
+      - https://platform.claude.com/docs/en/api/errors

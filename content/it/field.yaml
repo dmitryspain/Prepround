@@ -8,6 +8,15 @@ levels:                 # порядок = ранг, від нижчого до 
   - id: senior
     title: Senior
 directions:
+  - id: ai
+    title: AI
+    title_en: AI
+    stacks:
+      - id: claude
+        title: Claude
+        icon: claudecolor
+        symbol: Cl
+        topics: [claude-api, claude-code, mcp]
   - id: backend
     title: Backend
     stacks:

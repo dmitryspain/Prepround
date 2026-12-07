@@ -30,6 +30,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
     /// <summary>spec 4.1, written out independently of field.yaml: stacks in table order, topics in row order.</summary>
     private static readonly (string Direction, string Stack, string[] TopicIds)[] Spec41 =
     [
+        ("ai", "claude", ["claude-api", "claude-code", "mcp"]),
         ("backend", "dotnet", ["csharp", "dotnet-clr", "dotnet-async", "aspnet-core", "ef-core", "sql", "architecture", "messaging", "azure", "docker-k8s"]),
         ("backend", "java", ["java-core", "jvm", "java-concurrency", "spring-boot", "hibernate-jpa", "sql", "architecture", "messaging", "aws", "docker-k8s"]),
         ("backend", "python", ["python-core", "python-async", "django", "fastapi", "sqlalchemy", "celery", "pytest", "sql", "nosql", "docker-k8s"]),
@@ -59,6 +60,8 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         ("devops", "azure", ["azure"]),
     ];
 
+    private static string[] DotnetTopicIds => Spec41.Single(row => row.Stack == "dotnet").TopicIds;
+
     [Fact]
     public async Task Catalog_of_the_real_content_has_the_shape_and_order_of_spec_5_1()
     {
@@ -82,7 +85,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
 
         var directions = field["directions"]!.AsArray().Select(direction => direction!.AsObject()).ToList();
         Assert.All(directions, direction => Assert.Equal(["id", "title", "stacks"], Names(direction)));
-        Assert.Equal([("backend", "Backend"), ("frontend", "Frontend"), ("devops", "DevOps і хмари")], directions.Select(d => (Str(d, "id"), Str(d, "title"))));
+        Assert.Equal([("ai", "AI"), ("backend", "Backend"), ("frontend", "Frontend"), ("devops", "DevOps і хмари")], directions.Select(d => (Str(d, "id"), Str(d, "title"))));
         var stacks = directions
             .SelectMany(direction => direction["stacks"]!.AsArray().Select(stack => (Direction: Str(direction, "id"), Stack: stack!.AsObject())))
             .ToList();
@@ -90,10 +93,10 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         Assert.Equal(
             Spec41.Select(row => $"{row.Direction}/{row.Stack}: {string.Join(",", row.TopicIds)}"),
             stacks.Select(s => $"{s.Direction}/{Str(s.Stack, "id")}: {string.Join(",", s.Stack["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()))}"));
-        Assert.Equal(".NET (C#)", Str(stacks[0].Stack, "title"));
+        Assert.Equal(".NET (C#)", Str(stacks.Single(s => Str(s.Stack, "id") == "dotnet").Stack, "title"));
 
         var topics = field["topics"]!.AsArray().Select(topic => topic!.AsObject()).ToList();
-        Assert.Equal(66, topics.Count);
+        Assert.Equal(69, topics.Count);
         Assert.All(topics, topic => Assert.Equal(["id", "title", "description", "questionCounts", "icon"], Names(topic)));
         var titles = topics.Select(topic => Str(topic, "title")).ToList();
         Assert.Equal(titles.Order(StringComparer.InvariantCulture), titles);
@@ -161,7 +164,7 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         Assert.Equal("{}", efCore["questionCounts"]!.ToJsonString());
         var fromFile = RealTopic("ef-core");
         Assert.Equal((fromFile.Title, fromFile.Description), (Str(efCore, "title"), Str(efCore, "description")));
-        Assert.Equal(Spec41[0].TopicIds, Stack(hidden, "dotnet")["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()));
+        Assert.Equal(DotnetTopicIds, Stack(hidden, "dotnet")["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()));
         Assert.Equal(CountsJson(RealField().Levels, RealTopic("sql").Questions), Topic(hidden, "sql")["questionCounts"]!.ToJsonString());
 
         await ImportAsync(db, content.Root, includeDrafts: true);
@@ -243,10 +246,10 @@ public class CatalogEndpointTests(PostgresFixture postgres)
         var (_, body) = await GetCatalogAsync(db);
 
         var topicIds = Field(body)["topics"]!.AsArray().Select(topic => Str(topic!.AsObject(), "id")).ToList();
-        Assert.Equal(65, topicIds.Count);
+        Assert.Equal(68, topicIds.Count);
         Assert.DoesNotContain("azure", topicIds);
         var dotnet = Stack(body, "dotnet")["topicIds"]!.AsArray().Select(id => id!.GetValue<string>()).ToList();
-        Assert.Equal(Spec41[0].TopicIds.Where(id => id != "azure"), dotnet);
+        Assert.Equal(DotnetTopicIds.Where(id => id != "azure"), dotnet);
         Assert.DoesNotContain(
             "azure",
             Field(body)["directions"]!.AsArray()

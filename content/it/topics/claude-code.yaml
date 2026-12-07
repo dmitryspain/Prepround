@@ -1,0 +1,344 @@
+id: claude-code
+title: Claude Code
+title_en: Claude Code
+description: CLAUDE.md, налаштування й дозволи, hooks, субагенти, skills, MCP, неінтерактивний режим.
+description_en: CLAUDE.md, settings and permissions, hooks, subagents, skills, MCP, headless mode.
+icon: squareterminal
+questions:
+  - id: claude-code-001
+    level: junior
+    type: single
+    text: >-
+      Ви хочете зберегти особисті уподобання лише для одного проєкту (свої тестові URL, улюблені
+      команди) так, щоб колеги їх не отримали через git. Який файл інструкцій Claude Code
+      для цього призначений?
+    text_en: >-
+      You want to keep personal preferences for a single project (your own test URLs, favorite
+      commands) so that teammates do not receive them through git. Which Claude Code
+      instruction file is meant for this?
+    options:
+      - text: '`./CLAUDE.local.md` у корені проєкту, доданий до `.gitignore`'
+        text_en: '`./CLAUDE.local.md` in the project root, added to `.gitignore`'
+        correct: true
+      - text: '`./CLAUDE.md` у корені проєкту, закоммічений разом із кодом'
+        text_en: '`./CLAUDE.md` in the project root, committed together with the code'
+      - text: '`~/.claude/CLAUDE.md` у домашній теці, який діє в кожному вашому проєкті'
+        text_en: '`~/.claude/CLAUDE.md` in the home folder, which applies to every project of yours'
+      - text: '`.claude/settings.json` у проєкті, куди пишуть текстові інструкції для моделі'
+        text_en: '`.claude/settings.json` in the project, where text instructions for the model are written'
+    explanation: >
+      `CLAUDE.local.md` призначений для особистих налаштувань одного проєкту, і його додають до `.gitignore`.
+      `./CLAUDE.md` ділиться з командою через систему контролю версій, а `~/.claude/CLAUDE.md` діє в усіх проєктах користувача.
+    explanation_en: >
+      `CLAUDE.local.md` is meant for personal preferences of one project, and you add it to `.gitignore`.
+      `./CLAUDE.md` is shared with the team through source control, while `~/.claude/CLAUDE.md` applies to all of the user's projects.
+    sources:
+      - https://code.claude.com/docs/en/memory
+  - id: claude-code-002
+    level: junior
+    type: single
+    text: >-
+      Ви довго працюєте над однією задачею, і контекст сесії майже заповнений, але розмову
+      треба продовжити, зберігши суть досягнутого. Яку slash-команду використати?
+    text_en: >-
+      You have been working on one task for a long time and the session context is almost full, but
+      the conversation must continue with the gist of what was achieved preserved. Which slash command should you use?
+    options:
+      - text: '`/compact`: вона звільняє місце, стискаючи розмову в стислий виклад'
+        text_en: '`/compact`: it frees space by condensing the conversation into a summary'
+        correct: true
+      - text: '`/clear`: вона скидає контекст, але залишає розмову доступною для продовження тієї самої задачі'
+        text_en: '`/clear`: it resets the context but keeps the conversation available to continue the same task'
+      - text: '`/resume`: вона повертає старі повідомлення в чисте вікно контексту'
+        text_en: '`/resume`: it brings the old messages back into a clean context window'
+      - text: '`/init`: вона перезапускає сесію з тим самим вмістом, але в меншому форматі'
+        text_en: '`/init`: it restarts the session with the same content in a smaller format'
+    explanation: >
+      `/compact` звільняє контекст і при цьому продовжує ту саму розмову. `/clear` починає нову розмову з порожнім контекстом: це для переходу до іншої задачі, а не для продовження поточної.
+    explanation_en: >
+      `/compact` frees up context while continuing the same conversation. `/clear` starts a new conversation with empty context, which suits switching to another task rather than continuing the current one.
+    sources:
+      - https://code.claude.com/docs/en/commands
+  - id: claude-code-003
+    level: junior
+    type: single
+    text: Що змінює прапорець `-p` у цій команді, яку запускають зі скрипта в CI?
+    text_en: What does the `-p` flag change in this command, which is run from a CI script?
+    code:
+      lang: bash
+      source: |
+        claude -p "Find and fix the bug in auth.py" --allowedTools "Read,Edit,Bash"
+    options:
+      - text: "Запускає Claude Code неінтерактивно: він виконує запит, друкує результат і завершується"
+        text_en: "Runs Claude Code non-interactively: it executes the prompt, prints the result, and exits"
+        correct: true
+      - text: Відкриває звичайну інтерактивну сесію, у якій запит уже вписано в поле вводу
+        text_en: Opens a regular interactive session with the prompt already typed into the input box
+      - text: Вмикає режим плану, тож Claude лише описує виправлення й нічого не змінює у файлах
+        text_en: Turns on plan mode, so Claude only describes the fix and changes no files
+      - text: Показує, що було б надіслано моделі, без самого виклику моделі
+        text_en: Shows what would be sent to the model, without actually calling the model
+    explanation: >
+      `-p` (`--print`) запускає неінтерактивний режим для скриптів і CI. Дозволи на інструменти тут задає окремий `--allowedTools`, а не `-p`; режим плану вмикається через `--permission-mode plan`.
+    explanation_en: >
+      `-p` (`--print`) runs the non-interactive mode for scripts and CI. Tool permissions here come from the separate `--allowedTools`, not from `-p`; plan mode is turned on with `--permission-mode plan`.
+    sources:
+      - https://code.claude.com/docs/en/headless
+  - id: claude-code-004
+    level: junior
+    type: multiple
+    text: Які твердження про режим плану (plan mode) у Claude Code правильні?
+    text_en: Which statements about plan mode in Claude Code are correct?
+    options:
+      - text: Claude читає файли й пропонує план, але не вносить правок, доки ви не схвалите план
+        text_en: Claude reads files and proposes a plan, but makes no edits until you approve the plan
+        correct: true
+      - text: Режим можна ввімкнути на старті командою `claude --permission-mode plan`
+        text_en: The mode can be turned on at startup with `claude --permission-mode plan`
+        correct: true
+      - text: У цьому режимі Claude не має права читати файли проєкту, тому план складається лише з вашого опису
+        text_en: In this mode Claude is not allowed to read project files, so the plan is built only from your description
+      - text: Перемкнутися в режим плану посеред сесії неможливо, його задають лише під час запуску
+        text_en: You cannot switch to plan mode in the middle of a session; it is set only at launch
+    explanation: >
+      У режимі плану Claude досліджує код і пропонує план без змін на диску, а після схвалення переходить до правок. Увімкнути його можна прапорцем `--permission-mode plan` або клавішею Shift+Tab посеред сесії.
+    explanation_en: >
+      In plan mode Claude explores the code and proposes a plan without changing the disk, and moves on to edits after approval. You can turn it on with `--permission-mode plan` or with Shift+Tab in the middle of a session.
+    sources:
+      - https://code.claude.com/docs/en/common-workflows
+  - id: claude-code-005
+    level: middle
+    type: single
+    text: >-
+      У `.claude/settings.json` проєкту записано правила з коду нижче. Що станеться, коли Claude
+      спробує виконати `git push origin main`?
+    text_en: >-
+      The project's `.claude/settings.json` contains the rules from the code below. What happens when Claude
+      tries to run `git push origin main`?
+    code:
+      lang: json
+      source: |
+        {
+          "permissions": {
+            "allow": ["Bash(git *)"],
+            "deny": ["Bash(git push *)"]
+          }
+        }
+    options:
+      - text: Команду заблоковано, бо правила перевіряються в порядку deny, ask, allow і збіг із deny вирішує результат
+        text_en: The command is blocked, because rules are checked in the order deny, ask, allow and a deny match decides the outcome
+        correct: true
+      - text: Команда виконається без запиту, бо ширше правило `allow` перекриває вужче правило `deny`
+        text_en: The command runs without a prompt, because the broader `allow` rule overrides the narrower `deny` rule
+      - text: Claude Code запитає підтвердження, бо два правила суперечать одне одному, а в такому разі рішення віддають користувачу
+        text_en: Claude Code asks for confirmation, because the two rules conflict and such conflicts are left to the user
+      - text: Спрацює правило, записане в файлі пізніше, тож команду буде заблоковано лише завдяки порядку рядків
+        text_en: The rule written later in the file wins, so the command is blocked only because of the line order
+    explanation: >
+      Правила обробляються в порядку deny, потім ask, потім allow, і перший збіг визначає результат; точність правила цього порядку не змінює. Тому `allow` не може зробити виняток із `deny`, а порядок рядків у файлі не має значення.
+    explanation_en: >
+      Rules are evaluated in the order deny, then ask, then allow, and the first match decides the outcome; the specificity of a rule does not change that order. So an `allow` cannot carve an exception out of a `deny`, and the line order in the file does not matter.
+    sources:
+      - https://code.claude.com/docs/en/permissions
+  - id: claude-code-006
+    level: middle
+    type: single
+    text: >-
+      Команда закоммітила `.claude/settings.json` з певним значенням параметра, а вам для себе потрібне інше
+      значення цього параметра, причому без змін у git. Куди краще його записати?
+    text_en: >-
+      Your team committed `.claude/settings.json` with a certain value of a setting, but you need a different
+      value of that setting for yourself, with no changes in git. Where is it best to put it?
+    options:
+      - text: "У `.claude/settings.local.json` цього проєкту: він має вищий пріоритет за спільні налаштування проєкту"
+        text_en: "In this project's `.claude/settings.local.json`: it ranks higher than the shared project settings"
+        correct: true
+      - text: У `~/.claude/settings.json`, бо налаштування користувача мають вищий пріоритет за налаштування проєкту
+        text_en: In `~/.claude/settings.json`, because user settings rank higher than project settings
+      - text: У `CLAUDE.local.md`, бо цей файл читається після `settings.json` і тому перекриває його ключі
+        text_en: In `CLAUDE.local.md`, because that file is read after `settings.json` and so overrides its keys
+      - text: У `managed-settings.json` на своєму комп'ютері, бо керовані налаштування найвищі й вони завжди ваші
+        text_en: In `managed-settings.json` on your own computer, because managed settings rank highest and are always yours
+    explanation: >
+      Пріоритет від вищого: керовані налаштування, командний рядок, `.claude/settings.local.json`, `.claude/settings.json`, `~/.claude/settings.json`. Тож локальний файл проєкту перекриває спільний і не потрапляє в git, а налаштування користувача нижчі за проєктні. `CLAUDE.local.md` — це інструкції для моделі, а не параметри.
+    explanation_en: >
+      Precedence from highest: managed settings, command line, `.claude/settings.local.json`, `.claude/settings.json`, `~/.claude/settings.json`. So the project's local file overrides the shared one and stays out of git, while user settings rank below project ones. `CLAUDE.local.md` holds instructions for the model, not settings.
+    sources:
+      - https://code.claude.com/docs/en/settings#settings-precedence
+  - id: claude-code-007
+    level: middle
+    type: multiple
+    text: >-
+      У корені репозиторію лежить закоммічений файл `.mcp.json` (код нижче). Які твердження про області
+      (scopes) MCP-серверів у Claude Code правильні?
+    text_en: >-
+      A committed `.mcp.json` file (code below) sits in the repository root. Which statements about the scopes
+      of MCP servers in Claude Code are correct?
+    code:
+      lang: json
+      source: |
+        {
+          "mcpServers": {
+            "docs": {
+              "command": "npx",
+              "args": ["-y", "example-docs-mcp"]
+            }
+          }
+        }
+    options:
+      - text: Сервер із цього файлу мають і колеги, які клонують репозиторій, бо це область project
+        text_en: Teammates who clone the repository get the server from this file too, because it is the project scope
+        correct: true
+      - text: "Команда `claude mcp add` без `--scope` додає сервер в область local: лише для вас і лише в цьому проєкті"
+        text_en: '`claude mcp add` without `--scope` adds the server to the local scope: for you only and only in this project'
+        correct: true
+      - text: Сервер області local зберігається в `.claude/settings.local.json` поруч із локальними налаштуваннями
+        text_en: A local-scope server is stored in `.claude/settings.local.json` next to the local settings
+      - text: Область user записує сервер у `.mcp.json` проєкту, щоб він діяв лише в поточній теці
+        text_en: The user scope writes the server into the project's `.mcp.json` so that it works only in the current folder
+    explanation: >
+      Область project означає `.mcp.json` у корені, який комітять для команди. Типова область local приватна й діє лише в проєкті, де сервер додано, але зберігається в `~/.claude.json`, а не в `settings.local.json`. Область user діє в усіх ваших проєктах.
+    explanation_en: >
+      The project scope means `.mcp.json` in the root, which is committed for the team. The default local scope is private and works only in the project where the server was added, but it is stored in `~/.claude.json`, not in `settings.local.json`. The user scope applies to all of your projects.
+    sources:
+      - https://code.claude.com/docs/en/mcp#mcp-installation-scopes
+  - id: claude-code-008
+    level: middle
+    type: single
+    text: >-
+      Файл із коду нижче закоммічено як `.claude/skills/summarize-changes/SKILL.md`. Як його можна запустити в сесії
+      Claude Code?
+    text_en: >-
+      The file from the code below is committed as `.claude/skills/summarize-changes/SKILL.md`. How can it be run in a
+      Claude Code session?
+    code:
+      lang: markdown
+      source: |
+        ---
+        description: Summarizes the uncommitted changes in the working tree
+        ---
+
+        Run `git diff` and describe the changes in three bullet points.
+    options:
+      - text: Ввівши `/summarize-changes`; також Claude може сам завантажити skill, якщо запит збігається з description
+        text_en: By typing `/summarize-changes`; Claude may also load the skill on its own when the request matches the description
+        correct: true
+      - text: Лише вручну командою `/skills run summarize-changes`, бо автоматично skills не підхоплюються
+        text_en: Only manually with `/skills run summarize-changes`, because skills are never picked up automatically
+      - text: Лише після реєстрації в масиві `skills` у `settings.json`, інакше тека ігнорується
+        text_en: Only after registering it in the `skills` array of `settings.json`, otherwise the folder is ignored
+      - text: Лише після перейменування в `summarize-changes.md` і переміщення в `.claude/commands/`
+        text_en: Only after renaming it to `summarize-changes.md` and moving it into `.claude/commands/`
+    explanation: >
+      Назва теки (або поле `name`) стає командою, яку вводять після `/`, а `description` допомагає Claude вирішити, коли завантажити skill самостійно. Реєстрація в `settings.json` не потрібна, а `.claude/commands/` — старіший формат, який просто ще працює.
+    explanation_en: >
+      The folder name (or the `name` field) becomes the command you type after `/`, and the `description` helps Claude decide when to load the skill by itself. No registration in `settings.json` is needed, and `.claude/commands/` is an older format that merely still works.
+    sources:
+      - https://code.claude.com/docs/en/skills
+  - id: claude-code-009
+    level: senior
+    type: single
+    text: >-
+      Hook події `PreToolUse` із matcher `Bash` налаштований так, щоб блокувати `rm -rf`. Скрипт нижче
+      спрацьовує (повідомлення в stderr з'являється), але команди `rm -rf` усе одно виконуються. Чому?
+    text_en: >-
+      A `PreToolUse` hook with matcher `Bash` is set up to block `rm -rf`. The script below
+      is triggered (the message in stderr appears), yet `rm -rf` commands still run. Why?
+    code:
+      lang: bash
+      source: |
+        #!/bin/sh
+        cmd=$(jq -r '.tool_input.command')
+        case "$cmd" in
+          *"rm -rf"*) echo "rm -rf is not allowed" >&2; exit 1 ;;
+        esac
+        exit 0
+    options:
+      - text: Код виходу 1 — це неблокувальна помилка; щоб заблокувати виклик, hook має завершитися з кодом 2
+        text_en: Exit code 1 is a non-blocking error; to block the call the hook must exit with code 2
+        correct: true
+      - text: Hooks `PreToolUse` лише спостерігають, тож заблокувати інструмент можна лише в `permissions.deny`
+        text_en: '`PreToolUse` hooks only observe, so a tool can be blocked only in `permissions.deny`'
+      - text: Matcher `Bash` не збігається з викликами оболонки, тому hook узагалі не мав би спрацьовувати
+        text_en: The matcher `Bash` does not match shell calls, so the hook should not have fired at all
+      - text: Вивід у stderr скасовує блокування, тому повідомлення потрібно друкувати лише в stdout
+        text_en: Output to stderr cancels the blocking, so the message has to be printed to stdout only
+    explanation: >
+      Hook блокує дію, коли завершується з кодом 2 (повідомлення зі stderr при цьому бачить Claude) або повертає JSON-рішення. Код 1 без дійсного JSON — неблокувальна помилка, тому інструмент працює далі; саме для політик документація радить код 2.
+    explanation_en: >
+      A hook blocks the action when it exits with code 2 (Claude then sees the stderr message) or returns a JSON decision. Exit code 1 without valid JSON is a non-blocking error, so the tool keeps running; for policies the documentation recommends exit 2.
+    sources:
+      - https://code.claude.com/docs/en/hooks#exit-code-output
+  - id: claude-code-010
+    level: senior
+    type: multiple
+    text: >-
+      Команда додає hooks у закоммічений `.claude/settings.json`. Які твердження про безпеку таких hooks правильні?
+    text_en: >-
+      A team adds hooks to a committed `.claude/settings.json`. Which statements about the security of such hooks are correct?
+    options:
+      - text: Command hooks виконують команди оболонки з повними правами вашого користувача й можуть торкатися будь-яких його файлів
+        text_en: Command hooks run shell commands with your user's full permissions and can touch any file your account can access
+        correct: true
+      - text: У сесіях `claude -p` діалог довіри до теки не показують, тож hooks із репозиторію запускаються без підтвердження
+        text_en: In `claude -p` sessions the folder trust dialog is not shown, so hooks from the repository run without confirmation
+        correct: true
+      - text: "Hook наслідує обмежені права інструмента, до якого прив'язаний: hook на `Read` не може нічого записати"
+        text_en: "A hook inherits the restricted rights of the tool it is attached to: a hook on `Read` cannot write anything"
+      - text: Діалог довіри до теки захищає від hooks у будь-якому типі сесії, зокрема в неінтерактивних запусках у CI
+        text_en: The folder trust dialog protects against hooks in every session type, including non-interactive runs in CI
+    explanation: >
+      Hook — це звичайна команда з правами користувача, а не пісочниця навколо одного інструмента. В інтерактивній сесії hooks чекають підтвердження довіри до теки, але `-p` і SDK трактують теку як довірену, тож клонований чужий репозиторій у CI може виконати свої hooks одразу.
+    explanation_en: >
+      A hook is an ordinary command with the user's rights, not a sandbox around one tool. In an interactive session hooks wait for folder trust to be accepted, but `-p` and the SDK treat the folder as trusted, so a cloned third-party repository in CI can run its hooks right away.
+    sources:
+      - https://code.claude.com/docs/en/hooks#security-considerations
+  - id: claude-code-011
+    level: senior
+    type: multiple
+    text: >-
+      Ви розглядаєте власного субагента Claude Code для дослідження великої кодової бази. Які твердження про субагентів правильні?
+    text_en: >-
+      You are considering a custom Claude Code subagent for exploring a large codebase. Which statements about subagents are correct?
+    options:
+      - text: Субагент працює у власному контексті й повертає лише підсумок, тож пошукові виводи не засмічують розмову
+        text_en: A subagent works in its own context and returns only a summary, so search output does not clutter the conversation
+        correct: true
+      - text: Його задає Markdown-файл із YAML-шапкою (`tools`, модель) і промптом у `.claude/agents/`
+        text_en: It is defined by a Markdown file with YAML frontmatter (`tools`, model) and a prompt in `.claude/agents/`
+        correct: true
+      - text: Усі проміжні читання файлів і виводи пошуку субагента лишаються в основному контексті, тож економії контексту немає
+        text_en: All intermediate file reads and search outputs of the subagent stay in the main context, so there is no context saving
+      - text: Субагент завжди має той самий набір інструментів, що й головна сесія, а поле `tools` лише описове
+        text_en: A subagent always has the same toolset as the main session, and the `tools` field is only descriptive
+    explanation: >
+      Сенс субагента — ізоляція: окреме вікно контексту, свій системний промпт і свій перелік інструментів із `tools`, а головна розмова отримує лише підсумок. Через це він добре підходить для задач, що залили б основний контекст виводами.
+    explanation_en: >
+      The point of a subagent is isolation: a separate context window, its own system prompt, and its own list of tools from `tools`, while the main conversation receives only the summary. That makes it a good fit for tasks that would flood the main context with output.
+    sources:
+      - https://code.claude.com/docs/en/sub-agents
+  - id: claude-code-012
+    level: senior
+    type: single
+    text: >-
+      У проєкті є довгий (близько 800 рядків) регламент релізу, який потрібен лише зрідка. Де його найкраще тримати, щоб
+      він не з'їдав контекст у кожній сесії, але був доступний за потреби?
+    text_en: >-
+      A project has a long (about 800 lines) release runbook that is needed only occasionally. Where is it best to keep it so that
+      it does not eat context in every session but is available when needed?
+    options:
+      - text: "У skill: у контексті постійно лише його ім'я й опис, а тіло завантажується, коли skill викликають"
+        text_en: "In a skill: only its name and description sit in context all the time, and the body loads when the skill is invoked"
+        correct: true
+      - text: У кореневому `CLAUDE.md`, бо Claude підвантажує його лише тоді, коли запит стосується релізів
+        text_en: In the root `CLAUDE.md`, because Claude loads it only when the request concerns releases
+      - text: У `CLAUDE.local.md`, бо цей файл завантажується на вимогу, лише коли ви згадаєте його в розмові
+        text_en: In `CLAUDE.local.md`, because that file is loaded on demand, only when you mention it in the conversation
+      - text: У скрипті hook `SessionStart`, бо вивід такого hook лишається поза контекстом, доки Claude його не запросить
+        text_en: In a `SessionStart` hook script, because such a hook's output stays outside the context until Claude asks for it
+    explanation: >
+      У звичайній сесії в контекст потрапляють лише імена й описи skills, а повний вміст — під час виклику. `CLAUDE.md` і `CLAUDE.local.md` у корені завантажуються на старті, а звичайний stdout hook `SessionStart` додається до контексту. Після виклику тіло skill лишається в розмові, тож його варто тримати стислим.
+    explanation_en: >
+      In a regular session only the names and descriptions of skills enter context, with the full content loaded on invocation. The root `CLAUDE.md` and `CLAUDE.local.md` are loaded at launch, and the plain stdout of a `SessionStart` hook is added to context. Once invoked, a skill body stays in the conversation, so it should be kept concise.
+    sources:
+      - https://code.claude.com/docs/en/skills

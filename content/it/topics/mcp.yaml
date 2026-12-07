@@ -1,0 +1,347 @@
+id: mcp
+title: Model Context Protocol
+title_en: Model Context Protocol
+description: Примітиви сервера й клієнта, життєвий цикл, транспорти, авторизація, безпека.
+description_en: Server and client primitives, lifecycle, transports, authorization, security.
+icon: plug
+questions:
+  - id: mcp-001
+    level: junior
+    type: single
+    text: "Застосунок-хост підключений до трьох MCP-серверів. Скільки MCP-клієнтів створює хост і як вони пов'язані із серверами?"
+    text_en: "A host application is connected to three MCP servers. How many MCP clients does the host create and how are they tied to the servers?"
+    options:
+      - text: "Три клієнти, по одному на сервер, і кожен клієнт спілкується рівно з одним сервером"
+        text_en: "Three clients, one per server, and each client talks to exactly one server"
+        correct: true
+      - text: "Один спільний клієнт, який розподіляє запити між трьома серверами за назвою методу"
+        text_en: "One shared client that routes requests among the three servers by method name"
+      - text: "Три клієнти, але кожен із них може одночасно працювати з усіма трьома серверами"
+        text_en: "Three clients, but each of them can work with all three servers at the same time"
+      - text: "Жодного окремого клієнта, бо хост сам надсилає JSON-RPC напряму кожному серверу"
+        text_en: "No separate client at all, because the host itself sends JSON-RPC straight to every server"
+    explanation: >
+      За архітектурою MCP хост створює й тримає кілька клієнтів, і кожен має відносини 1:1 з одним сервером. Завдяки цьому межі безпеки між серверами лишаються окремими, а один клієнт не змішує запити різних серверів.
+    explanation_en: >
+      In the MCP architecture the host creates and manages several clients, and each one has a 1:1 relationship with a single server. This keeps the security boundaries between servers separate, and one client never mixes requests of different servers.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/architecture#clients
+  - id: mcp-002
+    level: junior
+    type: single
+    text: "Сервер віддає вміст файлів проєкту, і саме застосунок вирішує, які з них прикріпити до контексту моделі. Модель сама їх не викликає. Який примітив сервера це описує?"
+    text_en: "A server exposes the contents of project files, and it is the application that decides which of them to attach to the model's context. The model does not invoke them itself. Which server primitive does this describe?"
+    options:
+      - text: "Resources, які керуються застосунком, бо клієнт сам вибирає й прикріплює дані"
+        text_en: "Resources, which are application-controlled because the client picks and attaches the data"
+        correct: true
+      - text: "Tools, які керуються моделлю, бо модель сама вирішує, коли їх викликати"
+        text_en: "Tools, which are model-controlled because the model decides when to call them"
+      - text: "Prompts, які керуються користувачем, бо він запускає їх як slash-команди"
+        text_en: "Prompts, which are user-controlled because the user starts them as slash commands"
+      - text: "Roots, які керуються сервером, бо він сам визначає межі своєї файлової системи"
+        text_en: "Roots, which are server-controlled because the server defines the limits of its own file system"
+    explanation: >
+      Специфікація розподіляє керування так: prompts обирає користувач, resources прикріплює застосунок, tools викликає модель. Roots не є примітивом сервера: це можливість клієнта (до того ж позначена застарілою).
+    explanation_en: >
+      The specification splits control like this: prompts are chosen by the user, resources are attached by the application, tools are invoked by the model. Roots are not a server primitive: they are a client capability (and are marked deprecated).
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/server
+  - id: mcp-003
+    level: junior
+    type: single
+    text: "MCP-сервер, який клієнт запускає як підпроцес через stdio, для налагодження друкує `Server started` у стандартний вивід, і клієнт починає видавати помилки розбору. Що виправити?"
+    text_en: "An MCP server that the client launches as a subprocess over stdio prints `Server started` to standard output for debugging, and the client starts reporting parse errors. What should be fixed?"
+    options:
+      - text: "Писати логи в `stderr`, а в `stdout` лишити лише повідомлення MCP по одному на рядок"
+        text_en: "Write logs to `stderr` and keep only MCP messages in `stdout`, one per line"
+        correct: true
+      - text: "Надсилати кожен рядок логу окремим JSON-RPC-запитом від сервера до клієнта через `stdout`"
+        text_en: "Send every log line as a separate JSON-RPC request from the server to the client over `stdout`"
+      - text: "Закрити `stdout` одразу після запуску, щоб сторонній вивід не потрапляв до клієнта"
+        text_en: "Close `stdout` right after startup so that stray output never reaches the client"
+      - text: "Перейти на Streamable HTTP, бо stdio-транспорт узагалі не дозволяє серверу вести логи"
+        text_en: "Move to Streamable HTTP, because the stdio transport does not let a server log at all"
+    explanation: >
+      У stdio сервер не має писати в `stdout` нічого, що не є коректним повідомленням MCP, а для логів можна вільно використовувати `stderr`. Надсилати запити від сервера через `stdout` теж заборонено: сервер там лише відповідає й сповіщає.
+    explanation_en: >
+      With stdio the server must not write anything to `stdout` that is not a valid MCP message, while `stderr` is free to use for logs. Sending requests from the server over `stdout` is also forbidden: there the server only responds and notifies.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio
+  - id: mcp-004
+    level: junior
+    type: multiple
+    text: "Нижче два повідомлення JSON-RPC 2.0 між клієнтом і сервером (метадані `_meta` пропущено для стислості). Які твердження правильні?"
+    text_en: "Below are two JSON-RPC 2.0 messages between a client and a server (the `_meta` metadata is omitted for brevity). Which statements are correct?"
+    code:
+      lang: json
+      source: |
+        {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+         "params": {"name": "get_weather", "arguments": {"city": "Lviv"}}}
+
+        {"jsonrpc": "2.0", "method": "notifications/progress",
+         "params": {"progressToken": "p1", "progress": 1}}
+    options:
+      - text: "Перше повідомлення є запитом, і відповідь на нього міститиме той самий `id`, тобто 7"
+        text_en: "The first message is a request, and the response to it will carry the same `id`, that is 7"
+        correct: true
+      - text: "Друге повідомлення є сповіщенням, бо воно не має `id`, тож відповіді на нього не буде"
+        text_en: "The second message is a notification because it has no `id`, so no response to it follows"
+        correct: true
+      - text: "Обидва повідомлення вимагають відповіді, бо в обох є поле `jsonrpc` зі значенням `2.0`"
+        text_en: "Both messages require a response because both carry the `jsonrpc` field set to `2.0`"
+      - text: "Запит без потреби у відповіді можна надіслати з `id`, що дорівнює `null`"
+        text_en: "A request that needs no response may be sent with an `id` equal to `null`"
+      - text: "Поле `method` у сповіщенні необов'язкове, якщо в `params` є `progressToken`"
+        text_en: "The `method` field in a notification is optional when `params` contains a `progressToken`"
+    explanation: >
+      Запит має рядковий або цілий `id`, а результат повертає той самий `id`. Сповіщення не має `id`, тому відповіді не очікує. На відміну від базового JSON-RPC, `id` в MCP не може бути `null`.
+    explanation_en: >
+      A request carries a string or integer `id`, and the result returns the same `id`. A notification has no `id`, so no response is expected. Unlike base JSON-RPC, an MCP `id` cannot be `null`.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic#requests
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic#notifications
+  - id: mcp-005
+    level: middle
+    type: single
+    text: "Клієнт надсилає на Streamable HTTP-сервер, що реалізує ревізію специфікації 2026-07-28, запит нижче. Чого в ньому не вистачає?"
+    text_en: "A client sends the request below to a Streamable HTTP server that implements revision 2026-07-28 of the specification. What is missing from it?"
+    code:
+      lang: json
+      source: |
+        {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "tools/list",
+          "params": {}
+        }
+    options:
+      - text: "У `params._meta` немає версії протоколу й можливостей клієнта, а окремий `initialize` не потрібен"
+        text_en: "`params._meta` lacks the protocol version and client capabilities, and a separate `initialize` is not needed"
+        correct: true
+      - text: "Спершу має відбутися `initialize`, а потім `notifications/initialized`, і лише тоді сервер прийме запит"
+        text_en: "An `initialize` followed by `notifications/initialized` must happen first, and only then will the server accept the request"
+      - text: "У запиті немає `Mcp-Session-Id`, який сервер видав би клієнту у відповіді на `initialize`"
+        text_en: "The request has no `Mcp-Session-Id`, which the server would have issued to the client in the `initialize` response"
+      - text: "У `params` бракує `capabilities` сервера, які клієнт мав отримати наперед через `server/discover`"
+        text_en: "`params` lacks the server `capabilities`, which the client had to obtain beforehand through `server/discover`"
+    explanation: >
+      Ревізія 2026-07-28 без станів: рукостискання й сесій немає, а кожен запит сам несе в `_meta` версію протоколу та можливості клієнта. `server/discover` необов'язковий; сервер у відповідь на непідтримувану версію поверне `UnsupportedProtocolVersionError`.
+    explanation_en: >
+      Revision 2026-07-28 is stateless: there is no handshake and no sessions, and every request carries the protocol version and client capabilities in `_meta`. `server/discover` is optional; for an unsupported version the server returns `UnsupportedProtocolVersionError`.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning#protocol-version-negotiation
+      - https://modelcontextprotocol.io/specification/2026-07-28/changelog
+  - id: mcp-006
+    level: middle
+    type: single
+    text: 'Клієнт на Streamable HTTP (ревізія 2026-07-28) надіслав запит нижче й тримає відповідь відкритою. Згодом сервер додає новий інструмент. Де клієнт отримає `notifications/tools/list_changed`?'
+    text_en: 'A client on Streamable HTTP (revision 2026-07-28) sent the request below and keeps the response open. Later the server adds a new tool. Where does the client receive `notifications/tools/list_changed`?'
+    code:
+      lang: json
+      source: |
+        {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "subscriptions/listen",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            },
+            "notifications": { "toolsListChanged": true }
+          }
+        }
+    options:
+      - text: "У потоці відповіді на цей самий запит `subscriptions/listen`, бо клієнт увімкнув цей тип сповіщень"
+        text_en: "On the response stream of this very `subscriptions/listen` request, because the client opted in to this notification type"
+        correct: true
+      - text: "На окремому GET-потоці до MCP-ендпоінта, який прив'язаний до `Mcp-Session-Id` цього клієнта"
+        text_en: "On a separate GET stream to the MCP endpoint that is bound to this client's `Mcp-Session-Id`"
+      - text: "У потоці відповіді на наступний `tools/call`, бо сповіщення про інструменти супроводжують їхні виклики"
+        text_en: "On the response stream of the next `tools/call`, because tool notifications accompany tool invocations"
+      - text: "Ніде: сервер не надсилає зміни, тож клієнт мусить періодично опитувати `tools/list` сам"
+        text_en: "Nowhere: the server does not push changes, so the client has to poll `tools/list` itself"
+    explanation: >
+      `subscriptions/listen` відкриває довгоживучий потік, куди сервер надсилає лише ті типи сповіщень, які клієнт вказав у `notifications`. GET-ендпоінт і сесії з ревізії 2026-07-28 прибрано, а сповіщення, пов'язані з запитом, ідуть у відповіді на цей запит.
+    explanation_en: >
+      `subscriptions/listen` opens a long-lived stream to which the server sends only the notification types the client listed in `notifications`. The GET endpoint and sessions were removed in revision 2026-07-28, and request-scoped notifications go on the response of their own request.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#list-changed-notification
+  - id: mcp-007
+    level: middle
+    type: single
+    text: "Інструмент `book_flight` отримав `departure_date` у минулому. Сервер (ревізія 2026-07-28) має повідомити про це так, щоб модель могла виправити аргумент і повторити виклик. Що він повертає?"
+    text_en: "The `book_flight` tool received a `departure_date` in the past. The server (revision 2026-07-28) must report this so that the model can fix the argument and retry. What does it return?"
+    options:
+      - text: "Звичайний результат `tools/call` з `isError: true` і текстом у `content`, що пояснює причину"
+        text_en: "A normal `tools/call` result with `isError: true` and text in `content` explaining the reason"
+        correct: true
+      - text: "JSON-RPC помилку з кодом `-32602` та повідомленням `Invalid params` і назвою поля дати"
+        text_en: "A JSON-RPC error with code `-32602`, the message `Invalid params` and the name of the date field"
+      - text: "Результат з `isError: false`, а проблему описує лише текст у `content` для користувача"
+        text_en: "A result with `isError: false`, where only the `content` text describes the problem for the user"
+      - text: "HTTP-відповідь `400` без JSON-RPC тіла, і хост сам вирішує, що показати моделі"
+        text_en: "An HTTP `400` response without a JSON-RPC body, and the host itself decides what to show the model"
+    explanation: >
+      Помилки виконання інструмента (валідація значень, бізнес-логіка, збої API) повертаються в результаті з `isError: true`, і клієнту варто передати їх моделі для самовиправлення. JSON-RPC помилки лишаються для протокольних проблем: невідомий інструмент або запит, що порушує схему.
+    explanation_en: >
+      Tool execution errors (value validation, business logic, API failures) are returned in a result with `isError: true`, and the client should pass them to the model for self-correction. JSON-RPC errors are kept for protocol problems such as an unknown tool or a request that violates the schema.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling
+  - id: mcp-008
+    level: middle
+    type: multiple
+    text: 'Сервер (ревізія 2026-07-28) відповів на `tools/call` з `id: 5` результатом нижче. Які твердження про подальші кроки правильні?'
+    text_en: 'The server (revision 2026-07-28) answered a `tools/call` with `id: 5` with the result below. Which statements about the next steps are correct?'
+    code:
+      lang: json
+      source: |
+        {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "result": {
+            "resultType": "input_required",
+            "inputRequests": {
+              "confirm": {
+                "method": "elicitation/create",
+                "params": {
+                  "mode": "form",
+                  "message": "Delete 12 files?",
+                  "requestedSchema": {
+                    "type": "object",
+                    "properties": { "ok": { "type": "boolean" } }
+                  }
+                }
+              }
+            },
+            "requestState": "eyJzdGVwIjoxfQ.9fK2"
+          }
+        }
+    options:
+      - text: "Клієнт отримує відповідь користувача й повторює `tools/call` з `inputResponses`, де ключ `confirm`"
+        text_en: "The client collects the user's answer and retries `tools/call` with `inputResponses` keyed by `confirm`"
+        correct: true
+      - text: "Клієнт повертає `requestState` у повторному запиті без змін і не розбирає його вміст"
+        text_en: "The client returns `requestState` in the retry unchanged and does not parse its contents"
+        correct: true
+      - text: "Повторний запит має інший JSON-RPC `id`, ніж початковий запит з `id: 5`"
+        text_en: "The retry has a different JSON-RPC `id` than the initial request with `id: 5`"
+        correct: true
+      - text: "Сервер уже надіслав `elicitation/create` окремим запитом в SSE-потоці, і клієнт відповідає на нього"
+        text_en: "The server has already sent `elicitation/create` as a separate request on the SSE stream, and the client answers it"
+      - text: "Клієнт розкодовує `requestState` і підставляє туди відповідь, щоб сервер відновив стан"
+        text_en: "The client decodes `requestState` and inserts the answer into it so the server can restore state"
+    explanation: >
+      Multi Round-Trip Requests замінюють серверні запити до клієнта: початковий запит завершується, клієнт збирає введення й повторює запит з `inputResponses` та незмінним `requestState`, під новим `id`. Сервер не надсилає окремих запитів у потоці, а `requestState` для клієнта непрозорий.
+    explanation_en: >
+      Multi Round-Trip Requests replace server-initiated requests: the initial request ends, and the client gathers the input and retries with `inputResponses` and the unchanged `requestState`, under a new `id`. The server sends no separate requests on the stream, and `requestState` is opaque to the client.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#calling-tools
+  - id: mcp-009
+    level: senior
+    type: single
+    text: "Захищений OAuth MCP-сервер для інструмента `list_repos` має звернутися до стороннього API репозиторіїв. Розробник пропонує переслати туди токен доступу, який клієнт надіслав до MCP-сервера, щоб не просити користувача авторизуватися вдруге. Як це оцінити за специфікацією?"
+    text_en: "An OAuth-protected MCP server must call a third-party repository API for its `list_repos` tool. A developer proposes forwarding the access token the client sent to the MCP server, so the user need not sign in a second time. How does the specification judge this?"
+    options:
+      - text: "Не можна, бо токен призначений MCP-серверу, а до стороннього API сервер звертається як OAuth-клієнт зі своїм токеном"
+        text_en: "Not allowed: the token is meant for the MCP server, which calls the third-party API as an OAuth client with its own token"
+        correct: true
+      - text: "Можна, якщо сторонній API довіряє тому самому серверу авторизації й токен ще не прострочений"
+        text_en: "Allowed if the third-party API trusts the same authorization server and the token has not expired yet"
+      - text: "Можна, якщо MCP-сервер не змінює токен і передає його лише каналом із TLS"
+        text_en: "Allowed if the MCP server does not modify the token and forwards it only over a TLS channel"
+      - text: "Заборонено лише для токенів із широкими scope, а вузький токен на кшталт `repo:read` пересилати можна"
+        text_en: "Forbidden only for tokens with broad scopes, while a narrow token such as `repo:read` may be forwarded"
+    explanation: >
+      MCP-сервер, як сервер ресурсів, має приймати лише токени, видані саме для нього (перевіряючи audience), і не має пересилати отриманий токен далі. Токен для стороннього API видає його власний сервер авторизації. Пересилання зламало б межі довіри й розмило б відповідальність за дії.
+    explanation_en: >
+      As a resource server, the MCP server must accept only tokens issued for it (checking the audience) and must not pass the received token on. The token for the third-party API is issued by that API's own authorization server. Forwarding would break trust boundaries and blur accountability for actions.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#access-token-privilege-restriction
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling
+  - id: mcp-010
+    level: senior
+    type: single
+    text: 'Сервер без власного сховища відповідає на `tools/call` для `refund_order` результатом нижче. У `requestState` лежить base64 від `{"orderId":"A-1042","refundCents":4500}`, а після підтвердження користувача сервер виконує повернення на суму зі стану. Що тут не так і що виправити?'
+    text_en: 'A server with no storage of its own answers a `tools/call` for `refund_order` with the result below. `requestState` holds base64 of `{"orderId":"A-1042","refundCents":4500}`, and after the user confirms, the server issues the refund for the amount in the state. What is wrong here and what should change?'
+    code:
+      lang: json
+      source: |
+        {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "result": {
+            "resultType": "input_required",
+            "inputRequests": {
+              "confirm": { "method": "elicitation/create", "params": { "mode": "form", "message": "Refund 45.00?", "requestedSchema": { "type": "object", "properties": {} } } }
+            },
+            "requestState": "eyJvcmRlcklkIjoiQS0xMDQyIiwicmVmdW5kQ2VudHMiOjQ1MDB9"
+          }
+        }
+    options:
+      - text: "Стан проходить через клієнта, тож його можуть підмінити; потрібен HMAC чи AEAD, прив'язка до користувача й короткий TTL"
+        text_en: "The state passes through the client, so it can be tampered with; it needs an HMAC or AEAD, binding to the user and a short TTL"
+        correct: true
+      - text: "Проблема лише в base64: якщо замінити кодування на hex, клієнт не зможе прочитати суму й підмінити її"
+        text_en: "The problem is only base64: if the encoding is replaced with hex, the client cannot read the amount and tamper with it"
+      - text: "Клієнт має підписувати `requestState` власним ключем перед повторним запитом, і цього достатньо для довіри"
+        text_en: "The client should sign `requestState` with its own key before the retry, and that is enough for trust"
+      - text: "Стан треба прибрати з відповіді й тримати в пам'яті сервера за `Mcp-Session-Id`, який видано клієнту"
+        text_en: "The state should be dropped from the response and kept in server memory under the `Mcp-Session-Id` issued to the client"
+    explanation: >
+      Сервер зобов'язаний вважати `requestState` керованим нападником входом: якщо він впливає на гроші чи авторизацію, потрібен захист цілісності (HMAC або AEAD), а для запобігання повтору варто вкласти в нього користувача, короткий TTL і ознаку вихідного запиту. Інше кодування приховує дані, але не захищає від підміни, а сесій у цій ревізії немає.
+    explanation_en: >
+      The server must treat `requestState` as attacker-controlled input: if it influences money or authorization, integrity protection (HMAC or AEAD) is required, and to limit replay it should embed the user, a short TTL and an identifier of the originating request. A different encoding only hides the data without preventing tampering, and this revision has no sessions.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr#server-requirements-basic-workflow
+  - id: mcp-011
+    level: senior
+    type: multiple
+    text: "Хост підключає сторонній MCP-сервер, чиї інструменти (зокрема `delete_records`) мають анотації з опису, що вони безпечні. Які практики відповідають специфікації 2026-07-28?"
+    text_en: "A host connects a third-party MCP server whose tools (including `delete_records`) carry annotations describing them as safe. Which practices match the 2026-07-28 specification?"
+    options:
+      - text: "Вважати анотації інструментів недовіреними, доки сервер не належить до довірених"
+        text_en: "Treat tool annotations as untrusted unless the server is a trusted one"
+        correct: true
+      - text: "Показувати користувачеві вхідні аргументи виклику до надсилання серверу, щоб запобігти витоку даних"
+        text_en: "Show the user the call's input arguments before sending them to the server, to prevent data exfiltration"
+        correct: true
+      - text: "Залишати людину в циклі з правом відхилити виклик інструмента, зокрема для чутливих операцій"
+        text_en: "Keep a human in the loop with the ability to deny a tool call, especially for sensitive operations"
+        correct: true
+      - text: "Пропускати підтвердження для інструментів, які в анотаціях називають себе безпечними"
+        text_en: "Skip confirmation for tools that call themselves safe in their annotations"
+      - text: "Передавати результат інструмента моделі без перевірки, бо за очищення виводу відповідає сервер"
+        text_en: "Pass the tool result to the model unchecked, because the server is responsible for sanitizing output"
+    explanation: >
+      Анотації описує сам сервер, тож без довіри до нього вони лише підказки, і на них не можна будувати рішення про пропуск підтвердження. Клієнтам також варто валідувати результати перед передачею моделі: очищення на боці сервера цього не замінює.
+    explanation_en: >
+      Annotations are written by the server itself, so without trust in it they are only hints, and a decision to skip confirmation cannot rest on them. Clients should also validate results before handing them to the model: server-side sanitizing does not replace that.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#security-considerations
+  - id: mcp-012
+    level: senior
+    type: single
+    text: "Сервер кошика працював на ревізії 2025-11-25 і тримав стан кошика в пам'яті за `Mcp-Session-Id`. Команда переходить на ревізію 2026-07-28 і ставить дві репліки за балансувальником. Як зберегти стан кошика за специфікацією?"
+    text_en: "A cart server ran on revision 2025-11-25 and kept the cart state in memory under `Mcp-Session-Id`. The team moves to revision 2026-07-28 and puts two replicas behind a load balancer. How should the cart state be kept according to the specification?"
+    options:
+      - text: "Створювати кошик інструментом, що повертає явний ідентифікатор, і приймати його аргументом наступних викликів, перевіряючи права"
+        text_en: "Create the cart via a tool returning an explicit identifier, accept it as an argument of later calls, and check authorization"
+        correct: true
+      - text: "Видавати `Mcp-Session-Id` у відповіді на перший запит і ввімкнути на балансувальнику прив'язку сесій до репліки"
+        text_en: "Issue an `Mcp-Session-Id` in the first response and enable session affinity to a replica on the load balancer"
+      - text: "Класти ідентифікатор кошика в `_meta` з можливостями клієнта, які клієнт надсилає з кожним запитом"
+        text_en: "Put the cart identifier into the client capabilities `_meta` that the client sends with every request"
+      - text: "Тримати кошик у репліці, що обслуговує потік `subscriptions/listen` цього клієнта, і слати зміни туди"
+        text_en: "Keep the cart in the replica serving this client's `subscriptions/listen` stream and push changes there"
+    explanation: >
+      Протокольних сесій у ревізії 2026-07-28 немає, тому стан між викликами передають явними ідентифікаторами: інструмент створення повертає handle, а наступні виклики приймають його аргументом. Дані можуть лежати в спільному сховищі, а права варто перевіряти на кожен виклик, бо ідентифікатор лише назва.
+    explanation_en: >
+      Revision 2026-07-28 has no protocol-level sessions, so state across calls is carried by explicit identifiers: a creation tool returns a handle and later calls accept it as an argument. The data can live in a shared store, and authorization should be checked on every call, because the handle is only a name.
+    sources:
+      - https://modelcontextprotocol.io/specification/2026-07-28/server/tools#stateful-tools
+      - https://modelcontextprotocol.io/specification/2026-07-28/changelog

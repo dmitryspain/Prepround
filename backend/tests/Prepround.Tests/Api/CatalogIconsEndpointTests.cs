@@ -28,12 +28,13 @@ public class CatalogIconsEndpointTests(PostgresFixture postgres)
         ["messaging"] = ("rabbitmq", "Mq"),         ["api-design"] = ("swagger", "Ap"),         ["javascript"] = ("javascript", "Js"),
         ["typescript"] = ("typescript", "Ts"),         ["html-css"] = ("html5", "Hc"),         ["web-performance"] = ("gauge", "Wp"),
         ["frontend-testing"] = ("jest", "Ft"),         ["docker-k8s"] = ("kubernetes", "K8"),         ["aws"] = ("amazonwebservices", "Aw"),
-        ["azure"] = ("microsoftazure", "Az"),
+        ["azure"] = ("microsoftazure", "Az"),         ["claude"] = ("claudecolor", "Cl"),
     };
 
     /// <summary>Topic icons by content (brand logo or pictogram); since e124b97 every topic has one.</summary>
     private static readonly Dictionary<string, string> CardTopicIcons = new()
     {
+        ["claude-api"] = "sparkles", ["claude-code"] = "squareterminal", ["mcp"] = "plug",
         ["angular-change-detection"] = "angular", ["angular-components"] = "angular", ["angular-di"] = "angular",
         ["angular-routing-forms"] = "angular", ["api-design"] = "swagger", ["architecture"] = "boxes",
         ["aspnet-core"] = "dotnet", ["aws"] = "amazonwebservices", ["azure"] = "microsoftazure", ["celery"] = "celery",
