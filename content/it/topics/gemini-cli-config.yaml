@@ -1,0 +1,441 @@
+id: gemini-cli-config
+title: 'Gemini CLI: налаштування й безпека'
+title_en: 'Gemini CLI: Config and Security'
+description: '`settings.json` і пріоритет, пісочниця, довірені теки, режими підтверджень, MCP-сервери, розширення, власні команди.'
+description_en: '`settings.json` and precedence, sandboxing, trusted folders, approval modes, MCP servers, extensions, custom commands.'
+icon: shieldcheck
+questions:
+  - id: gemini-cli-config-001
+    level: junior
+    type: single
+    text: >-
+      У користувацькому `~/.gemini/settings.json` задано `general.defaultApprovalMode` зі значенням
+      `auto_edit`. У теці довіреного проєкту є файл `.gemini/settings.json` (нижче). Прапорців
+      запуску, змінних середовища й системного файла налаштувань немає. Який режим підтверджень
+      застосує Gemini CLI 0.72 у цьому проєкті?
+    text_en: >-
+      The user file `~/.gemini/settings.json` sets `general.defaultApprovalMode` to `auto_edit`.
+      A trusted project contains the `.gemini/settings.json` file shown below. There are no launch
+      flags, environment variables or system settings file. Which approval mode does Gemini CLI 0.72
+      use in this project?
+    code:
+      lang: json
+      source: |
+        {
+          "general": {
+            "defaultApprovalMode": "default"
+          }
+        }
+    options:
+      - text: '`default`, бо проєктний файл перекриває користувацький'
+        text_en: '`default`, because the project file overrides the user file'
+        correct: true
+      - text: '`auto_edit`, бо користувацький файл діє для всіх проєктів і має вищий пріоритет'
+        text_en: '`auto_edit`, because the user file applies to every project and ranks higher'
+      - text: 'Запитає, який із двох файлів застосувати, і збереже вибір у `~/.gemini`'
+        text_en: 'It asks which of the two files to apply and stores the choice in `~/.gemini`'
+      - text: 'Файли об''єднаються, а для суперечливого ключа візьметься суворіше значення'
+        text_en: 'The files are merged, and for a conflicting key the stricter value is used'
+    explanation: >
+      Налаштування шаруються: користувацький файл перекриває типові значення, а проєктний `.gemini/settings.json`
+      перекриває користувацький (системний файл перекрив би всі). Жодного «суворішого значення» чи діалогу
+      вибору немає, тож береться значення з проєкту.
+    explanation_en: >
+      Settings are layered: the user file overrides defaults and the project `.gemini/settings.json` overrides
+      the user file (only a system settings file would override both). There is no "stricter value" rule or
+      selection dialog, so the project value is used.
+    sources:
+      - https://geminicli.com/docs/reference/configuration/#configuration-layers
+  - id: gemini-cli-config-002
+    level: junior
+    type: single
+    text: >-
+      Ви хочете, щоб Gemini CLI 0.72 сам застосовував правки файлів (`replace`, `write_file`), але
+      про кожну shell-команду й інші інструменти й далі питав дозволу. Яке значення режиму підтверджень
+      (`--approval-mode`) це дає?
+    text_en: >-
+      You want Gemini CLI 0.72 to apply file edits (`replace`, `write_file`) on its own, while still
+      asking permission for every shell command and other tools. Which approval mode value
+      (`--approval-mode`) gives this?
+    options:
+      - text: '`auto_edit`'
+        text_en: '`auto_edit`'
+        correct: true
+      - text: '`default` (типовий режим)'
+        text_en: '`default` (the standard mode)'
+      - text: '`yolo` (схвалює все)'
+        text_en: '`yolo` (approves everything)'
+      - text: '`plan` (лише читання)'
+        text_en: '`plan` (read-only)'
+    explanation: >
+      `auto_edit` автоматично схвалює інструменти редагування, а решту інструментів схвалюють вручну. `default`
+      питає про кожен виклик, `yolo` схвалює все без винятку, а `plan` — режим лише для читання.
+    explanation_en: >
+      `auto_edit` auto-approves the edit tools and prompts for the others. `default` asks for every call,
+      `yolo` approves everything without exception, and `plan` is a read-only mode.
+    sources:
+      - https://geminicli.com/docs/reference/configuration/#command-line-arguments
+  - id: gemini-cli-config-003
+    level: junior
+    type: multiple
+    text: >-
+      У корені проєкту ви створили `.geminiignore` із рядками `/archive/` і `apikeys.txt`. Що з цього
+      правда для Gemini CLI?
+    text_en: >-
+      You created `.geminiignore` in the project root with the lines `/archive/` and `apikeys.txt`.
+      Which statements are true for Gemini CLI?
+    options:
+      - text: 'Синтаксис здебільшого як у `.gitignore`: рядки з `#` — коментарі, підтримуються glob-шаблони, `!` скасовує шаблон'
+        text_en: 'The syntax mostly follows `.gitignore`: `#` lines are comments, globs work, and `!` negates a pattern'
+        correct: true
+      - text: 'Інструменти, що враховують файл, виключають збіжні шляхи, зокрема коли файли додають через `@`'
+        text_en: 'Tools that honor the file exclude matching paths, including when files are shared with `@`'
+        correct: true
+      - text: 'Зміни в файлі набирають чинності після перезапуску сесії Gemini CLI'
+        text_en: 'Changes to the file take effect after restarting the Gemini CLI session'
+        correct: true
+      - text: 'Збіжні файли стають невидимими й для Git, як у глобальному списку виключень'
+        text_en: 'Matching files also become invisible to Git, like in a global exclude list'
+      - text: 'Файл діє на запущену сесію одразу, перезапуск не потрібен після кожного редагування'
+        text_en: 'The file affects a running session at once, with no restart after each edit'
+    explanation: >
+      `.geminiignore` працює за правилами `.gitignore` для інструментів Gemini CLI, але не змінює видимість файлів
+      для інших сервісів, як-от Git. Після змін сесію треба перезапустити.
+    explanation_en: >
+      `.geminiignore` follows `.gitignore` conventions for Gemini CLI tools but does not change file visibility for
+      other services such as Git. The session must be restarted after changes.
+    sources:
+      - https://geminicli.com/docs/cli/gemini-ignore/
+  - id: gemini-cli-config-004
+    level: junior
+    type: single
+    text: >-
+      У репозиторії лежить файл `<project>/.gemini/commands/git/commit.toml` із вмістом нижче. Як цю
+      власну команду викликають у Gemini CLI?
+    text_en: >-
+      A repository contains the file `<project>/.gemini/commands/git/commit.toml` with the content below.
+      How is this custom command invoked in Gemini CLI?
+    code:
+      lang: toml
+      source: |
+        description = "Generates a commit message."
+        prompt = "Write a Conventional Commit message for the staged changes."
+    options:
+      - text: '`/git:commit`'
+        text_en: '`/git:commit`'
+        correct: true
+      - text: '`/commit`'
+        text_en: '`/commit`'
+      - text: '`/git/commit`'
+        text_en: '`/git/commit`'
+      - text: '`/commands:git:commit`'
+        text_en: '`/commands:git:commit`'
+    explanation: >
+      Ім'я команди бере шлях відносно теки `commands`, а роздільник підтек перетворюється на двокрапку. Тому
+      `git/commit.toml` стає `/git:commit`, а не `/commit`.
+    explanation_en: >
+      The command name comes from the path relative to the `commands` folder, and the folder separator becomes
+      a colon. So `git/commit.toml` becomes `/git:commit`, not `/commit`.
+    sources:
+      - https://geminicli.com/docs/cli/custom-commands/#naming-and-namespacing
+  - id: gemini-cli-config-005
+    level: middle
+    type: single
+    text: >-
+      У користувацькому `settings.json` задано пісочницю Docker (нижче). Ви запускаєте
+      `GEMINI_SANDBOX=podman gemini` без прапорця `-s`. Яку пісочницю використає Gemini CLI?
+    text_en: >-
+      The user `settings.json` sets a Docker sandbox (below). You run `GEMINI_SANDBOX=podman gemini`
+      without the `-s` flag. Which sandbox does Gemini CLI use?
+    code:
+      lang: json
+      source: |
+        {
+          "tools": {
+            "sandbox": "docker"
+          }
+        }
+    options:
+      - text: 'Podman, бо змінна середовища має вищий пріоритет за файл налаштувань'
+        text_en: 'Podman, because an environment variable ranks above the settings file'
+        correct: true
+      - text: 'Docker, бо `settings.json` читається першим і змінна вже нічого не змінює'
+        text_en: 'Docker, because `settings.json` is read first and the variable changes nothing'
+      - text: 'Жодної: суперечливі значення вимикають пісочницю до виправлення'
+        text_en: 'None: conflicting values turn the sandbox off until fixed'
+      - text: 'Обидві по черзі: спершу Docker, а за його відмови Podman'
+        text_en: 'Both in turn: Docker first, and Podman if Docker fails'
+    explanation: >
+      Спосіб увімкнення пісочниці визначається за пріоритетом: прапорець `-s`/`--sandbox`, потім змінна
+      `GEMINI_SANDBOX`, потім ключ `tools.sandbox` у `settings.json`. Тож змінна перекриває файл, і береться
+      Podman.
+    explanation_en: >
+      The sandbox is chosen by precedence: the `-s`/`--sandbox` flag, then the `GEMINI_SANDBOX` variable, then
+      the `tools.sandbox` key in `settings.json`. The variable overrides the file, so Podman is used.
+    sources:
+      - https://geminicli.com/docs/cli/sandbox/#configuration
+  - id: gemini-cli-config-006
+    level: middle
+    type: multiple
+    text: >-
+      Увімкнено перевірку довірених тек. Ви відкрили в інтерактивній сесії Gemini CLI теку, яку позначили
+      «Don't trust». У ній є `.gemini/settings.json` з `mcpServers`, файл `.env` і власні команди. Що
+      станеться у «безпечному режимі»?
+    text_en: >-
+      Folder trust is enabled. In an interactive Gemini CLI session you open a folder and choose "Don't trust".
+      It contains `.gemini/settings.json` with `mcpServers`, an `.env` file and custom commands. What happens
+      in "safe mode"?
+    options:
+      - text: 'Проєктний `.gemini/settings.json` не завантажується, тож його налаштування не діють'
+        text_en: 'The project `.gemini/settings.json` is not loaded, so its settings have no effect'
+        correct: true
+      - text: 'Файли `.env` із цього проєкту не завантажуються в середовище'
+        text_en: 'The `.env` files from this project are not loaded into the environment'
+        correct: true
+      - text: 'MCP-сервери не підключаються, навіть якщо вони задані деінде'
+        text_en: 'MCP servers do not connect, even if they are defined elsewhere'
+        correct: true
+      - text: 'Користувацький `~/.gemini/settings.json` теж ігнорується, і діють лише типові значення'
+        text_en: 'The user `~/.gemini/settings.json` is ignored too, and only defaults apply'
+      - text: 'Gemini CLI відмовляється запускатися, доки теку не позначать довіреною'
+        text_en: 'Gemini CLI refuses to start until the folder is marked as trusted'
+    explanation: >
+      Недовірена тека відкриває обмежений режим: проєктні налаштування й `.env` не завантажуються, MCP-сервери
+      не підключаються, власні команди не вантажаться, а розширення не можна встановлювати. Глобальні
+      налаштування користувача при цьому читаються, а CLI запускається.
+    explanation_en: >
+      An untrusted folder opens a restricted mode: project settings and `.env` are not loaded, MCP servers do not
+      connect, custom commands are not loaded, and extensions cannot be installed. The user's global settings are
+      still read, and the CLI starts.
+    sources:
+      - https://geminicli.com/docs/cli/trusted-folders/#why-trust-matters-the-impact-of-an-untrusted-workspace
+  - id: gemini-cli-config-007
+    level: middle
+    type: single
+    text: >-
+      Сервер `docs` у `settings.json` (нижче) надає інструменти `search`, `fetch`, `delete` і `admin_reset`.
+      Які з них модель зможе викликати через цей сервер?
+    text_en: >-
+      The `docs` server in `settings.json` (below) exposes the tools `search`, `fetch`, `delete` and
+      `admin_reset`. Which of them can the model call through this server?
+    code:
+      lang: json
+      source: |
+        {
+          "mcpServers": {
+            "docs": {
+              "command": "node",
+              "args": ["docs-server.js"],
+              "includeTools": ["search", "fetch", "delete"],
+              "excludeTools": ["delete"]
+            }
+          }
+        }
+    options:
+      - text: '`search` і `fetch`'
+        text_en: '`search` and `fetch`'
+        correct: true
+      - text: '`search`, `fetch` і `delete`'
+        text_en: '`search`, `fetch` and `delete`'
+      - text: '`search`, `fetch` і `admin_reset`'
+        text_en: '`search`, `fetch` and `admin_reset`'
+      - text: 'Усі чотири, бо `includeTools` лише впорядковує список'
+        text_en: 'All four, because `includeTools` only orders the list'
+    explanation: >
+      `includeTools` працює як список дозволених, тож `admin_reset` відпадає. Інструмент, що є в обох списках,
+      виключається, бо `excludeTools` має пріоритет, тому лишаються `search` і `fetch`.
+    explanation_en: >
+      `includeTools` acts as an allowlist, so `admin_reset` is dropped. A tool listed in both lists is excluded
+      because `excludeTools` takes precedence, which leaves `search` and `fetch`.
+    sources:
+      - https://geminicli.com/docs/reference/configuration/#mcpservers
+  - id: gemini-cli-config-008
+    level: middle
+    type: multiple
+    text: >-
+      Власна команда `grep-code.toml` (нижче) викликається як `/grep-code It's complicated`. Що правда
+      про обробку `{{args}}`?
+    text_en: >-
+      The custom command `grep-code.toml` (below) is invoked as `/grep-code It's complicated`. Which
+      statements about `{{args}}` handling are true?
+    code:
+      lang: toml
+      source: |
+        prompt = """
+        Please summarize the findings for the pattern `{{args}}`.
+
+        Search Results:
+        !{grep -r {{args}} .}
+        """
+    options:
+      - text: 'Усередині `!{...}` аргументи автоматично екрануються для shell'
+        text_en: 'Inside `!{...}` the arguments are automatically shell-escaped'
+        correct: true
+      - text: 'Перед виконанням CLI показує вже підставлену команду й просить підтвердження'
+        text_en: 'Before running, the CLI shows the already substituted command and asks for confirmation'
+        correct: true
+      - text: 'У тілі промпту поза `!{...}` аргументи підставляються як є, без екранування'
+        text_en: 'In the prompt body outside `!{...}` the arguments are substituted as typed, unescaped'
+        correct: true
+      - text: 'Оскільки `{{args}}` є, набраний текст ще й дописується в кінець промпту'
+        text_en: 'Because `{{args}}` is present, the typed text is also appended to the end of the prompt'
+      - text: 'Команду з `!{...}` виконано без підтвердження, бо її написав сам користувач'
+        text_en: 'The `!{...}` command runs without confirmation because the user authored it'
+    explanation: >
+      Плейсхолдер у `!{...}` екранується для shell, а команду перед запуском показують на підтвердження. У тексті
+      промпту аргументи йдуть як є. Дописування в кінець промпту — це типова поведінка лише для команд без `{{args}}`.
+    explanation_en: >
+      The placeholder inside `!{...}` is shell-escaped, and the command is shown for confirmation before it runs. In
+      the prompt text the arguments are inserted as typed. Appending to the end of the prompt is the default only for
+      commands without `{{args}}`.
+    sources:
+      - https://geminicli.com/docs/cli/custom-commands/#handling-arguments
+  - id: gemini-cli-config-009
+    level: senior
+    type: multiple
+    text: >-
+      Ви оцінюєте стороннє розширення Gemini CLI з маніфестом `gemini-extension.json`, що містить `mcpServers`,
+      `excludeTools` і теку `policies/`. Які гарантії безпеки дає сама система розширень?
+    text_en: >-
+      You are evaluating a third-party Gemini CLI extension with a `gemini-extension.json` manifest that has
+      `mcpServers`, `excludeTools` and a `policies/` folder. Which security guarantees does the extension system
+      itself give?
+    options:
+      - text: 'Рішення `allow` і режим `yolo` у політиках розширення ігноруються'
+        text_en: '`allow` decisions and `yolo` mode in extension policies are ignored'
+        correct: true
+      - text: 'Параметр `trust` для MCP-серверів розширення не підтримується, тож підтвердження лишаються'
+        text_en: 'The `trust` option is not supported for the extension MCP servers, so confirmations stay'
+        correct: true
+      - text: 'Розширення бачить лише безпечні змінні на кшталт `PATH` і ті, що задекларовані в `settings`'
+        text_en: 'The extension sees only safe variables such as `PATH` and those declared in `settings`'
+        correct: true
+      - text: 'Розширення успадковує повне середовище оболонки, тож токени доступні його серверам'
+        text_en: 'The extension inherits the full shell environment, so tokens reach its servers'
+      - text: 'Політики розширення можуть сховати діалог підтвердження для будь-якого інструмента'
+        text_en: 'Extension policies can hide the confirmation dialog for any tool'
+    explanation: >
+      Gemini CLI свідомо ігнорує в політиках розширень `allow` та `yolo`, не підтримує `trust` для їхніх
+      MCP-серверів і передає їм лише безпечні й явно задекларовані змінні середовища. Тож розширення не здатне
+      тихо схвалити виклики інструментів.
+    explanation_en: >
+      Gemini CLI deliberately ignores `allow` and `yolo` in extension policies, does not support `trust` for their
+      MCP servers, and passes them only safe and explicitly declared environment variables. An extension therefore
+      cannot silently approve tool calls.
+    sources:
+      - https://geminicli.com/docs/extensions/reference/#policy-engine
+      - https://geminicli.com/docs/extensions/reference/#environment-variable-sanitization
+  - id: gemini-cli-config-010
+    level: senior
+    type: single
+    text: >-
+      Адміністратор поклав у системну теку політик правило (перший блок), а користувач у `~/.gemini/policies`
+      — друге (нижче). Яке рішення діятиме для команди `git status`?
+    text_en: >-
+      An administrator put a rule (first block) in the system policy folder, and a user put the second one in
+      `~/.gemini/policies`. Which decision applies to the command `git status`?
+    code:
+      lang: toml
+      source: |
+        # admin policy file
+        [[rule]]
+        toolName = "run_shell_command"
+        commandPrefix = "git"
+        decision = "ask_user"
+        priority = 1
+
+        # user policy file
+        [[rule]]
+        toolName = "run_shell_command"
+        commandPrefix = "git"
+        decision = "allow"
+        priority = 999
+    options:
+      - text: '`ask_user`, бо політики адміністратора перекривають користувацькі незалежно від `priority`'
+        text_en: '`ask_user`, because admin policies override user ones regardless of `priority`'
+        correct: true
+      - text: '`allow`, бо `priority = 999` більший за `priority = 1`'
+        text_en: '`allow`, because `priority = 999` is greater than `priority = 1`'
+      - text: '`ask_user`, бо з двох збіжних правил діє суворіше'
+        text_en: '`ask_user`, because the stricter of two matching rules always applies'
+      - text: 'Помилка завантаження: два правила для однієї команди суперечать одне одному'
+        text_en: 'A loading error: two rules for the same command contradict each other'
+    explanation: >
+      Рівень політики (tier) важить більше, ніж `priority` у файлі: підсумковий пріоритет складається з бази
+      рівня та частки `priority`, тому адміністраторські правила завжди перекривають користувацькі. «Суворіше
+      виграє» тут не працює: виграє правило з найвищим підсумковим пріоритетом.
+    explanation_en: >
+      The policy tier outweighs the in-file `priority`: the final priority is the tier base plus a fraction of
+      `priority`, so admin rules always override user rules. A "stricter wins" rule does not exist here: the rule
+      with the highest final priority wins.
+    sources:
+      - https://geminicli.com/docs/reference/policy-engine/#priority-system-and-tiers
+  - id: gemini-cli-config-011
+    level: senior
+    type: single
+    text: >-
+      У вас в оболонці експортовано `GITHUB_PERSONAL_ACCESS_TOKEN`, а MCP-сервер GitHub, запущений із
+      `settings.json` (нижче), скаржиться на відсутню автентифікацію. Яка причина і яке виправлення?
+    text_en: >-
+      `GITHUB_PERSONAL_ACCESS_TOKEN` is exported in your shell, yet the GitHub MCP server started from
+      `settings.json` (below) complains about missing authentication. What is the cause and the fix?
+    code:
+      lang: json
+      source: |
+        {
+          "mcpServers": {
+            "github": {
+              "command": "npx",
+              "args": ["-y", "@github/github-mcp-server"]
+            }
+          }
+        }
+    options:
+      - text: 'CLI вилучає зі середовища сервера змінні на кшталт `*TOKEN*`; задайте токен у `env` як `"$GITHUB_PERSONAL_ACCESS_TOKEN"`'
+        text_en: 'The CLI strips variables like `*TOKEN*` from the server environment; set the token in `env` as `"$GITHUB_PERSONAL_ACCESS_TOKEN"`'
+        correct: true
+      - text: 'Сервер github не довірений, тож токен не передається; додайте `"trust": true` у конфігурацію цього сервера'
+        text_en: 'The github server is not trusted, so the token is withheld; add `"trust": true` to the config of this server'
+      - text: 'Змінні оболонки отримують лише stdio-сервери із заданим `cwd`; додайте `cwd` зі шляхом до теки проєкту'
+        text_en: 'Shell variables reach only stdio servers that have `cwd` set; add `cwd` with the path to the project folder'
+      - text: 'Токен треба перелічити в `includeTools`, щоб сервер отримав його від Gemini CLI під час запуску'
+        text_en: 'The token must be listed in `includeTools` so that the server receives it from Gemini CLI at startup'
+    explanation: >
+      Під час запуску MCP-процесів CLI за замовчуванням вилучає з успадкованого середовища змінні, схожі на
+      секрети. Явно задана в `env` змінна передається, а підстановка `$VAR` бере значення з вашої оболонки без
+      хардкоду. `trust` лише пропускає підтвердження викликів, а не середовище.
+    explanation_en: >
+      When spawning MCP processes, the CLI by default strips secret-like variables from the inherited environment.
+      A variable set explicitly in `env` is passed, and the `$VAR` expansion takes the value from your shell without
+      hardcoding it. `trust` only skips call confirmations, not the environment.
+    sources:
+      - https://geminicli.com/docs/tools/mcp-server/#security-and-environment-sanitization
+  - id: gemini-cli-config-012
+    level: senior
+    type: single
+    text: >-
+      Команді потрібна гарантія, що ніхто на спільних машинах не запустить Gemini CLI 0.72 із `--approval-mode=yolo`,
+      навіть якщо користувач змінює власний `~/.gemini/settings.json`. Що налаштувати?
+    text_en: >-
+      A team needs a guarantee that nobody on shared machines can launch Gemini CLI 0.72 with `--approval-mode=yolo`,
+      even if users edit their own `~/.gemini/settings.json`. What should be configured?
+    options:
+      - text: '`security.disableYoloMode: true` у системному файлі налаштувань'
+        text_en: '`security.disableYoloMode: true` in the system settings file'
+        correct: true
+      - text: '`general.defaultApprovalMode: "default"` у системному файлі налаштувань'
+        text_en: '`general.defaultApprovalMode: "default"` in the system settings file'
+      - text: '`security.disableYoloMode: true` у користувацькому `settings.json` кожної особи'
+        text_en: '`security.disableYoloMode: true` in each person''s own user `settings.json`'
+      - text: '`security.disableAlwaysAllow: true` у системному файлі налаштувань'
+        text_en: '`security.disableAlwaysAllow: true` in the system settings file'
+    explanation: >
+      `security.disableYoloMode` вимикає YOLO, навіть якщо його ввімкнено прапорцем, а системні налаштування
+      перекривають користувацькі. Типовий режим не блокує запуск із `--approval-mode=yolo`, а `disableAlwaysAllow` прибирає лише
+      пункти «Always allow» у діалогах.
+    explanation_en: >
+      `security.disableYoloMode` turns YOLO off even when a flag enables it, and system settings override user
+      settings. A default mode does not block launching with `--approval-mode=yolo`, and `disableAlwaysAllow` only removes the "Always
+      allow" options in dialogs.
+    sources:
+      - https://geminicli.com/docs/reference/configuration/#available-settings-in-settingsjson

@@ -1,0 +1,324 @@
+id: gemini-cli
+title: Gemini CLI
+title_en: Gemini CLI
+description: Інтерактивний режим, slash-команди, GEMINI.md і пам'ять, `@`-файли, `!`-команди, неінтерактивний режим, чекпойнти.
+description_en: Interactive mode, slash commands, GEMINI.md and memory, `@` files, `!` commands, headless mode, checkpointing.
+icon: squareterminal
+questions:
+  - id: gemini-cli-001
+    level: junior
+    type: single
+    text: >-
+      У домашній теці лежить `~/.gemini/GEMINI.md`, а в корені проєкту ще один `GEMINI.md`.
+      Як Gemini CLI використовує ці файли?
+    text_en: >-
+      A `~/.gemini/GEMINI.md` exists in the home folder, and the project root has another `GEMINI.md`.
+      How does Gemini CLI use these files?
+    options:
+      - text: Знаходить обидва, об'єднує їхній вміст і надсилає моделі з кожним запитом
+        text_en: It finds both, concatenates their contents and sends them to the model with every prompt
+        correct: true
+      - text: Читає лише `GEMINI.md` проєкту, а глобальний ігнорує, щоб правила не суперечили
+        text_en: It reads only the project `GEMINI.md` and ignores the global one so that the rules do not conflict
+      - text: Бере глобальний файл лише тоді, коли в проєкті немає власного `GEMINI.md`
+        text_en: It uses the global file only when the project has no `GEMINI.md` of its own
+      - text: Надсилає вміст лише з першим запитом сесії, а далі модель пам'ятає його сама
+        text_en: It sends the contents only with the first prompt of the session, and the model remembers them afterwards
+    explanation: >
+      CLI збирає контекстні файли з кількох місць (глобальний, робочі теки та їхні батьківські), зчіплює їхній вміст і шле моделі з кожним запитом. Глобальний файл не є запасним варіантом, а проєктний його не замінює.
+    explanation_en: >
+      The CLI collects context files from several locations (global, workspace folders and their parents), concatenates their contents and sends them to the model with every prompt. The global file is not a fallback, and the project file does not replace it.
+    sources:
+      - https://geminicli.com/docs/cli/gemini-md/#understand-the-context-hierarchy
+  - id: gemini-cli-002
+    level: junior
+    type: single
+    text: Ви вводите в промпті Gemini CLI такий рядок. Що відбувається?
+    text_en: You type the following line at the Gemini CLI prompt. What happens?
+    code:
+      lang: bash
+      source: |
+        !git status
+    options:
+      - text: Команда одразу виконується в оболонці системи з вашими правами, а вивід показується в терміналі
+        text_en: The command runs immediately in your system shell with your own permissions, and its output is shown in the terminal
+        correct: true
+      - text: Модель сама вирішує, чи викликати `run_shell_command`, і перед запуском питає підтвердження `[y/N]`
+        text_en: The model itself decides whether to call `run_shell_command` and asks for a `[y/N]` confirmation before running it
+      - text: Команда запускається в ізольованому контейнері без доступу до вашої робочої теки та мережі
+        text_en: The command runs in an isolated container with no access to your working folder or the network
+      - text: Рядок надсилається моделі як звичайний текст запиту, а `!` лише позначає його як важливий
+        text_en: The line is sent to the model as ordinary prompt text, and `!` only marks it as important
+    explanation: >
+      Префікс `!` передає команду прямо в оболонку (bash на Linux і macOS), без участі моделі й без окремого дозволу, тож права й наслідки такі самі, як у звичайному терміналі. Підтвердження `[y/N]` стосується викликів інструмента, які ініціює модель.
+    explanation_en: >
+      The `!` prefix hands the command straight to the shell (bash on Linux and macOS), with no model involved and no separate approval, so the permissions and effects are the same as in a regular terminal. The `[y/N]` confirmation applies to tool calls initiated by the model.
+    sources:
+      - https://geminicli.com/docs/reference/commands/
+      - https://geminicli.com/docs/cli/tutorials/shell-commands/
+  - id: gemini-cli-003
+    level: junior
+    type: multiple
+    text: Які твердження про slash-команди Gemini CLI правильні?
+    text_en: Which statements about Gemini CLI slash commands are correct?
+    options:
+      - text: '`/tools` показує список інструментів, доступних у поточній сесії'
+        text_en: '`/tools` shows the list of tools available in the current session'
+        correct: true
+      - text: '`/init` аналізує поточну теку й створює підібраний під проєкт `GEMINI.md`'
+        text_en: '`/init` analyzes the current folder and generates a `GEMINI.md` tailored to the project'
+        correct: true
+      - text: '`/memory list` виводить шляхи до файлів `GEMINI.md`, що входять в ієрархічну пам''ять'
+        text_en: '`/memory list` prints the paths of the `GEMINI.md` files that make up the hierarchical memory'
+        correct: true
+      - text: '`/clear` лише очищає екран терміналу, а історія розмови для моделі зберігається'
+        text_en: '`/clear` only wipes the terminal screen, while the conversation history stays available to the model'
+      - text: '`/restore` видаляє всі збережені вручну теги чату, щоб звільнити місце на диску'
+        text_en: '`/restore` deletes all manually saved chat tags to free up disk space'
+    explanation: >
+      `/tools`, `/init` і `/memory list` роблять саме те, що описано. `/clear` скидає контекст і починає нову сесію (лише Ctrl+L перемальовує екран), а `/restore` повертає файли до стану перед викликом інструмента й теги чату не чіпає.
+    explanation_en: >
+      `/tools`, `/init` and `/memory list` do exactly what is described. `/clear` resets the context and starts a new session (only Ctrl+L merely redraws the screen), and `/restore` returns files to their state before a tool call and does not touch chat tags.
+    sources:
+      - https://geminicli.com/docs/reference/commands/
+  - id: gemini-cli-004
+    level: junior
+    type: single
+    text: Що робить прапорець `-p` у цій команді?
+    text_en: What does the `-p` flag do in this command?
+    code:
+      lang: bash
+      source: |
+        gemini -p "List the TODO comments in @src/main.ts" > todos.txt
+    options:
+      - text: Запускає неінтерактивний режим, друкує відповідь у stdout (тут у файл) і завершує процес
+        text_en: It runs non-interactive mode, prints the response to stdout (here into the file) and exits
+        correct: true
+      - text: Відкриває інтерактивну сесію, виконує цей запит і лишає чат відкритим для уточнень
+        text_en: It opens an interactive session, runs this prompt and keeps the chat open for follow-ups
+      - text: Зберігає рядок як постійну користувацьку команду, яку потім можна викликати зі слеша
+        text_en: It stores the string as a permanent custom command that you can later call with a slash
+      - text: Позначає запит як приватний, тож відповідь не потрапляє в історію сесій у `~/.gemini/tmp`
+        text_en: It marks the prompt as private, so the response never reaches the session history under `~/.gemini/tmp`
+    explanation: >
+      `-p` (`--prompt`) примусово вмикає неінтерактивний режим: CLI виконує запит один раз, друкує відповідь у stdout і виходить. Варіант «виконати й лишитися в чаті» відповідає іншому прапорцю, `-i`.
+    explanation_en: >
+      `-p` (`--prompt`) forces non-interactive mode: the CLI runs the prompt once, prints the response to stdout and exits. The "run and stay in the chat" behaviour belongs to a different flag, `-i`.
+    sources:
+      - https://geminicli.com/docs/cli/tutorials/automation/#how-to-use-headless-mode
+      - https://geminicli.com/docs/cli/cli-reference/
+  - id: gemini-cli-005
+    level: middle
+    type: single
+    text: >-
+      Скрипт CI запускає Gemini CLI так. Запит до API завершується помилкою. Що отримає скрипт?
+    text_en: >-
+      A CI script runs Gemini CLI like this. The API request fails. What does the script get?
+    code:
+      lang: bash
+      source: |
+        gemini -p "Return the top 3 risks in @plan.md" --output-format json > result.json
+        echo "exit=$?"
+    options:
+      - text: 'Код виходу `1`: збій API неінтерактивний режим позначає загальною помилкою, а не окремим кодом'
+        text_en: 'Exit code `1`: headless mode reports an API failure as a general error rather than with a dedicated code'
+        correct: true
+      - text: Код виходу `0`, бо файл `result.json` створено, а помилку видно лише в порожньому полі `response`
+        text_en: Exit code `0`, because `result.json` was created, and the failure only shows as an empty `response` field
+      - text: Код виходу `42`, бо при збої API CLI вважає запит некоректним і відхиляє його
+        text_en: Exit code `42`, because on an API failure the CLI treats the prompt as invalid and rejects it
+      - text: Код виходу `53`, бо після невдалої спроби CLI вичерпує ліміт ходів сесії
+        text_en: Exit code `53`, because after the failed attempt the CLI exhausts the session turn limit
+    explanation: >
+      Для загальної помилки чи збою API неінтерактивний режим повертає `1`. `42` означає хибний промпт чи аргументи, `53` — перевищений ліміт ходів, тож скрипт може розрізняти ці випадки за кодом виходу, а не за вмістом `result.json`.
+    explanation_en: >
+      For a general error or an API failure, headless mode returns `1`. `42` means an invalid prompt or arguments and `53` an exceeded turn limit, so a script can tell these cases apart by exit code rather than by the contents of `result.json`.
+    sources:
+      - https://geminicli.com/docs/cli/headless/
+  - id: gemini-cli-006
+    level: middle
+    type: multiple
+    text: Які твердження про чекпойнти (checkpointing) у Gemini CLI 0.72 правильні?
+    text_en: Which statements about checkpointing in Gemini CLI 0.72 are correct?
+    options:
+      - text: Перед схваленим інструментом, що змінює файли, CLI знімає знімок проєкту в «тіньовому» Git-репозиторії
+        text_en: Before an approved file-modifying tool runs, the CLI snapshots the project in a "shadow" Git repository
+        correct: true
+      - text: '`/restore` повертає файли до знімка, відновлює розмову й знову пропонує початковий виклик інструмента'
+        text_en: '`/restore` reverts files to the snapshot, restores the conversation history and re-proposes the original tool call'
+        correct: true
+      - text: Функція вимкнена за замовчуванням і вмикається ключем `general.checkpointing.enabled` у `settings.json`
+        text_en: The feature is off by default and is enabled with the `general.checkpointing.enabled` key in `settings.json`
+        correct: true
+      - text: Знімок створюється перед кожним ходом моделі, зокрема коли вона лише читає файли чи просто відповідає текстом
+        text_en: A snapshot is created before every model turn, including when it only reads files or answers with text
+      - text: Увімкнути чекпойнти в цій версії можна прапорцем `gemini --checkpointing` під час запуску CLI
+        text_en: In this version you can enable checkpointing with the `gemini --checkpointing` flag at CLI startup
+    explanation: >
+      Знімок робиться лише перед схваленим інструментом, який змінює файлову систему, і лежить у тіньовому репозиторії, що не заважає Git вашого проєкту. Прапорець `--checkpointing` прибрали у версії 0.11.0, тому ввімкнути функцію можна лише через `settings.json`.
+    explanation_en: >
+      A snapshot is made only before an approved tool that modifies the file system, and it lives in a shadow repository that does not interfere with your project's Git. The `--checkpointing` flag was removed in version 0.11.0, so the feature can only be enabled through `settings.json`.
+    sources:
+      - https://geminicli.com/docs/cli/checkpointing/
+  - id: gemini-cli-007
+    level: middle
+    type: single
+    text: >-
+      Проєктний `GEMINI.md` має вміст нижче. Файли `style.md` і `extra.md` існують, а `missing.md` немає.
+      Що станеться під час завантаження контексту?
+    text_en: >-
+      The project `GEMINI.md` has the content below. The files `style.md` and `extra.md` exist, and `missing.md` does not.
+      What happens when the context is loaded?
+    code:
+      lang: markdown
+      source: |
+        # Backend rules
+        @./rules/style.md
+
+        Write an import as `@./rules/extra.md` in this file.
+
+        @./rules/missing.md
+    options:
+      - text: Вміст `style.md` підставляється, `@…` у зворотних лапках не вважається імпортом, а відсутній файл дає коментар про помилку
+        text_en: The contents of `style.md` are inlined, the `@…` inside backticks is not treated as an import, and the missing file yields an error comment
+        correct: true
+      - text: Підставляються `style.md` і `extra.md`, бо обробник розкриває кожен `@file.md` у рядку, а `missing.md` пропускається
+        text_en: Both `style.md` and `extra.md` are inlined, because the processor expands every `@file.md` it sees, and `missing.md` is skipped
+      - text: Увесь `GEMINI.md` не завантажується через відсутній файл, і CLI лишає лише глобальний контекст
+        text_en: The whole `GEMINI.md` fails to load because of the missing file, and the CLI keeps only the global context
+      - text: Нічого не імпортується, бо `@file.md` працює лише в глобальному `~/.gemini/GEMINI.md`
+        text_en: Nothing is imported, because `@file.md` works only in the global `~/.gemini/GEMINI.md`
+    explanation: >
+      Memory Import Processor розкриває `@file.md` у відносних і абсолютних шляхах, але ігнорує `@` усередині блоків коду й рядкового коду (inline code). Відсутній файл не ламає завантаження, а лишає в результаті коментар про помилку.
+    explanation_en: >
+      The Memory Import Processor expands `@file.md` with relative and absolute paths, but ignores `@` inside code blocks and inline code spans. A missing file does not break loading and leaves an error comment in the output.
+    sources:
+      - https://geminicli.com/docs/reference/memport/
+      - https://geminicli.com/docs/cli/gemini-md/#modularize-context-with-imports
+  - id: gemini-cli-008
+    level: middle
+    type: single
+    text: Що робить Gemini CLI з такою командою, якщо `src/` — тека з багатьма вкладеними файлами?
+    text_en: What does Gemini CLI do with this command if `src/` is a folder with many nested files?
+    code:
+      lang: text
+      source: |
+        @src/ Summarize the architecture of this code
+    options:
+      - text: Передає моделі шлях до теки, а файли вона переглядає сама своїми інструментами, без підстановки вмісту
+        text_en: It passes the folder path to the model, which inspects the files itself with its tools, without inlining contents
+        correct: true
+      - text: Рекурсивно читає всі вкладені файли й вставляє їхній вміст у запит до відправки моделі
+        text_en: It recursively reads every nested file and inserts their contents into the prompt before it is sent
+      - text: Відхиляє команду, бо `@` приймає лише шлях до одного файла
+        text_en: It rejects the command, because `@` accepts only the path to a single file
+      - text: Підставляє замість теки результат `git diff` для `src/`, а решту файлів ігнорує
+        text_en: It substitutes the `git diff` output for `src/` and ignores the other files
+    explanation: >
+      Для файла `@` вставляє вміст у запит, а для теки CLI розв'язує шлях і передає його моделі, яка сама переглядає теку інструментами, не читаючи наперед кожен вкладений файл. Файли, ігноровані Git, за замовчуванням виключаються.
+    explanation_en: >
+      For a file, `@` inlines the content into the prompt, while for a folder the CLI resolves the path and passes it to the model, which inspects the folder with its tools without eagerly reading every nested file. Git-ignored files are excluded by default.
+    sources:
+      - https://geminicli.com/docs/reference/commands/
+  - id: gemini-cli-009
+    level: senior
+    type: single
+    text: >-
+      Ви працюєте в `services/api` у монорепо, а профіль пісочниці обмежувальний, тож `/directory add ../shared`
+      недоступна. Модель має читати й `../shared`. Що зробити?
+    text_en: >-
+      You work in `services/api` of a monorepo, and the sandbox profile is restrictive, so `/directory add ../shared`
+      is unavailable. The model must also read `../shared`. What should you do?
+    options:
+      - text: Перезапустити CLI з `--include-directories ../shared`, щоб тека стала частиною робочого простору
+        text_en: Restart the CLI with `--include-directories ../shared` so the folder becomes part of the workspace
+        correct: true
+      - text: Запустити CLI з `--approval-mode=yolo`, бо цей режим знімає обмеження робочого простору
+        text_en: Start the CLI with `--approval-mode=yolo`, because that mode lifts the workspace restrictions
+      - text: Виконати `/memory refresh`, щоб пошук контексту підхопив сусідню теку `shared`
+        text_en: Run `/memory refresh` so that context discovery picks up the neighbouring `shared` folder
+      - text: Покласти `.geminiignore` у `services/api`, щоб сусідні теки стали видимими для інструментів
+        text_en: Put a `.geminiignore` in `services/api` so that neighbouring folders become visible to tools
+    explanation: >
+      Команда `/directory add` у обмежувальних профілях пісочниці вимкнена, і документація радить передати теки через `--include-directories` під час запуску. Режим підтверджень лише керує дозволами на виклики інструментів, `/memory refresh` перечитує `GEMINI.md`, а `.geminiignore` навпаки виключає шляхи.
+    explanation_en: >
+      The `/directory add` command is disabled in restrictive sandbox profiles, and the documentation says to pass folders with `--include-directories` at startup instead. The approval mode only controls permission for tool calls, `/memory refresh` re-reads `GEMINI.md`, and `.geminiignore` does the opposite by excluding paths.
+    sources:
+      - https://geminicli.com/docs/reference/commands/#directory-or-dir
+      - https://geminicli.com/docs/cli/cli-reference/
+  - id: gemini-cli-010
+    level: senior
+    type: single
+    text: >-
+      Сесія розрослась, кожен запит дорогий. Розробник натиснув Ctrl+L, але наступні запити коштують стільки ж.
+      Чому так і що зробити, щоб зберегти суть розмови й зменшити контекст?
+    text_en: >-
+      A session has grown and every request is expensive. A developer pressed Ctrl+L, but the following requests cost the same.
+      Why, and what should they do to keep the gist of the conversation and shrink the context?
+    options:
+      - text: Ctrl+L лише перемальовує термінал і лишає контекст; `/compress` замінює весь чат стислим підсумком
+        text_en: Ctrl+L only redraws the terminal and keeps the context; `/compress` replaces the whole chat with a summary
+        correct: true
+      - text: Ctrl+L скидає контекст, але історія кешується; для економії треба `/clear`, що лишає підсумок розмови
+        text_en: Ctrl+L resets the context but the history is cached; to save tokens use `/clear`, which keeps a summary of the chat
+      - text: Ctrl+L стискає лише відповіді моделі; щоб стиснути й запити користувача, виконайте `/memory refresh`
+        text_en: Ctrl+L compresses only model answers; to compress user prompts too, run `/memory refresh`
+      - text: Ctrl+L працює лише в режимі `!`; для звичайного чату потрібен `/restore`, що видаляє старі ходи
+        text_en: Ctrl+L works only in `!` shell mode; for a normal chat you need `/restore`, which deletes old turns
+    explanation: >
+      Ctrl+L виконує лише візуальне очищення, активний контекст розмови лишається, і вартість запитів не змінюється. `/compress` замінює весь контекст чату коротким підсумком, а `/clear` скидає історію й починає нову сесію без підсумку.
+    explanation_en: >
+      Ctrl+L performs only a visual clear, the active conversation context stays, and request cost does not change. `/compress` replaces the whole chat context with a short summary, while `/clear` drops the history and starts a new session without a summary.
+    sources:
+      - https://geminicli.com/docs/reference/commands/#compress
+      - https://geminicli.com/docs/reference/commands/#clear
+  - id: gemini-cli-011
+    level: senior
+    type: multiple
+    text: Які твердження про збереження сесій Gemini CLI (0.72) правильні?
+    text_en: Which statements about Gemini CLI (0.72) session storage are correct?
+    options:
+      - text: Сесії прив'язані до проєкту, тому в іншій теці `--list-sessions` покаже історію того проєкту
+        text_en: Sessions are scoped to a project, so in another folder `--list-sessions` shows that project's history
+        correct: true
+      - text: Типова політика автоматично прибирає сесії старші за 30 днів, і її можна змінити в `general.sessionRetention`
+        text_en: The default policy automatically cleans up sessions older than 30 days, and it can be changed in `general.sessionRetention`
+        correct: true
+      - text: Розмову відновлює `gemini --resume` або `/resume`, і вручну зберігати її перед виходом не потрібно
+        text_en: A conversation is restored with `gemini --resume` or `/resume`, and you do not need to save it manually before quitting
+        correct: true
+      - text: Усі сесії лежать в одному глобальному списку, тому `--resume latest` повертає останню з будь-якого проєкту
+        text_en: All sessions live in one global list, so `--resume latest` returns the latest one from any project
+      - text: Сесію видаляє лише явний `--delete-session`, а автоматичного очищення історії не існує
+        text_en: A session is removed only by an explicit `--delete-session`, and automatic history cleanup does not exist
+    explanation: >
+      Історія автоматично пишеться в `~/.gemini/tmp/<project_hash>/chats/`, де хеш залежить від кореня проєкту, тож сесії проєктні. За замовчуванням CLI також чистить сесії старші за 30 днів, а `--resume` і `/resume` повертають розмову без ручного збереження.
+    explanation_en: >
+      History is written automatically to `~/.gemini/tmp/<project_hash>/chats/`, where the hash depends on the project root, so sessions are per project. By default the CLI also cleans up sessions older than 30 days, and `--resume` and `/resume` restore a conversation without manual saving.
+    sources:
+      - https://geminicli.com/docs/cli/session-management/
+  - id: gemini-cli-012
+    level: senior
+    type: single
+    text: >-
+      Ви запустили Gemini CLI з кореня монорепо. У `packages/billing/GEMINI.md` є правила для цього пакета.
+      Коли вони потрапляють у контекст моделі?
+    text_en: >-
+      You started Gemini CLI from the root of a monorepo. `packages/billing/GEMINI.md` holds rules for that package.
+      When do they enter the model context?
+    options:
+      - text: Коли інструмент торкається файла в пакеті, CLI сам шукає `GEMINI.md` там і в предках до довіреного кореня
+        text_en: When a tool touches a file in that package, the CLI scans for `GEMINI.md` there and in ancestors up to a trusted root
+        correct: true
+      - text: Лише після запуску CLI з теки `packages/billing`, бо інші `GEMINI.md` не читаються, окрім глобального
+        text_en: Only after you start the CLI from the `packages/billing` folder, because other `GEMINI.md` files are never read except the global one
+      - text: Лише якщо додати теку командою `/directory add`, інакше її правила ніколи не читаються
+        text_en: Only if you add the folder with `/directory add`, otherwise its rules are ignored
+      - text: Лише після ручного `/memory refresh`, який вмикає пошук файлів `GEMINI.md` у підтеках
+        text_en: Only after a manual `/memory refresh`, which switches on `GEMINI.md` discovery in subfolders
+    explanation: >
+      Окрім глобального й робочого рівнів, CLI підвантажує контекст «точно вчасно» (JIT): коли інструмент торкається файла чи теки, він автоматично шукає `GEMINI.md` у ній і в предках до довіреного кореня. Так модель отримує специфічні правила лише тоді, коли працює з відповідним компонентом.
+    explanation_en: >
+      Besides the global and workspace levels, the CLI loads context just in time (JIT): when a tool touches a file or folder, it automatically scans for `GEMINI.md` in it and its ancestors up to a trusted root. This way the model gets component-specific rules only when it works with that component.
+    sources:
+      - https://geminicli.com/docs/cli/gemini-md/#understand-the-context-hierarchy

@@ -1,0 +1,423 @@
+id: gemini-api
+title: Gemini API
+title_en: Gemini API
+description: Запити й відповіді, системні інструкції, структурований вивід, виклик функцій, стримінг, кешування, Batch, помилки.
+description_en: Requests and responses, system instructions, structured output, function calling, streaming, caching, Batch, errors.
+icon: sparkles
+questions:
+  - id: gemini-api-001
+    level: junior
+    type: single
+    text: "Interactions API. Перший виклик із вхідним текстом `Hi, my name is Phil.` повернув `\"id\": \"v1_abc\"`. Другий виклик (нижче) питає про ім'я, але модель його не знає. Що додати в тіло запиту, щоб вона мала попередню розмову без повторної відправки першого повідомлення?"
+    text_en: "Interactions API. A first call with the input `Hi, my name is Phil.` returned `\"id\": \"v1_abc\"`. The second call (below) asks for the name, but the model does not know it. What should be added to the request body so the model gets the earlier conversation without resending the first message?"
+    code:
+      lang: bash
+      source: |
+        curl -X POST "https://generativelanguage.googleapis.com/v1beta/interactions" \
+          -H "x-goog-api-key: $GEMINI_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d '{
+            "model": "MODEL_ID",
+            "input": "What is my name?"
+          }'
+    options:
+      - text: "Поле `previous_interaction_id` зі значенням `v1_abc`: сервер підніме історію тієї взаємодії"
+        text_en: "The `previous_interaction_id` field set to `v1_abc`: the server loads the history of that interaction"
+        correct: true
+      - text: "Поле `session_id` з однаковим власним рядком в обох викликах, наприклад `phil-chat`"
+        text_en: "A `session_id` field with the same custom string in both calls, for example `phil-chat`"
+      - text: "Заголовок `x-goog-conversation: v1_abc`, який зв'язує запит із попередньою відповіддю"
+        text_en: "An `x-goog-conversation: v1_abc` header that ties the request to the earlier response"
+      - text: "Нічого: сервер сам з'єднує запити з одного API-ключа, надіслані протягом хвилини, і підставляє попередню розмову"
+        text_en: "Nothing: the server automatically joins requests from one API key sent within a minute and prepends the earlier conversation"
+    explanation: >
+      Interactions API зберігає взаємодії за замовчуванням, а продовжити розмову можна, передавши `id` попередньої взаємодії в `previous_interaction_id`. Без цього кожен запит самостійний: ні сесій, ні прив'язки до ключа немає.
+    explanation_en: >
+      The Interactions API stores interactions by default, and a conversation is continued by passing the earlier interaction's `id` as `previous_interaction_id`. Without it each request stands alone: there are no sessions and no linking by key.
+    sources:
+      - https://aistudio.google.com/docs/interactions-overview
+  - id: gemini-api-002
+    level: junior
+    type: single
+    text: "Interactions API. Запит ішов з `generation_config.max_output_tokens: 20`. У відповіді нижче текст обірвано на півслові. Що означає `\"status\": \"incomplete\"`?"
+    text_en: "Interactions API. The request used `generation_config.max_output_tokens: 20`. The response below has text cut off mid-sentence. What does `\"status\": \"incomplete\"` mean?"
+    code:
+      lang: json
+      source: |
+        {
+          "id": "v1_x1",
+          "status": "incomplete",
+          "steps": [
+            {
+              "type": "model_output",
+              "content": [
+                { "type": "text", "text": "Occam's Razor is a principle that says the simplest" }
+              ]
+            }
+          ]
+        }
+    options:
+      - text: "Взаємодія завершена, але результат неповний, наприклад через вичерпаний ліміт вихідних токенів"
+        text_en: "The interaction is finished but incomplete, for example after hitting the output token limit"
+        correct: true
+      - text: "Сервер ще генерує відповідь: треба опитувати взаємодію, доки статус не стане `completed`"
+        text_en: "The server is still generating: poll the interaction until its status becomes `completed`"
+      - text: "Фільтр безпеки заблокував продовження відповіді, тому її й обірвано"
+        text_en: "A safety filter blocked the rest of the answer, which is why it was cut off"
+      - text: "Модель чекає на `function_result`, щоб дописати відповідь"
+        text_en: "The model is waiting for a `function_result` to finish the answer"
+    explanation: >
+      Статус `incomplete` означає, що взаємодію завершено, але результат неповний, наприклад через ліміт токенів. Незавершену генерацію описує `in_progress`, виклик функції від клієнта — `requires_action`, а блокування безпекою повертає помилку `400`.
+    explanation_en: >
+      The `incomplete` status means the interaction finished but its result is incomplete, for example because of a token limit. An unfinished generation is `in_progress`, a function call for the client is `requires_action`, and a safety block returns a `400` error.
+    sources:
+      - https://aistudio.google.com/api-reference/interactions-api
+  - id: gemini-api-003
+    level: junior
+    type: single
+    text: "Interactions API. Модель із міркуваннями повернула таку відповідь (`usage` скорочено). Звідки застосунок має взяти текст для користувача?"
+    text_en: "Interactions API. A thinking model returned the response below (`usage` trimmed). Where should the app take the text to show the user from?"
+    code:
+      lang: json
+      source: |
+        {
+          "id": "v1_x2",
+          "status": "completed",
+          "steps": [
+            { "type": "thought", "signature": "thought_sig_abcd1234" },
+            {
+              "type": "model_output",
+              "content": [{ "type": "text", "text": "Paris." }]
+            }
+          ],
+          "usage": { "total_input_tokens": 9, "total_output_tokens": 3 }
+        }
+    options:
+      - text: "З тексту кроку `model_output`, знайденого за типом: індекс не годиться, бо перед ним бувають `thought`"
+        text_en: "From the text of the `model_output` step, found by type: an index will not do, as `thought` may precede it"
+        correct: true
+      - text: "З першого елемента `steps`: відповідь завжди стоїть першою, а решта кроків службові й не для користувача"
+        text_en: "From the first element of `steps`: the answer always comes first and the other steps are service ones, not for the user"
+      - text: "З поля `signature` кроку `thought`: це стислий запис відповіді, який можна одразу показати користувачеві"
+        text_en: "From the `signature` field of the `thought` step: it is a compact record of the answer that can be shown to the user right away"
+      - text: "З об'єкта `usage`, бо лише він лишається, коли модель міркувала перед відповіддю"
+        text_en: "From the `usage` object, because it is the only part kept when the model reasoned before answering"
+    explanation: >
+      Відповідь лежить у кроці `model_output`, а перед ним можуть стояти кроки `thought`, виклики інструментів та інші, тож індекс 0 не гарантований. Підпис у `thought` потрібен лише для повернення міркувань моделі в наступні запити.
+    explanation_en: >
+      The answer is in the `model_output` step, and `thought` steps, tool calls and others can come before it, so index 0 is not guaranteed. The signature in `thought` exists only to pass the model's reasoning back in later requests.
+    sources:
+      - https://aistudio.google.com/docs/interactions-overview
+      - https://aistudio.google.com/docs/text-generation
+  - id: gemini-api-004
+    level: junior
+    type: single
+    text: "Колега будує новий проєкт на Gemini API й викликає ендпоінт нижче. Що правильно про нього сказано в документації на грудень 2026?"
+    text_en: "A colleague is building a new project on the Gemini API and calls the endpoint below. What does the documentation of December 2026 say about it correctly?"
+    code:
+      lang: bash
+      source: |
+        curl "https://generativelanguage.googleapis.com/v1beta/models/MODEL_ID:generateContent" \
+          -H "x-goog-api-key: $GEMINI_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d '{ "contents": [ { "parts": [ { "text": "Hello" } ] } ] }'
+    options:
+      - text: "Це `generateContent`: підтримуваний, але застарілий; для нових проєктів радять Interactions API"
+        text_en: "This is `generateContent`: supported but legacy; the Interactions API is advised for new projects"
+        correct: true
+      - text: "Цей ендпоінт уже вимкнено: працюють лише виклики до `/v1beta/interactions` з тим самим ключем"
+        text_en: "This endpoint has been shut down: only calls to `/v1beta/interactions` work, with the same key"
+      - text: "Це єдиний API, де є виклик функцій і стримінг, а в Interactions API цих можливостей немає"
+        text_en: "It is the only API with function calling and streaming; the Interactions API lacks both of them"
+      - text: "Він призначений лише для безплатного рівня, а платні проєкти мають переходити на `/interactions`"
+        text_en: "It is meant for the free tier only, and paid projects must use `/interactions`"
+    explanation: >
+      Документація називає Interactions API рекомендованим інтерфейсом для нових проєктів, а `generateContent` застарілим, але повністю підтримуваним. Виклик функцій і стримінг доступні в обох, а поділу за тарифами немає.
+    explanation_en: >
+      The documentation calls the Interactions API the recommended interface for new projects and `generateContent` legacy but fully supported. Function calling and streaming exist in both, and there is no split by pricing tier.
+    sources:
+      - https://aistudio.google.com/docs/interactions-overview
+  - id: gemini-api-005
+    level: middle
+    type: single
+    text: "Interactions API. Перша взаємодія мала системну інструкцію (персона кота). Друга (нижче) продовжує її через `previous_interaction_id`, але системної інструкції не повторює. Що станеться?"
+    text_en: "Interactions API. The first interaction had a system instruction (a cat persona). The second one (below) continues it with `previous_interaction_id` but does not repeat the system instruction. What happens?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "input": "What is your name?",
+          "previous_interaction_id": "v1_abc"
+        }
+    options:
+      - text: "Історія розмови збережеться, але `system_instruction` у цій взаємодії не діятиме: його треба передати знову"
+        text_en: "The conversation history is kept, but `system_instruction` does not apply in this interaction: it has to be sent again"
+        correct: true
+      - text: "Системна інструкція успадкується від попередньої взаємодії разом з історією"
+        text_en: "The system instruction is inherited from the earlier interaction together with the history"
+      - text: "Сервер поверне `400`, бо ланцюжок вимагає ті самі `system_instruction` і `tools`, що в першому запиті"
+        text_en: "The server returns `400` because the chain requires the same `system_instruction` and `tools` as the first request"
+      - text: "Втратиться й історія, бо без `system_instruction` ланцюжок через `previous_interaction_id` розривається"
+        text_en: "The history is lost too, because without `system_instruction` the `previous_interaction_id` chain breaks"
+    explanation: >
+      `previous_interaction_id` переносить лише історію (входи й виходи). `tools`, `system_instruction` і `generation_config` стосуються однієї взаємодії, тож їх повторюють у кожному запиті, де вони потрібні. Помилки при цьому немає.
+    explanation_en: >
+      `previous_interaction_id` carries only the history (inputs and outputs). `tools`, `system_instruction` and `generation_config` apply to a single interaction, so they are repeated in every request that needs them. No error is raised.
+    sources:
+      - https://aistudio.google.com/docs/interactions-overview
+  - id: gemini-api-006
+    level: middle
+    type: multiple
+    text: "Interactions API. Запит нижче просить структурований вивід (`response_format`). Які твердження про результат правильні?"
+    text_en: "Interactions API. The request below asks for structured output (`response_format`). Which statements about the result are correct?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "input": "Extract the product from: 'Blue kettle, 1.7 L'",
+          "response_format": {
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "maxLength": 10 },
+                "tags": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "minItems": 1
+                }
+              },
+              "required": ["name", "tags"]
+            }
+          }
+        }
+    options:
+      - text: "`maxLength` не виконується примусово під час генерації, тож довжину `name` перевіряє застосунок"
+        text_en: "`maxLength` is not enforced during generation, so the application checks the length of `name`"
+        correct: true
+      - text: "`minItems` виконується під час генерації, тому масив `tags` не буде порожнім"
+        text_en: "`minItems` is enforced during generation, so the `tags` array will not be empty"
+        correct: true
+      - text: "Структура відповідає схемі, але правильність значень модель не гарантує, тож їх варто перевіряти"
+        text_en: "The structure follows the schema, but the model does not guarantee the values are right, so check them"
+        correct: true
+      - text: "Надто глибока схема мовчки спрощується сервером, і запит проходить із неповною схемою"
+        text_en: "An overly deep schema is silently simplified by the server and the request goes through with a partial schema"
+      - text: "Структурований вивід не стримиться: JSON приходить лише цілим після завершення взаємодії"
+        text_en: "Structured output cannot be streamed: the JSON arrives only as a whole after the interaction completes"
+    explanation: >
+      Обмеження `minLength`, `maxLength` та кілька інших сервер відкидає й не примушує, а `minItems` і `maxItems` виконуються. Синтаксис JSON гарантований, а зміст ні. Надто складну схему відхиляють із `400`, а стримінг структурованого виводу підтримується.
+    explanation_en: >
+      The server drops `minLength`, `maxLength` and a few other constraints without enforcing them, while `minItems` and `maxItems` are enforced. JSON syntax is guaranteed, content is not. An overly complex schema is rejected with `400`, and structured output can be streamed.
+    sources:
+      - https://aistudio.google.com/docs/structured-output
+  - id: gemini-api-007
+    level: middle
+    type: multiple
+    text: "Interactions API, stateful режим. Відповідь на запит із оголошеною функцією `get_weather` має статус `requires_action` (нижче). Які твердження про наступний крок правильні?"
+    text_en: "Interactions API, stateful mode. The response to a request with a declared `get_weather` function has the `requires_action` status (below). Which statements about the next step are correct?"
+    code:
+      lang: json
+      source: |
+        {
+          "id": "v1_int1",
+          "status": "requires_action",
+          "steps": [
+            {
+              "type": "function_call",
+              "id": "fc_7",
+              "name": "get_weather",
+              "arguments": { "city": "Paris" }
+            }
+          ]
+        }
+    options:
+      - text: "Функцію `get_weather` виконує сам застосунок, а модель лише просить її викликати"
+        text_en: "The application itself runs `get_weather`; the model only asks for it to be called"
+        correct: true
+      - text: "Наступний запит містить крок `function_result`, у якому `call_id` дорівнює `fc_7`"
+        text_en: "The next request contains a `function_result` step whose `call_id` equals `fc_7`"
+        correct: true
+      - text: "У наступному запиті достатньо `previous_interaction_id` зі значенням `v1_int1`: крок `function_call` повторно слати не треба"
+        text_en: "In the next request `previous_interaction_id` set to `v1_int1` is enough: the `function_call` step need not be resent"
+        correct: true
+      - text: "Google виконає `get_weather` на сервері й сам додасть результат, бо оголошення вже надіслано"
+        text_en: "Google runs `get_weather` on the server and adds the result itself, because the declaration was already sent"
+      - text: "Результат слід надіслати текстом у кроці `user_input`: крок `function_result` існує лише для stateless-режиму"
+        text_en: "The result should be sent as text in a `user_input` step: the `function_result` step exists only for stateless mode"
+    explanation: >
+      Модель не виконує функцію: вона повертає `function_call`, застосунок запускає код і надсилає `function_result` з `call_id` цього виклику та `previous_interaction_id`. `function_result` використовують і в stateful, і в stateless режимі.
+    explanation_en: >
+      The model does not run the function: it returns a `function_call`, the application runs the code and sends a `function_result` with that call's `call_id` plus `previous_interaction_id`. `function_result` is used in both stateful and stateless modes.
+    sources:
+      - https://aistudio.google.com/docs/function-calling
+  - id: gemini-api-008
+    level: middle
+    type: single
+    text: "Interactions API, `stream: true`. Клієнт отримав такі події для кроку `function_call`. Як правильно отримати аргументи функції?"
+    text_en: "Interactions API, `stream: true`. The client received the events below for a `function_call` step. What is the right way to get the function arguments?"
+    code:
+      lang: none
+      source: |
+        event: step.start
+        data: {"index": 0, "step": {"type": "function_call", "id": "fc_7", "name": "get_weather", "arguments": {}}, "event_type": "step.start"}
+
+        event: step.delta
+        data: {"index": 0, "delta": {"type": "arguments_delta", "arguments": "{\"city\": \"Pa"}, "event_type": "step.delta"}
+
+        event: step.delta
+        data: {"index": 0, "delta": {"type": "arguments_delta", "arguments": "ris\"}"}, "event_type": "step.delta"}
+    options:
+      - text: "Склеїти `arguments` усіх дельт і розібрати JSON після завершення зі статусом `requires_action`"
+        text_en: "Concatenate the `arguments` of all deltas and parse the JSON after completion with `requires_action`"
+        correct: true
+      - text: "Взяти `arguments` із події `step.start`: вони вже повні, а дельти потрібні лише для тексту відповіді"
+        text_en: "Take `arguments` from the `step.start` event: they are already complete, and deltas are only for answer text"
+      - text: "Розібрати кожну дельту як окремий JSON-об'єкт і злити отримані поля в один словник аргументів"
+        text_en: "Parse each delta as a separate JSON object and merge the resulting fields into one arguments dictionary"
+      - text: "Виконати функцію одразу після першої дельти, а решту дельт ігнорувати як повтор"
+        text_en: "Run the function right after the first delta and ignore the remaining deltas as repeats"
+    explanation: >
+      Для `function_call` у `step.start` аргументи порожні, а справжні приходять частинами `arguments_delta`. Це уривки одного JSON-рядка, які треба накопичити й розібрати разом. Лише після цього можна виконувати функцію й надсилати `function_result`.
+    explanation_en: >
+      For a `function_call` the arguments in `step.start` are empty, and the real ones arrive in `arguments_delta` pieces. They are fragments of one JSON string that must be accumulated and parsed together. Only then can the function run and a `function_result` be sent.
+    sources:
+      - https://aistudio.google.com/docs/streaming
+  - id: gemini-api-009
+    level: senior
+    type: single
+    text: "Interactions API. Сервіс підтримки шле тисячі запитів із довгою спільною системною інструкцією, але `usage.total_cached_tokens` майже завжди `0`. Початок запиту наведено нижче. Яка причина й що виправити?"
+    text_en: "Interactions API. A support service sends thousands of requests with a long shared system instruction, yet `usage.total_cached_tokens` is almost always `0`. The start of the request is below. What is the cause and what is the fix?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "system_instruction": "Current time: 2026-12-07T10:41:03Z.\nYou are a support bot for Acme. <several pages of policies>",
+          "input": "Where is my order?"
+        }
+    options:
+      - text: "Мітка часу на початку інструкції щоразу змінює префікс: залишити статичний текст, а мінливе слати в повідомленні користувача"
+        text_en: "The timestamp at the start of the instruction changes the prefix every time: keep static text, send volatile data in the user message"
+        correct: true
+      - text: "Неявне кешування працює лише після створення кеш-об'єкта з TTL, тож його треба зробити перед основними запитами сервісу"
+        text_en: "Implicit caching works only after a cache object with a TTL has been created, so one must be made before the service's main requests"
+      - text: "Збережені взаємодії не кешуються, тому в кожному запиті потрібно вказати `store: false` і не використовувати історію"
+        text_en: "Stored interactions are not cached, so every request needs `store: false` and no server-side history"
+      - text: "Достатньо слати «прогрівні» запити з цим префіксом щохвилини: тоді він гарантовано лишається в кеші"
+        text_en: "It is enough to send warm-up requests with this prefix every minute: then it is guaranteed to stay in the cache"
+    explanation: >
+      Неявний кеш зіставляє запит із першого токена, тож перший розбіжний токен ламає кеш для всього, що за ним. Мітки часу й ідентифікатори належать у кінець запиту. Явні кеш-об'єкти недоступні в Interactions API, а `store: false` неявне кешування не вимикає; збереження префікса прогрівом гарантовано не буде.
+    explanation_en: >
+      Implicit caching matches a request from the first token, so the first differing token breaks the cache for everything after it. Timestamps and identifiers belong at the end of the request. Explicit cache objects are not available in the Interactions API, `store: false` does not turn implicit caching off, and warm-ups never guarantee that a prefix stays cached.
+    sources:
+      - https://aistudio.google.com/docs/caching
+  - id: gemini-api-010
+    level: senior
+    type: single
+    text: "Batch API (працює з `generateContent`). Скрипт створює батч-завдання, а щоб пережити мережеві збої, обгорнутий у цикл повторів. Перший запит дійшов до сервера, але відповідь загубилась і цикл повторив виклик. Що станеться?"
+    text_en: "Batch API (works with `generateContent`). A script creates a batch job and is wrapped in a retry loop to survive network failures. The first request reached the server, but its response was lost and the loop repeated the call. What happens?"
+    code:
+      lang: bash
+      source: |
+        # batch.json holds the batch creation request
+        until curl -sf -X POST \
+          "https://generativelanguage.googleapis.com/v1beta/models/MODEL_ID:batchGenerateContent" \
+          -H "x-goog-api-key: $GEMINI_API_KEY" \
+          -H "Content-Type: application/json" \
+          -d @batch.json; do
+          sleep 5
+        done
+    options:
+      - text: "Створяться два окремі завдання з однаковим вмістом: створення батча не ідемпотентне"
+        text_en: "Two separate jobs with identical content are created: batch creation is not idempotent"
+        correct: true
+      - text: "Сервер розпізнає однаковий вміст і поверне вже створене завдання, тому дубліката не буде"
+        text_en: "The server recognises the identical content and returns the job already created, so no duplicate appears"
+      - text: "Другий запит завершиться помилкою `409`, бо завдання з таким вмістом уже існує в проєкті"
+        text_en: "The second request fails with `409` because a job with this content already exists in the project"
+      - text: "Друге завдання замінить перше, а перше отримає стан `JOB_STATE_CANCELLED` без результатів"
+        text_en: "The second job replaces the first, and the first gets the `JOB_STATE_CANCELLED` state with no results"
+    explanation: >
+      Документація прямо радить створювати завдання один раз: повторний запит створення породжує окреме завдання, яке виконується окремо.
+    explanation_en: >
+      The documentation says to submit a job once: a repeated creation request produces a separate job that runs separately.
+    sources:
+      - https://aistudio.google.com/docs/batch-api
+  - id: gemini-api-011
+    level: senior
+    type: single
+    text: "Агентський цикл (Interactions API) тримає `tool_choice: any` у кожному запиті, зокрема й у цьому, що повертає результат функції. Користувачі не отримують текстової відповіді, лише нові виклики функцій. Що виправити?"
+    text_en: "An agent loop (Interactions API) keeps `tool_choice: any` in every request, including this one that returns a function result. Users never get a text answer, only more function calls. What should be fixed?"
+    code:
+      lang: json
+      source: |
+        {
+          "model": "MODEL_ID",
+          "previous_interaction_id": "v1_int1",
+          "input": [
+            {
+              "type": "function_result",
+              "name": "get_weather",
+              "call_id": "fc_7",
+              "result": [{ "type": "text", "text": "{\"temp_c\": 4}" }]
+            }
+          ],
+          "tools": [ { "type": "function", "name": "get_weather", "parameters": { "type": "object", "properties": { "city": { "type": "string" } } } } ],
+          "generation_config": { "tool_choice": "any" }
+        }
+    options:
+      - text: "Для запиту, після якого потрібен текст, поставити `tool_choice: auto` (або `none`): `any` змушує щоразу викликати функцію"
+        text_en: "For a request that should end in text, use `tool_choice: auto` (or `none`): `any` forces a function call every time"
+        correct: true
+      - text: "Вказати `store: false`, бо збережена взаємодія підштовхує модель до нових викликів функцій і повторних запитів"
+        text_en: "Set `store: false`, because a stored interaction pushes the model towards new function calls and repeated requests"
+      - text: "Збільшити `max_output_tokens`: фінальний текст не вміщується в ліміт і тому підміняється викликами функцій"
+        text_en: "Raise `max_output_tokens`: the final text does not fit in the limit and is replaced by function calls"
+      - text: "Перенести `tool_choice` з `generation_config` у `tools[0]`, бо в `generation_config` цей режим просто ігнорується"
+        text_en: "Move `tool_choice` from `generation_config` into `tools[0]`, because in `generation_config` the mode is ignored"
+    explanation: >
+      Режим `any` обмежує модель так, що вона завжди передбачає виклик функції, тож остаточний текст за такого налаштування не з'являється. Режим `auto` дає моделі вибір між викликом і відповіддю, а `none` забороняє виклики. `tool_choice` задають саме в `generation_config`.
+    explanation_en: >
+      The `any` mode constrains the model to always predict a function call, so a final text answer never appears under it. `auto` lets the model choose between a call and an answer, and `none` forbids calls. `tool_choice` is set in `generation_config`.
+    sources:
+      - https://aistudio.google.com/docs/function-calling
+  - id: gemini-api-012
+    level: senior
+    type: multiple
+    text: "Interactions API. Сервіс викликає Gemini по HTTP без SDK. Які правила обробки помилок правильні?"
+    text_en: "Interactions API. A service calls Gemini over plain HTTP without an SDK. Which error-handling rules are correct?"
+    code:
+      lang: json
+      source: |
+        {
+          "error": {
+            "code": "safety",
+            "message": "Request blocked due to safety violations (harmful content). Please modify your input and retry."
+          }
+        }
+    options:
+      - text: "На `429` і `503` повторювати з експоненційною паузою, jitter і обмеженням кількості спроб"
+        text_en: "On `429` and `503`, retry with exponential backoff, jitter and a cap on the number of attempts"
+        correct: true
+      - text: "На `402 payment_required` повтор нічого не змінить: спершу потрібно поповнити кредити"
+        text_en: "On `402 payment_required` a retry changes nothing: credits must be topped up first"
+        correct: true
+      - text: "Відповідь `400` з кодом `safety` (як у прикладі) повторювати без змін марно: треба змінити вхідні дані"
+        text_en: "A `400` response with the `safety` code (as in the example) is pointless to repeat unchanged: the input has to change"
+        correct: true
+      - text: "`400 invalid_request` теж вважається тимчасовою помилкою, тож її варто повторювати з тим самим тілом запиту"
+        text_en: "`400 invalid_request` is also considered transient, so it is worth retrying with the same request body"
+      - text: "`503 service_unavailable` означає хибне тіло запиту, тож його виправляють, а не повторюють"
+        text_en: "`503 service_unavailable` means the request body is wrong, so it is fixed rather than retried"
+    explanation: >
+      Тимчасові збої (`429`, `5xx`) повторюють з експоненційною затримкою й jitter, а `400`, `402` і `403` вказують на проблему самого запиту чи облікового запису, тому повтор без змін не допомагає. Блокування безпекою приходить як `400` з кодом `safety`: вхід треба змінити.
+    explanation_en: >
+      Transient failures (`429`, `5xx`) are retried with exponential backoff and jitter, while `400`, `402` and `403` point at the request or the account, so an unchanged retry does not help. A safety block arrives as `400` with the `safety` code: the input has to change.
+    sources:
+      - https://aistudio.google.com/docs/troubleshooting
+      - https://aistudio.google.com/docs/api-errors
+      - https://aistudio.google.com/docs/safety-settings

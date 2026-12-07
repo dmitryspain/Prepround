@@ -146,6 +146,7 @@
 |---|---|
 | Claude — `claude` | `claude-api`, `claude-code`, ★`mcp` |
 | Codex — `codex` | `codex-cli`, `codex-config`, `codex-cloud`, ★`mcp` |
+| Gemini — `gemini` | `gemini-api`, `gemini-cli`, `gemini-cli-config`, ★`mcp` |
 | MCP — `mcp` | одна однойменна тема |
 
 **Backend**
@@ -175,7 +176,7 @@
 |---|---|
 | Docker/K8s — `docker-k8s`, AWS — `aws`, Azure — `azure` | по одній однойменній темі |
 
-### 4.2 Теми (72): id → назва → що покриває
+### 4.2 Теми (75): id → назва → що покриває
 
 **Спільні (18)**
 
@@ -197,6 +198,9 @@
 | `codex-cli` | Codex CLI | інтерактивний режим, slash-команди, AGENTS.md, `codex exec`, відновлення сесій, IDE |
 | `codex-config` | Codex: налаштування й безпека | `config.toml`, профілі, пісочниця, політики підтверджень, мережа, MCP-сервери, skills |
 | `codex-cloud` | Codex Cloud | хмарні задачі, середовища, скрипти встановлення, мережа й секрети, код-рев'ю в GitHub, SDK |
+| `gemini-api` | Gemini API | Interactions API: кроки, системні інструкції, структурований вивід, виклик функцій, стримінг, кешування, Batch (`generateContent`), помилки |
+| `gemini-cli` | Gemini CLI | GEMINI.md і пам'ять, slash-команди, `@`-файли, `!`-команди, неінтерактивний режим, сесії, чекпойнти |
+| `gemini-cli-config` | Gemini CLI: налаштування й безпека | `settings.json` і пріоритет, пісочниця, довірені теки, режими підтверджень, policy, MCP-сервери, розширення |
 | `docker-k8s` | Docker і Kubernetes | образи, шари, compose, поди, деплойменти, сервіси, probes, ресурси |
 | `aws` | AWS | EC2, S3, Lambda, RDS, SQS/SNS, IAM, VPC |
 | `azure` | Azure | App Service, Functions, Azure SQL, Service Bus, Key Vault, Entra ID |

@@ -22,6 +22,11 @@ directions:
         icon: openai
         symbol: Cx
         topics: [codex-cli, codex-config, codex-cloud, mcp]
+      - id: gemini
+        title: Gemini
+        icon: googlegeminicolor
+        symbol: Gm
+        topics: [gemini-api, gemini-cli, gemini-cli-config, mcp]
       - id: mcp
         title: MCP
         icon: plug

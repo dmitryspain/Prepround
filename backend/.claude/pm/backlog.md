@@ -7,7 +7,7 @@
 
 ## Готовність карток (2026-12-07, етап 10 «AI: Claude»; етап 9 чекає власника)
 
-- **Етап 10: PRP-083 (Codex) — done 2026-12-07, у проді.** PRP-081 і PRP-082 — done 2026-12-07, у проді. Було: PRP-082 (coder, іконки) і **PRP-081** (хвиля: 3 автори `sonnet` паралельно — claude-api, claude-code, mcp; спершу головна сесія дописує бриф, п. 1) → content-lint → tester `sonnet` → `field.yaml`, імпорт. Картки — розділ «Етап 10».
+- **Етап 10: PRP-084 (Gemini) — done 2026-12-07, у проді.** PRP-083 (Codex) — done 2026-12-07, у проді. PRP-081 і PRP-082 — done 2026-12-07, у проді. Було: PRP-082 (coder, іконки) і **PRP-081** (хвиля: 3 автори `sonnet` паралельно — claude-api, claude-code, mcp; спершу головна сесія дописує бриф, п. 1) → content-lint → tester `sonnet` → `field.yaml`, імпорт. Картки — розділ «Етап 10».
 - **Етап 9 чекає власника:** PRP-079 крок 5 (наскрізна перевірка листів) — «пізніше» (власник 2026-12-07); потім крок 6 (`suggestionsEnabled: true`) і 7.
 
 - **Готово для coder зараз (по порядку):** ~~PRP-076~~, ~~PRP-077~~, ~~PRP-078~~ (done 2026-12-06/07) — coder-черга етапу 9 порожня; лишилось PRP-079. Пошта не блокує coder: без ключа — `DisabledEmailSender`, тести на фейках (правило 37).
@@ -1797,6 +1797,52 @@
   - [ ] `grep -niE 'gpt-[0-9]|o[0-9]-|\$[0-9]|plus|pro plan|сертиф|certif|official|офіційн' content/it/topics/codex-*.yaml` → порожньо або пояснено tester
   - [ ] tester PASS; `dotnet test` → `failed: 0`; у проді стек `codex` (4 теми, 48 питань) і `mcp`
 - **Поза скоупом:** OpenAI API як тема, порівняння з Claude Code, кольоровий логотип OpenAI (бренд одноколірний).
+
+### PRP-084 · Стек Gemini: 3 теми × 12 питань (gemini-api, gemini-cli, gemini-cli-config) + `mcp`
+- **Статус:** done
+- **Результат (2026-12-07):** FAIL → PASS з правками tester (gemini-cli-005: помилка JSON-режиму йде в stderr, не в `result.json`; gemini-cli-config-012: `--approval-mode=yolo` замість застарілого `--yolo`); головна сесія прибрала з пояснення gemini-api-010 непідтверджені твердження. +36, каталог 1620, тем 75, стеків 31; тести 799 / failed 0; spec 4.1/4.2.
+- **Хвости:** (1) Gemini API: основний — Interactions API (GA червень 2026), `generateContent` — legacy; явного кешування в Interactions немає. (2) Доки Gemini CLI суперечать самі собі (`folderTrust.enabled`, tier-и policy, `/memory reload` проти `refresh`) — перевіряти при оновленнях. Звіт — `reports/PRP-084-tester.md`.
+- **Виконавець:** content-author (одна тема на запуск, `sonnet`), tester (`sonnet`, одна група), головна сесія (бриф, іконка, `field.yaml`, `draft`, імпорт)
+- **Пріоритет:** P1
+- **Область:** content (+ `PreproundWeb/public/tech/googlegeminicolor.svg` — головна сесія)
+- **Залежить від:** PRP-081, PRP-083. Іконка — у проді до прод-імпорту.
+- **Навіщо:** власник 2026-12-07: «погнали 36 питань по gemini» — третій AI-стек.
+- **Обсяг:** 3 файли × 12 (4/4/4) uk+en, **+36**, тем 72 → 75, стеків 30 → 31.
+
+- **Що зробити:**
+  1. **Автор створює** `content/it/topics/<тема>.yaml` з `draft: true`, id `<тема>-001`…`-012`.
+
+     | id | title = title_en | description | description_en | icon |
+     |---|---|---|---|---|
+     | `gemini-api` | Gemini API | Запити й відповіді, системні інструкції, структурований вивід, виклик функцій, стримінг, кешування, Batch, помилки. | Requests and responses, system instructions, structured output, function calling, streaming, caching, Batch, errors. | `sparkles` |
+     | `gemini-cli` | Gemini CLI | Інтерактивний режим, slash-команди, GEMINI.md і пам'ять, `@`-файли, `!`-команди, неінтерактивний режим, чекпойнти. | Interactive mode, slash commands, GEMINI.md and memory, `@` files, `!` commands, headless mode, checkpointing. | `squareterminal` |
+     | `gemini-cli-config` | Gemini CLI: налаштування й безпека / Gemini CLI: Config and Security | `settings.json` і пріоритет, пісочниця, довірені теки, режими підтверджень, MCP-сервери, розширення, власні команди. | `settings.json` and precedence, sandboxing, trusted folders, approval modes, MCP servers, extensions, custom commands. | `shieldcheck` |
+
+  2. **Версії й джерела (перевірено 2026-12-07):** Gemini API — `aistudio.google.com/docs/…` і `aistudio.google.com/api-reference/…` (`ai.google.dev/gemini-api/docs` туди переадресовує); **увага:** сторінки вже описують нову форму (кроки, `function_result`) — автор визначає за доками, який API зараз основний, і якщо співіснують два (наприклад `generateContent` і новий), називає API в умові. Gemini CLI — `geminicli.com/docs/…` (`.md`-версії сторінок віддають текст), CLI **0.72.1** (npm `@google/gemini-cli`); локально CLI немає й не ставимо. Preview / experimental у правильну відповідь не беремо. **Не джерело:** Vertex AI-доки для API-питань (інші endpoint-и й автентифікація), блоги, курси, відповідь AI.
+  3. **Швидкозмінні факти — не питаємо** (бриф): назви/ID моделей Gemini, «найновіша модель», ціни, безкоштовні квоти й rate limits, розміри контексту, мінімальні токени для кешу, тарифи Google AI Pro/Ultra.
+  4. **Баланс:** 4/4/4, `multiple` 3–4, `code` ≥ 4: gemini-api — сирий JSON/REST (`json`, `bash` з `curl`), не код SDK; gemini-cli — `GEMINI.md` (`markdown`), команди (`bash`); gemini-cli-config — `settings.json` (`json`), TOML власних команд (`toml`).
+  5. **Підтеми (рівень 4; одна концепція — одне питання):**
+     - **gemini-api** — **J:** ролі (`user`/`model`) і багатоходова розмова (історію шле клієнт), системна інструкція, `generationConfig` (temperature, stop sequences, max output — як поняття), причина завершення (`finishReason`). **M:** структурований вивід (JSON-схема, MIME-тип), цикл виклику функцій (оголошення → виклик моделі → результат від клієнта), режими виклику функцій (AUTO/ANY/NONE), стримінг. **S:** явне проти неявного кешування й TTL, Batch (асинхронно, ключі запитів), паралельні виклики функцій, помилки 429/500/503 і повтори, блокування безпеки (safety ratings / blocked prompt).
+     - **gemini-cli** — **J:** GEMINI.md (ієрархія: глобальний / проєкт / підтеки), `@шлях` для файлів, `!` для shell, базові slash-команди (`/memory`, `/chat`, `/compress`, `/tools`…). **M:** неінтерактивний режим (`-p`, вивід JSON, коди виходу), `/memory add` / refresh, збереження й відновлення розмов, чекпойнти й `/restore`. **S:** `--include-directories` / робочі теки, імпорт файлів у GEMINI.md (`@file.md`), автоматизація в CI, контекст і `/compress`.
+     - **gemini-cli-config** — **J:** де лежить `settings.json` (користувач / проєкт / системний) і пріоритет, режими підтверджень (default / auto_edit / yolo), `.geminiignore`. **M:** пісочниця (macOS Seatbelt, Docker/Podman, профілі), довірені теки, MCP-сервери в `settings.json` (`mcpServers`, stdio/HTTP, `trust`, include/exclude tools), власні команди (TOML, аргументи). **S:** розширення (`gemini-extension.json`, що можуть додати), policy / дозволені й заборонені інструменти, безпека: `--yolo` поза пісочницею, injection через MCP і файли, змінні середовища й `.env`.
+  6. **Межі тем:** протокол MCP — лише `mcp`; MCP-конфіг Gemini CLI — `gemini-cli-config`. Що робить команда — `gemini-cli`; конфіг і безпека — `gemini-cli-config`. Порівнянь із Claude Code / Codex немає.
+  7. **Запуск:** коду не запускаємо (ключа немає); точкова звірка, цитата одного речення на кожне `correct` у звіті. Допоміжні скрипти — лише в scratchpad.
+  8. **Порядок:** 3 автори одночасно → `content-lint --urls` → tester (`sonnet`) на групу, звіт `reports/PRP-084-tester.md`.
+  9. **Головна сесія:** `googlegeminicolor.svg` (simple-icons 13.21.0 `googlegemini`, брендовий колір `#8E75B2`, як `claudecolor` — малюється у власних кольорах). Після PASS — `draft`, `field.yaml` (у `ai` після `codex`, перед `mcp`):
+      ```yaml
+            - id: gemini
+              title: Gemini
+              icon: googlegeminicolor
+              symbol: Gm
+              topics: [gemini-api, gemini-cli, gemini-cli-config, mcp]
+      ```
+      `validate` → `import` → `dotnet test` (лічильники) → spec → коміт → прод-імпорт → smoke.
+- **Критерії приймання:**
+  - [ ] 3 × 12, 4/4/4, uk+en; `validate` 0; `content-lint gemini-api gemini-cli gemini-cli-config --urls` без `✗`
+  - [ ] `sources` лише `aistudio.google.com/…`, `ai.google.dev/…`, `geminicli.com/docs/…`
+  - [ ] `grep -niE 'gemini-[0-9]|flash|\$[0-9]|ultra|сертиф|certif|official|офіційн' content/it/topics/gemini-*.yaml` → порожньо або пояснено tester
+  - [ ] tester PASS; `dotnet test` failed 0; у проді стек `gemini` (48 питань)
+- **Поза скоупом:** Vertex AI, Gemini Code Assist, Antigravity, ADK.
 
 ## Етапи 7–8 — закрито 2026-12-04
 
