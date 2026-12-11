@@ -161,3 +161,7 @@ questions:
 - **Необов'язкові поля:** `icon` і `symbol` у стеку `field.yaml`, `icon` у темі (верхній рівень, поруч з `description`). Перекладу не мають.
 - **Правило 13:** `icon` — slug simple-icons `^[a-z0-9]+$`, `symbol` — 1–3 символи; порожнє значення — помилка (ключ краще прибрати).
 - `import` зберігає їх у `Stacks.Icon`, `Stacks.Symbol`, `Topics.Icon` (міграція `CatalogIcons`), API віддає в каталозі (spec 5.1). Файли логотипів живуть у фронті: `public/tech/<icon>.svg`.
+
+## Уточнення: теорія (ADR 010, 2026-12-12)
+
+Статті теорії — окремі файли `<галузь>/theory/<id>.yaml` з правилами 14–20 (ADR 010). Читає їх той самий `YamlContentReader`, перевіряє той самий `ContentValidator` через `ContentLoader`, а `import` кладе в `TheoryArticles` / `TheoryArticleContents`.
