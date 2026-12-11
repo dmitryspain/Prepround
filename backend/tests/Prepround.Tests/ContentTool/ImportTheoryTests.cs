@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Prepround.Domain.Catalog;
@@ -9,7 +10,8 @@ namespace Prepround.Tests.ContentTool;
 
 /// <summary>
 /// PRP-087 (ADR 010): <c>import</c> stores theory articles and their texts, through the real process against a
-/// Testcontainers Postgres. The copy keeps one pilot article and publishes it, so a default import takes it.
+/// Testcontainers Postgres. The copy keeps one pilot article and makes sure it is published, so a default import takes it whatever the
+/// status of the real file.
 /// </summary>
 public partial class ImportCommandTests
 {
@@ -28,7 +30,9 @@ public partial class ImportCommandTests
             }
         }
 
-        content.Replace(ArticleFile, "\ndraft: true\n", "\n");
+        // Published whether or not the real file is still a draft: the tests must not follow the pilot's status.
+        content.Write(ArticleFile, Regex.Replace(content.Read(ArticleFile), @"^draft(_en)?: true\n", "", RegexOptions.Multiline));
+        Assert.DoesNotMatch(new Regex("^draft", RegexOptions.Multiline), content.Read(ArticleFile));
         return content;
     }
 
@@ -179,7 +183,7 @@ public partial class ImportCommandTests
     /// Drops every <c>*_en</c> key of an article file with the lines of its value: deeper lines, and list items at the
     /// key's own indent (interview_en, items_en).
     /// </summary>
-    private static string WithoutEnglish(string yaml)
+    internal static string WithoutEnglish(string yaml)
     {
         var output = new List<string>();
         int? dropping = null;

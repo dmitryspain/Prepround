@@ -32,12 +32,16 @@ public static class RateLimitPolicies
     /// </summary>
     public const string Admin = "admin";
 
+    /// <summary><c>GET /api/theory</c> and <c>GET /api/theory/{id}</c> together: 60 requests a minute per client IP (spec 5.10).</summary>
+    public const string Theory = "theory";
+
     private const int TestsPermitLimit = 30;
     private const int QuestionsPermitLimit = 30;
     private const int AuthPermitLimit = 10;
     private const int AccountPermitLimit = 60;
     private const int SuggestionsPermitLimit = 5;
     private const int AdminPermitLimit = 60;
+    private const int TheoryPermitLimit = 60;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
     public static IServiceCollection AddRateLimitPolicies(this IServiceCollection services) =>
@@ -48,6 +52,7 @@ public static class RateLimitPolicies
             options.AddPolicy(Tests, context => PerMinute(ClientIp(context), TestsPermitLimit));
             options.AddPolicy(Questions, context => PerMinute(ClientIp(context), QuestionsPermitLimit));
             options.AddPolicy(Auth, context => PerMinute(ClientIp(context), AuthPermitLimit));
+            options.AddPolicy(Theory, context => PerMinute(ClientIp(context), TheoryPermitLimit));
 
             options.AddPolicy(Account, context => PerMinute(UserOrIp(context), AccountPermitLimit));
             options.AddPolicy(Suggestions, context => PerMinute(UserOrIp(context), SuggestionsPermitLimit));

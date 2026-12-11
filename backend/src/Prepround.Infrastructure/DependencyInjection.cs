@@ -12,6 +12,7 @@ using Prepround.Application.History;
 using Prepround.Application.Questions;
 using Prepround.Application.Suggestions;
 using Prepround.Application.TestGeneration;
+using Prepround.Application.Theory;
 using Prepround.Infrastructure.Auth;
 using Prepround.Infrastructure.Content;
 using Prepround.Infrastructure.Mail;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IHistoryRepository, HistoryRepository>();
         services.AddScoped<IQuestionReadRepository, QuestionReadRepository>();
         services.AddScoped<ISuggestionRepository, SuggestionRepository>();
+        services.AddScoped<ITheoryReadRepository, TheoryReadRepository>();
         services.AddScoped<IAdminAccess, AdminAccess>();
 
         // Read on first resolve, like the connection string: a missing Client ID turns only sign-in off.

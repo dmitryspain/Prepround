@@ -1,0 +1,275 @@
+id: csharp-types
+topic: csharp
+order: 1
+title: "C#: типи, nullability і generics"
+title_en: "C#: types, nullability and generics"
+summary: "Значущі й посилальні типи, struct, class і record, nullable-типи, обмеження generics та варіантність. Після статті ви поясните, як тип визначає копіювання, рівність і безпеку від null."
+summary_en: "Value and reference types, struct, class and record, nullable types, generic constraints and variance. After reading you can explain how a type decides copying, equality and null safety."
+sections:
+  - id: value-vs-reference
+    level: junior
+    title: Значущі й посилальні типи
+    title_en: Value types and reference types
+    blocks:
+      - type: paragraph
+        text: "Кожен тип у C# належить до однієї з двох родин. Змінна значущого типу (`int`, `bool`, `DateTime`, будь-яка `struct` чи `enum`) тримає саме значення. Змінна посилального типу (`class`, `string`, масив, делегат, `object`) тримає посилання на об'єкт, який живе окремо."
+        text_en: "Every C# type belongs to one of two families. A variable of a value type (`int`, `bool`, `DateTime`, any `struct` or `enum`) holds the value itself. A variable of a reference type (`class`, `string`, an array, a delegate, `object`) holds a reference to an object that lives separately."
+      - type: paragraph
+        text: "Звідси головна відмінність: присвоєння значущого типу копіює дані, тож дві змінні далі живуть незалежно. Присвоєння посилального типу копіює лише посилання, тож обидві змінні вказують на той самий об'єкт, і зміна через одну видима через другу."
+        text_en: "That is the main difference. Assigning a value type copies the data, so the two variables live independently afterwards. Assigning a reference type copies only the reference, so both variables point to the same object and a change through one is visible through the other."
+      - type: code
+        lang: csharp
+        source: |
+          var a = new Point(1, 2);
+          var b = a;          // copies the data
+          b.X = 99;
+          Console.WriteLine($"{a.X} {b.X}"); // 1 99
+
+          struct Point
+          {
+              public int X;
+              public int Y;
+              public Point(int x, int y) { X = x; Y = y; }
+          }
+      - type: paragraph
+        text: "`string` — посилальний тип, але незмінний: жоден метод не змінює існуючий рядок, а повертає новий. Тому `s.ToUpper();` без збереження результату нічого не дає. Оператор `==` для рядків перевантажено, і він порівнює вміст, а не посилання."
+        text_en: "`string` is a reference type, but it is immutable: no method changes an existing string, each returns a new one. So `s.ToUpper();` without storing the result does nothing. The `==` operator is overloaded for strings and compares content, not references."
+      - type: paragraph
+        text: "Значення за замовчуванням теж відрізняються. Для посилального типу це `null`, а для структури всі поля обнулені: `default(Point)` дає `X = 0, Y = 0`. Саме тому структура завжди має «порожній» стан, і коректність такого стану треба враховувати під час проєктування."
+        text_en: "Default values differ too. For a reference type it is `null`, while for a struct all fields are zeroed: `default(Point)` gives `X = 0, Y = 0`. That is why a struct always has an 'empty' state, and you must account for its validity when designing the type."
+      - type: callout
+        kind: note
+        text: "Не кажіть «значущі типи живуть у стеку, а посилальні в купі». Поле структури всередині класу лежить у купі разом з об'єктом. Правильніше: значущий тип зберігається там, де оголошена змінна. Деталі розташування в пам'яті — тема `dotnet-clr`."
+        text_en: "Do not say 'value types live on the stack and reference types on the heap'. A struct field inside a class lies on the heap together with the object. A more accurate statement: a value type is stored where its variable is declared. Memory layout details belong to the `dotnet-clr` topic."
+    interview:
+      - Чим значущі типи відрізняються від посилальних? Які це дає наслідки під час присвоєння й передавання в метод?
+      - Чому `string` незмінний і чому `==` для нього порівнює вміст?
+    interview_en:
+      - How do value types differ from reference types? What follows for assignment and passing into a method?
+      - Why is `string` immutable and why does `==` compare its content?
+  - id: struct-class-record
+    level: junior
+    title: struct, class і record
+    title_en: struct, class and record
+    blocks:
+      - type: paragraph
+        text: "`class` — це посилальний тип з ідентичністю: два об'єкти з однаковими даними за замовчуванням не рівні, бо `==` і `Equals` порівнюють посилання. `struct` — значущий тип, його копіюють цілком, тож для маленьких незмінних даних (точка, діапазон, гроші) він підходить, а для великих об'єктів ні: кожне присвоєння й передавання в метод копіює всі поля."
+        text_en: "A `class` is a reference type with identity: two objects with the same data are not equal by default, because `==` and `Equals` compare references. A `struct` is a value type that is copied entirely, so it suits small immutable data (a point, a range, money) but not large objects: every assignment and every pass into a method copies all the fields."
+      - type: paragraph
+        text: "`record` — це не окрема родина, а спосіб попросити компілятор згенерувати код. За замовчуванням `record` (він же `record class`) — клас з рівністю за значеннями: `ToString`, `Equals`, `GetHashCode` і `==` працюють з усіма властивостями. З C# 10 є ще `record struct`."
+        text_en: "A `record` is not a separate family but a way to ask the compiler to generate code. By default a `record` (also written `record class`) is a class with value-based equality: `ToString`, `Equals`, `GetHashCode` and `==` work over all the properties. Since C# 10 there is also `record struct`."
+      - type: code
+        lang: csharp
+        source: |
+          var a = new Money(5, "UAH");
+          var b = new Money(5, "UAH");
+          Console.WriteLine(a == b);          // True, compared by values
+          var c = a with { Amount = 7 };      // copy with a changed property
+          Console.WriteLine(c);               // Money { Amount = 7, Currency = UAH }
+
+          record Money(decimal Amount, string Currency);
+      - type: list
+        items:
+          - "`class`: посилальний тип, рівність за посиланням, підтримує успадкування від одного класу."
+          - "`struct`: значущий тип, копіюється, не успадковує клас, але реалізує інтерфейси."
+          - "`record` (клас): клас із рівністю за значеннями, `with` і позиційним записом; властивості позиційного запису лише для ініціалізації."
+          - "`record struct`: структура з тим самим набором згенерованого коду."
+        items_en:
+          - "`class`: a reference type, reference equality, inherits from one class."
+          - "`struct`: a value type, copied, cannot inherit a class but can implement interfaces."
+          - "`record` (class): a class with value equality, `with` and positional syntax; properties of a positional record are init-only."
+          - "`record struct`: a struct with the same generated code."
+      - type: paragraph
+        text: "Щоб структура не мінялася після створення, її роблять `readonly struct`, а записам, як і класам, дають властивості з `init`: значення задають лише під час ініціалізації об'єкта. Для `record struct` без `readonly` позиційні властивості змінні, тож незмінність треба просити явно: `readonly record struct`."
+        text_en: "To keep a struct from changing after creation, make it a `readonly struct`, and give records, like classes, `init` properties: values are set only during object initialization. For a `record struct` without `readonly` the positional properties are mutable, so immutability must be requested explicitly: `readonly record struct`."
+      - type: paragraph
+        text: "На співбесіді типове запитання: коли обрати `struct`. Відповідь — коли значення мале, логічно єдине й незмінне, а екземплярів багато. Інакше копіювання коштує дорожче, ніж передавання посилання."
+        text_en: "A typical interview question is when to choose `struct`. The answer: when the value is small, logically single and immutable, and there are many instances. Otherwise copying costs more than passing a reference."
+    interview:
+      - Коли обрати `struct`, а коли `class`?
+      - Що додає `record` порівняно зі звичайним `class`? Що робить `with`?
+    interview_en:
+      - When do you choose a `struct` and when a `class`?
+      - What does `record` add compared with a plain `class`? What does `with` do?
+  - id: nullable-value-types
+    level: junior
+    title: Nullable-значущі типи
+    title_en: Nullable value types
+    blocks:
+      - type: paragraph
+        text: "Звичайний `int` не може бути `null`. Коли треба сказати «значення відсутнє» (необов'язкове поле в БД чи формі), пишуть `int?`. Це скорочення для структури `Nullable<int>`, яка зберігає значення й прапорець `HasValue`."
+        text_en: "A plain `int` cannot be `null`. When you need to say 'the value is missing' (an optional database or form field), you write `int?`. It is shorthand for the `Nullable<int>` struct, which stores the value and a `HasValue` flag."
+      - type: code
+        lang: csharp
+        source: |
+          int? n = null;
+          Console.WriteLine(n.HasValue);           // False
+          Console.WriteLine(n ?? -1);              // -1, fallback for null
+          Console.WriteLine(n.GetValueOrDefault()); // 0
+          try { _ = n.Value; }                      // no value inside
+          catch (InvalidOperationException) { Console.WriteLine("no value"); }
+      - type: paragraph
+        text: "Читання `.Value` без значення кидає `InvalidOperationException`. Безпечніші способи: `??` для запасного значення, `GetValueOrDefault()` або перевірка `HasValue`. Арифметика з `null` не падає, а дає `null`: `int? x = null; x + 1` теж `null`."
+        text_en: "Reading `.Value` with nothing inside throws `InvalidOperationException`. Safer options are `??` for a fallback, `GetValueOrDefault()` or checking `HasValue`. Arithmetic with `null` does not throw but yields `null`: with `int? x = null`, `x + 1` is also `null`."
+      - type: paragraph
+        text: "Оператори працюють із nullable-типами «піднесено»: якщо хоч один операнд `null`, результат арифметики теж `null`, а порівняння `==` з `null` дає `true` лише для відсутнього значення. Присвоїти `int?` змінній `int` без явного приведення чи `??` компілятор не дозволить."
+        text_en: "Operators work with nullable types in a 'lifted' way: if any operand is `null`, the result of arithmetic is also `null`, and comparing `==` with `null` gives `true` only for a missing value. The compiler will not let you assign an `int?` to an `int` without an explicit cast or `??`."
+    interview:
+      - Що таке `int?` і що станеться, якщо прочитати `.Value`, коли значення немає?
+    interview_en:
+      - What is `int?` and what happens if you read `.Value` when there is no value?
+  - id: nullable-reference-types
+    level: middle
+    title: Nullable reference types
+    title_en: Nullable reference types
+    blocks:
+      - type: paragraph
+        text: "Посилальні типи завжди могли бути `null`, і `NullReferenceException` довго лишалася найпоширенішою помилкою. Режим nullable reference types (NRT) вмикають директивою `#nullable enable` або властивістю `Nullable` у `.csproj` (шаблони нових проєктів її вмикають). Тоді `string` означає «не `null`», а `string?` — «може бути `null`»."
+        text_en: "Reference types could always be `null`, and `NullReferenceException` long remained the most common error. Nullable reference types (NRT) are switched on with the `#nullable enable` directive or the `Nullable` property in the `.csproj` (new project templates enable it). Then `string` means 'not `null`' and `string?` means 'may be `null`'."
+      - type: paragraph
+        text: "Важливо, що це лише статичний аналіз. Компілятор відстежує потік даних і видає попередження (наприклад, CS8602 при розіменуванні можливого `null`), але в IL і під час виконання `string` та `string?` — той самий тип. Ніяких перевірок додатково не з'являється, тож `null` усе одно може прослизнути, наприклад з рефлексії чи десеріалізації."
+        text_en: "The key point is that this is static analysis only. The compiler tracks data flow and emits warnings (for example CS8602 when dereferencing a possible `null`), but at run time `string` and `string?` are the same type. No extra checks appear, so `null` can still slip through, for instance from reflection or deserialization."
+      - type: code
+        lang: csharp
+        source: |
+          #nullable enable
+          string? name = null;
+          // Console.WriteLine(name.Length);  // warning: possible null dereference
+          if (name is not null)
+              Console.WriteLine(name.Length); // compiler knows it is not null here
+          Console.WriteLine(name!.Length);    // '!' hides the warning, throws NRE at run time
+      - type: callout
+        kind: warning
+        text: "Оператор `!` (null-forgiving) лише замовкає компілятор і нічого не перевіряє. Якщо там справді `null`, ви отримаєте `NullReferenceException`. Не вживайте його як спосіб позбутися попередження без розуміння, чому значення не `null`."
+        text_en: "The `!` (null-forgiving) operator only silences the compiler and checks nothing. If the value really is `null`, you get `NullReferenceException`. Do not use it to get rid of a warning without understanding why the value is not `null`."
+    interview:
+      - Що змінює `string?` під час виконання?
+      - Що робить оператор `!` і чому він небезпечний?
+    interview_en:
+      - What does `string?` change at run time?
+      - What does the `!` operator do and why is it dangerous?
+  - id: copies-and-equality
+    level: middle
+    title: Копії структур і рівність
+    title_en: Struct copies and equality
+    blocks:
+      - type: paragraph
+        text: "Копіювання структур дає неочевидні пастки. Індексатор `List<T>` повертає значення, а не змінну, тому для структури `list[0].X = 1` не компілюється (помилка CS1612). Якщо ж узяти елемент у локальну змінну, ви змінюєте копію, а список лишається як був. Для класу індексатор повертає посилання на той самий об'єкт, тому там запис працює."
+        text_en: "Copying structs creates non-obvious traps. The `List<T>` indexer returns a value, not a variable, so for a struct `list[0].X = 1` does not compile (error CS1612). If you take the element into a local variable instead, you change a copy and the list stays as it was. For a class the indexer returns a reference to the same object, so there the assignment works."
+      - type: code
+        lang: csharp
+        source: |
+          var list = new List<Point> { new(1, 2) };
+          var copy = list[0];
+          copy.X = 5;
+          Console.WriteLine(list[0].X); // 1, only the copy changed
+          // list[0].X = 5;             // error CS1612
+
+          struct Point
+          {
+              public int X;
+              public int Y;
+              public Point(int x, int y) { X = x; Y = y; }
+          }
+      - type: paragraph
+        text: "Через це змінні (mutable) структури вважають поганою практикою: їх легко змінити не там, де хотіли. Позначка `readonly struct` гарантує, що жодне поле не змінюється, і компілятор тоді не робить зайвих захисних копій. Якщо поле `readonly` має тип змінної структури, то перед викликом її звичайного методу компілятор копіює поле, щоб метод не змінив його, тому метод, що змінює структуру, змінить лише копію, а саме поле лишиться як було."
+        text_en: "That is why mutable structs are considered bad practice: it is easy to change the wrong copy. The `readonly struct` modifier guarantees no field changes, and then the compiler makes no needless defensive copies. If a `readonly` field has a mutable struct type, the compiler copies the field before calling its ordinary method so the method cannot change it, so a method that mutates the struct changes only the copy and the field itself stays as it was."
+      - type: paragraph
+        text: "Для рівності згенерований `record` порівнює кожну властивість через її `Equals`. Властивість-колекція, наприклад `List<int>`, порівнюється за посиланням, тож два записи з однаковим вмістом списків можуть бути нерівними. `with` робить поверхневу копію: колекції обох записів ті самі. Рівність записів ще враховує точний тип (`EqualityContract`), тож `Base` і `Derived` з однаковими даними не рівні."
+        text_en: "For equality a generated `record` compares each property through its `Equals`. A collection property such as `List<int>` is compared by reference, so two records with the same list content may be unequal. `with` makes a shallow copy: both records share the same collections. Record equality also considers the exact type (`EqualityContract`), so `Base` and `Derived` with the same data are not equal."
+      - type: paragraph
+        text: "Перевизначаючи `Equals` у власному класі, перевизначайте й `GetHashCode`. Хеш-колекції (`Dictionary`, `HashSet`) спершу вибирають кошик за хешем і лише там викликають `Equals`. Рівні об'єкти з різними хешами не знайдуться."
+        text_en: "When you override `Equals` in your own class, override `GetHashCode` too. Hash collections (`Dictionary`, `HashSet`) first pick a bucket by the hash and only then call `Equals`. Equal objects with different hashes will not be found."
+    interview:
+      - Чому `list[0].X = 1` не компілюється для структури, а для класу компілюється?
+      - Як `record` порівнює два об'єкти, якщо в ньому є `List<int>`?
+      - Навіщо перевизначати `GetHashCode` разом з `Equals`?
+    interview_en:
+      - Why does `list[0].X = 1` not compile for a struct but compile for a class?
+      - How does a `record` compare two objects when it contains a `List<int>`?
+      - Why override `GetHashCode` together with `Equals`?
+  - id: generics-constraints
+    level: middle
+    title: Generics і обмеження
+    title_en: Generics and constraints
+    blocks:
+      - type: paragraph
+        text: "Generics дають тип із параметром, який перевіряється під час компіляції: `List<int>` не прийме рядок, і не потрібно приводити типи чи пакувати значення, як у старому `ArrayList`. Параметр типу в самому методі нічого про `T` не знає, тому викликати його методи чи створити `new T()` не можна. Обмеження `where` повідомляють компілятору, що саме можна."
+        text_en: "Generics give a type with a parameter that is checked at compile time: `List<int>` will not accept a string, and no casts or boxing are needed as in the old `ArrayList`. Inside a generic method the compiler knows nothing about `T`, so you cannot call its methods or write `new T()`. `where` constraints tell the compiler what is allowed."
+      - type: list
+        items:
+          - "`where T : class` або `struct`: лише посилальні або лише значущі (не nullable) типи."
+          - "`where T : new()`: тип має публічний конструктор без параметрів, тоді можна писати `new T()`."
+          - "`where T : IComparable<T>` чи базовий клас: дозволяє викликати їхні члени."
+          - "`where T : notnull`: не може бути nullable-типом (у режимі NRT)."
+        items_en:
+          - "`where T : class` or `struct`: only reference types or only non-nullable value types."
+          - "`where T : new()`: the type has a public parameterless constructor, so `new T()` is allowed."
+          - "`where T : IComparable<T>` or a base class: lets you call their members."
+          - "`where T : notnull`: cannot be a nullable type (in NRT mode)."
+      - type: code
+        lang: csharp
+        source: |
+          static T Create<T>() where T : class, new() => new T();
+
+          static T Max<T>(T a, T b) where T : IComparable<T>
+              => a.CompareTo(b) >= 0 ? a : b;
+
+          Console.WriteLine(Max(3, 8));        // 8
+          Console.WriteLine(Max("a", "b"));    // b
+      - type: paragraph
+        text: "Тип параметра зазвичай виводиться з аргументів, тому `Max(3, 8)` не потребує `Max<int>(3, 8)`. Усередині generic-методу значення за замовчуванням для `T` пишуть як `default`: це `null` для посилальних типів і нульове значення для значущих. Перевірка `x == null` на необмеженому `T` компілюється, але для значущого типу завжди хибна."
+        text_en: "The type parameter is usually inferred from the arguments, so `Max(3, 8)` does not need `Max<int>(3, 8)`. Inside a generic method the default value for `T` is written `default`: it is `null` for reference types and the zero value for value types. An `x == null` check on an unconstrained `T` compiles, but for a value type it is always false."
+      - type: paragraph
+        text: "Кожна закрита конструкція — окремий тип, і статичні поля в неї власні. Для `class Box<T> { public static int Count; }` змінні `Box<int>.Count` і `Box<string>.Count` не пов'язані, зміна однієї не торкається іншої. Це відповідь на часте запитання про статику в generic-класах."
+        text_en: "Every closed construction is a separate type with its own static fields. For `class Box<T> { public static int Count; }` the values `Box<int>.Count` and `Box<string>.Count` are unrelated, and changing one does not touch the other. This is the answer to a common question about statics in generic classes."
+    interview:
+      - Навіщо потрібні обмеження `where` і які ви знаєте?
+      - Чи спільні статичні поля між `Box<int>` та `Box<string>`?
+    interview_en:
+      - Why are `where` constraints needed and which do you know?
+      - Are static fields shared between `Box<int>` and `Box<string>`?
+  - id: variance-and-abstract
+    level: senior
+    title: Варіантність і статичні члени інтерфейсів
+    title_en: Variance and static interface members
+    blocks:
+      - type: paragraph
+        text: "Варіантність відповідає на питання, чи можна підставити `IEnumerable<string>` туди, де чекають `IEnumerable<object>`. Для інтерфейсів і делегатів з `out T` (лише повертають `T`) це дозволено: коваріантність. Для `in T` (лише приймають `T`) працює зворотний напрям: контраваріантність, наприклад `Action<object>` підходить там, де потрібен `Action<string>`. `List<T>` і `IList<T>` інваріантні, бо одночасно читають і записують `T`."
+        text_en: "Variance answers whether you can substitute `IEnumerable<string>` where `IEnumerable<object>` is expected. For interfaces and delegates with `out T` (they only return `T`) this is allowed: covariance. For `in T` (they only accept `T`) the opposite direction works: contravariance, for example `Action<object>` fits where `Action<string>` is needed. `List<T>` and `IList<T>` are invariant because they both read and write `T`."
+      - type: code
+        lang: csharp
+        source: |
+          IEnumerable<object> items = new List<string> { "a" }; // covariance
+          Action<object> printAny = o => Console.WriteLine(o);
+          Action<string> printText = printAny;                  // contravariance
+          // List<object> bad = new List<string>();            // does not compile
+          printText("ok");
+      - type: callout
+        kind: warning
+        text: "Масиви посилальних типів коваріантні ще з C# 1: `object[] arr = new string[1];` компілюється, але `arr[0] = 1;` кине `ArrayTypeMismatchException`, бо перевірка типу відбувається під час запису. Узагальнені колекції інваріантні саме щоб не мати цієї пастки."
+        text_en: "Arrays of reference types have been covariant since C# 1: `object[] arr = new string[1];` compiles, but `arr[0] = 1;` throws `ArrayTypeMismatchException` because the type check happens on write. Generic collections are invariant precisely to avoid this trap."
+      - type: paragraph
+        text: "Починаючи з C# 11 інтерфейс може оголошувати `static abstract` члени, зокрема оператори. Тоді узагальнений код викликає їх через сам параметр типу (`T.Zero`, `a + b`), без екземпляра. На цьому побудований generic math з `INumber<T>`: один метод підсумовування працює для `int`, `double` і `decimal`."
+        text_en: "Since C# 11 an interface can declare `static abstract` members, including operators. Generic code then calls them through the type parameter itself (`T.Zero`, `a + b`) without an instance. Generic math with `INumber<T>` is built on this: one summing method works for `int`, `double` and `decimal`."
+      - type: paragraph
+        text: "На рівні виконання CLR для значущих типів створює окрему спеціалізацію generic-коду, а для посилальних ділить одну. Подробиці цього механізму й вартість пакування лежать у темі `dotnet-clr`, тут важливо знати лише наслідок: generics над значущими типами не пакують значення."
+        text_en: "At run time the CLR creates a separate specialization of generic code for value types and shares one for reference types. The details and the cost of boxing belong to the `dotnet-clr` topic; here you only need the consequence: generics over value types do not box the values."
+    interview:
+      - Що таке коваріантність і контраваріантність? Чому `List<string>` не можна присвоїти `List<object>`?
+      - Чому присвоєння `object[] arr = new string[1]` компілюється, а запис `arr[0] = 1` падає?
+      - Що дають `static abstract` члени інтерфейсів?
+    interview_en:
+      - What are covariance and contravariance? Why can `List<string>` not be assigned to `List<object>`?
+      - Why does `object[] arr = new string[1]` compile while writing `arr[0] = 1` fails?
+      - What do `static abstract` interface members provide?
+sources:
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-types
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/struct
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/nullable-value-types
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/nullable-reference-types
+  - https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/generics/constraints-on-type-parameters
+  - https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance
+  - https://learn.microsoft.com/en-us/dotnet/standard/generics/math
+  - https://learn.microsoft.com/en-us/dotnet/standard/generics/

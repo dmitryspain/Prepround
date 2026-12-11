@@ -1,0 +1,258 @@
+id: csharp-features
+topic: csharp
+order: 2
+title: "C#: LINQ, pattern matching, делегати й події"
+title_en: "C#: LINQ, pattern matching, delegates and events"
+summary: "LINQ і відкладене виконання, pattern matching, делегати, лямбди, події та замикання. Після статті ви передбачите, коли виконується запит і що саме захоплює лямбда."
+summary_en: "LINQ and deferred execution, pattern matching, delegates, lambdas, events and closures. After reading you can predict when a query runs and what exactly a lambda captures."
+sections:
+  - id: linq-basics
+    level: junior
+    title: "LINQ: запити до колекцій"
+    title_en: "LINQ: querying collections"
+    blocks:
+      - type: paragraph
+        text: "LINQ дає єдиний набір методів для роботи з послідовностями: фільтрація, проєкція, сортування, групування. Для будь-якої колекції, що реалізує `IEnumerable<T>`, вони доступні як методи розширення з простору імен `System.Linq`: `Where`, `Select`, `OrderBy`, `GroupBy`, `Any`, `First`, `ToList` та інші."
+        text_en: "LINQ gives one set of methods for working with sequences: filtering, projection, sorting, grouping. For any collection that implements `IEnumerable<T>` they are available as extension methods from the `System.Linq` namespace: `Where`, `Select`, `OrderBy`, `GroupBy`, `Any`, `First`, `ToList` and others."
+      - type: code
+        lang: csharp
+        source: |
+          var words = new List<string> { "kiwi", "apple", "fig", "banana" };
+          var result = words
+              .Where(w => w.Length > 3)     // keep long words
+              .OrderBy(w => w)              // sort alphabetically
+              .Select(w => w.ToUpper())     // project to a new shape
+              .ToList();
+          Console.WriteLine(string.Join(",", result)); // APPLE,BANANA,KIWI
+      - type: paragraph
+        text: "Запит ніколи не змінює джерело: `Where` чи `Select` повертають нову послідовність, а вихідний список лишається тим самим. Є два синтаксиси, запитовий (`from … where … select`) і методовий, як вище. Вони рівнозначні, і на практиці переважає методовий."
+        text_en: "A query never changes the source: `Where` or `Select` return a new sequence while the original list stays as it was. There are two syntaxes, query (`from … where … select`) and method, as above. They are equivalent, and in practice the method syntax prevails."
+      - type: paragraph
+        text: "Окремо запам'ятайте відмінності між схожими операторами. `First` кидає `InvalidOperationException`, якщо послідовність порожня, а `FirstOrDefault` повертає значення за замовчуванням (`null` для посилальних типів). `Single` вимагає рівно один елемент і кидає виняток і для нуля, і для кількох. `Select` перетворює кожен елемент в один, а `SelectMany` розгортає вкладені колекції в одну плоску послідовність. `Any()` відповідає швидше, ніж `Count() > 0`, бо зупиняється на першому елементі."
+        text_en: "Also remember the differences between similar operators. `First` throws `InvalidOperationException` if the sequence is empty, while `FirstOrDefault` returns the default value (`null` for reference types). `Single` demands exactly one element and throws for both zero and several. `Select` turns each element into one, while `SelectMany` flattens nested collections into one flat sequence. `Any()` answers faster than `Count() > 0` because it stops at the first element."
+    interview:
+      - Що таке LINQ і з якими типами він працює?
+    interview_en:
+      - What is LINQ and which types does it work with?
+  - id: delegates-lambdas
+    level: junior
+    title: "Делегати й лямбди"
+    title_en: "Delegates and lambdas"
+    blocks:
+      - type: paragraph
+        text: "Делегат — тип, що описує сигнатуру методу, а його значення посилається на конкретний метод. Так метод можна передати як параметр або зберегти в змінній. У бібліотеці вже є готові: `Action` (нічого не повертає), `Func<…, TResult>` (повертає значення) і `Predicate<T>` (повертає `bool`)."
+        text_en: "A delegate is a type that describes a method signature, and its value refers to a concrete method. That way a method can be passed as a parameter or stored in a variable. The library already has ready ones: `Action` (returns nothing), `Func<…, TResult>` (returns a value) and `Predicate<T>` (returns `bool`)."
+      - type: paragraph
+        text: "Лямбда-вираз — короткий запис анонімного методу: `x => x * 2`. Компілятор перетворює його на делегат, а тип виводить із місця використання. Делегат може бути мультикастним: до нього додають кілька методів (`+=`), і виклик запускає їх по черзі."
+        text_en: "A lambda expression is a short way to write an anonymous method: `x => x * 2`. The compiler turns it into a delegate and infers the type from the context. A delegate can be multicast: several methods are added to it (`+=`) and a call runs them one after another."
+      - type: code
+        lang: csharp
+        source: |
+          Func<int, int> twice = x => x * 2;
+          Action<string> log = s => Console.WriteLine(s);
+          Action hello = () => Console.Write("Hi ");
+          hello += () => Console.WriteLine("there");
+          hello();                        // Hi there
+          log(twice(21).ToString());      // 42
+      - type: paragraph
+        text: "Замість лямбди можна передати й готовий метод за іменем, це називається групою методів: `words.ForEach(Console.WriteLine)`. Делегат незмінний: `+=` створює новий делегат, а не змінює старий. Якщо мультикастний делегат повертає значення, виклик віддає результат лише останнього обробника, а решту результатів губить. Через це мультикаст майже завжди використовують з `void`, як у подіях."
+        text_en: "Instead of a lambda you can pass an existing method by name, which is called a method group: `words.ForEach(Console.WriteLine)`. A delegate is immutable: `+=` creates a new delegate instead of changing the old one. If a multicast delegate returns a value, the call gives the result of the last handler only and loses the rest. That is why multicast is almost always used with `void`, as in events."
+    interview:
+      - Що таке делегат? Чим відрізняються `Action`, `Func` і `Predicate`?
+    interview_en:
+      - What is a delegate? How do `Action`, `Func` and `Predicate` differ?
+  - id: deferred-execution
+    level: middle
+    title: "Відкладене виконання"
+    title_en: "Deferred execution"
+    blocks:
+      - type: paragraph
+        text: "Більшість операторів LINQ лише описують запит. `Where`, `Select`, `OrderBy` повертають об'єкт, який запам'ятав джерело й умову, але нічого не проходить. Робота починається, коли послідовність перелічують: у `foreach` або викликом оператора, що видає результат (`ToList`, `Count`, `First`, `Sum`, `Any`)."
+        text_en: "Most LINQ operators only describe a query. `Where`, `Select` and `OrderBy` return an object that remembered the source and the condition but walks nothing. The work starts when the sequence is enumerated: in a `foreach` or by an operator that produces a result (`ToList`, `Count`, `First`, `Sum`, `Any`)."
+      - type: code
+        lang: csharp
+        source: |
+          var nums = new List<int> { 1, 2, 3 };
+          var query = nums.Where(x => x > 1);   // nothing runs yet
+          nums.Add(4);
+          Console.WriteLine(query.Count());     // 3: 2, 3 and 4 match
+
+          var snapshot = nums.Where(x => x > 1).ToList(); // runs now
+          nums.Add(5);
+          Console.WriteLine(snapshot.Count);    // 3: the list is a snapshot
+      - type: list
+        items:
+          - "Відкладені: `Where`, `Select`, `OrderBy`, `Skip`, `Take`, `Concat`: повертають новий запит."
+          - "Негайні: `ToList`, `ToArray`, `ToDictionary`, `Count`, `Sum`, `First`, `Any`, `Max`: проходять джерело й видають результат."
+        items_en:
+          - "Deferred: `Where`, `Select`, `OrderBy`, `Skip`, `Take`, `Concat`: they return a new query."
+          - "Immediate: `ToList`, `ToArray`, `ToDictionary`, `Count`, `Sum`, `First`, `Any`, `Max`: they walk the source and produce a result."
+      - type: paragraph
+        text: "Наслідки такі. Запит бачить стан джерела на момент перелічення, а не створення. Кожне перелічення запускає запит заново, тож повторне використання дорогого запиту повторює роботу, а побічні ефекти в `Select` виконаються ще раз. Щоб зафіксувати результат, його матеріалізують (`ToList`, `ToArray`)."
+        text_en: "The consequences are these. A query sees the state of the source at enumeration time, not at creation time. Every enumeration runs the query again, so reusing an expensive query repeats the work and side effects inside `Select` run once more. To fix the result you materialize it (`ToList`, `ToArray`)."
+      - type: paragraph
+        text: "Є й менш помітний наслідок: захоплені змінні лямбди читаються під час перелічення. Якщо після створення запиту `x => x > min` змінити `min`, запит використає нове значення. Ця поведінка зручна для параметризованих запитів, але легко дає неочікуваний результат, коли змінну змінюють у циклі між створенням і перелічуванням."
+        text_en: "There is also a less visible consequence: variables captured by a lambda are read at enumeration time. If after creating the query `x => x > min` you change `min`, the query uses the new value. This is handy for parameterized queries, but easily gives a surprising result when the variable is changed in a loop between creation and enumeration."
+      - type: paragraph
+        text: "Те саме стосується методів з `yield return`. Виклик такого методу лише створює ітератор, а його тіло виконується з першим `MoveNext()`. Тому перевірка аргументів усередині такого методу спрацює не при виклику, а під час першого перелічення. Перевірку виносять у зовнішній метод або локальну функцію."
+        text_en: "The same applies to methods with `yield return`. Calling such a method only creates an iterator, and its body runs with the first `MoveNext()`. So argument validation inside such a method fires not at the call but at the first enumeration. The check is moved to an outer method or a local function."
+    interview:
+      - Що таке відкладене виконання в LINQ? Які методи виконуються одразу, а які ні?
+      - Що буде, якщо додати елемент у список після створення запиту `Where`, але до його перелічення?
+    interview_en:
+      - What is deferred execution in LINQ? Which methods run immediately and which do not?
+      - What happens if you add an element to a list after creating a `Where` query but before enumerating it?
+  - id: pattern-matching
+    level: middle
+    title: "Pattern matching і switch-вирази"
+    title_en: "Pattern matching and switch expressions"
+    blocks:
+      - type: paragraph
+        text: "Патерни дають змогу перевірити форму значення й одразу дістати з нього частини. Є типовий патерн (`obj is string s`), патерн властивостей (`p is { Age: >= 18 }`), реляційні (`> 5`, `< 0`), логічні (`and`, `or`, `not`) та інші. Усе це працює і в `is`, і в `switch`."
+        text_en: "Patterns let you test the shape of a value and extract parts of it in one step. There are type patterns (`obj is string s`), property patterns (`p is { Age: >= 18 }`), relational ones (`> 5`, `< 0`), logical ones (`and`, `or`, `not`) and more. All of them work in both `is` and `switch`."
+      - type: code
+        lang: csharp
+        source: |
+          static string Grade(int score) => score switch
+          {
+              >= 90 => "A",
+              >= 60 and < 90 => "B",
+              < 0 => "invalid",
+              _ => "C"
+          };
+
+          static string Kind(object o) => o switch
+          {
+              null => "null",
+              string { Length: 0 } => "empty string",
+              string s => $"string {s}",
+              int n when n > 100 => "big int",
+              _ => "other"
+          };
+      - type: paragraph
+        text: "`switch`-вираз перевіряє гілки зверху вниз і виконує першу, що збіглася, тому порядок має значення: загальніший патерн перед вужчим перекриє його, і компілятор це помітить як помилку. Гілка `_` ловить усе, що лишилося."
+        text_en: "A `switch` expression checks arms from top to bottom and runs the first that matches, so order matters: a more general pattern before a narrower one covers it, and the compiler reports that as an error. The `_` arm catches everything left."
+      - type: paragraph
+        text: "Патерни вкладаються: `order is { Total: > 1000, Customer: { IsVip: true } }` перевіряє кілька властивостей за один вираз. Перевірку на `null` пишуть як `x is null` і `x is not null`: вони не залежать від перевантаженого `==`. З C# 11 є патерни списків: `arr is [1, 2, ..]` перевіряє, що масив починається з 1 і 2, а `..` пропускає решту."
+        text_en: "Patterns nest: `order is { Total: > 1000, Customer: { IsVip: true } }` checks several properties in one expression. A `null` check is written `x is null` and `x is not null`: they do not depend on an overloaded `==`. Since C# 11 there are list patterns: `arr is [1, 2, ..]` checks that the array starts with 1 and 2, and `..` skips the rest."
+      - type: callout
+        kind: warning
+        text: "Якщо `switch`-вираз не покриває всі значення, компілятор видає лише попередження CS8509. Коли під час виконання не збігається жодна гілка, кидається `SwitchExpressionException`. Тож дописуйте гілку `_` або покривайте всі варіанти (для enum і закритих ієрархій)."
+        text_en: "If a `switch` expression does not cover all values, the compiler only gives warning CS8509. When no arm matches at run time, a `SwitchExpressionException` is thrown. So add a `_` arm or cover all the cases (for enums and closed hierarchies)."
+    interview:
+      - Які бувають патерни в C# і як працює `switch`-вираз?
+      - Що станеться, якщо жодна гілка `switch`-виразу не збіглася?
+    interview_en:
+      - What patterns exist in C# and how does a `switch` expression work?
+      - What happens if no arm of a `switch` expression matches?
+  - id: events
+    level: middle
+    title: "Події"
+    title_en: "Events"
+    blocks:
+      - type: paragraph
+        text: "`event` — це делегат із обмеженим доступом. Підписуватися (`+=`) й відписуватися (`-=`) можуть усі, а викликати подію й присвоювати їй значення через `=` може лише клас-власник. Публічне поле-делегат дозволило б будь-кому стерти чужі підписки присвоєнням або викликати його ззовні."
+        text_en: "An `event` is a delegate with restricted access. Anyone can subscribe (`+=`) and unsubscribe (`-=`), but only the owning class can raise the event or assign to it with `=`. A public delegate field would let anyone erase other people's subscriptions with an assignment or invoke it from outside."
+      - type: code
+        lang: csharp
+        source: |
+          var ticker = new Ticker();
+          var calls = 0;
+          ticker.Tick += () => calls++;
+          ticker.Tick += () => calls += 10;
+          ticker.Fire();
+          Console.WriteLine(calls); // 11
+
+          class Ticker
+          {
+              public event Action? Tick;
+              public void Fire() => Tick?.Invoke(); // safe if nobody subscribed
+          }
+      - type: paragraph
+        text: "Обробники викликаються синхронно, по черзі, у потоці, що викликав подію. Якщо один кине виняток, наступні не виконаються. Запис `Tick?.Invoke()` потрібен, бо без підписників подія дорівнює `null`."
+        text_en: "Handlers are called synchronously, one by one, on the thread that raised the event. If one throws, the following ones do not run. The `Tick?.Invoke()` form is needed because with no subscribers the event is `null`."
+      - type: paragraph
+        text: "За домовленістю в .NET подія має тип `EventHandler<TEventArgs>`: обробник отримує відправника (`object? sender`) і об'єкт з даними події. Так підписники можуть розрізнити, хто саме викликав подію, і не залежать від конкретного класу видавця. Простіші внутрішні події часто роблять з `Action`, як вище."
+        text_en: "By .NET convention an event has the type `EventHandler<TEventArgs>`: the handler receives the sender (`object? sender`) and an object with the event data. This way subscribers can tell who raised the event and do not depend on the concrete publisher class. Simpler internal events are often made with `Action`, as above."
+    interview:
+      - Чим `event` відрізняється від публічного поля-делегата?
+      - У якому потоці й порядку викликаються обробники події?
+    interview_en:
+      - How does an `event` differ from a public delegate field?
+      - On which thread and in what order are event handlers called?
+  - id: closures
+    level: senior
+    title: "Замикання й витоки"
+    title_en: "Closures and leaks"
+    blocks:
+      - type: paragraph
+        text: "Лямбда захоплює змінну, а не її значення. Якщо значення змінюється до виклику лямбди, вона побачить нове. Класична пастка — цикл `for`: змінна `i` одна на всі ітерації, і після циклу лямбди бачать її кінцеве значення. У `foreach` з C# 5 кожна ітерація має власну змінну."
+        text_en: "A lambda captures a variable, not its value. If the value changes before the lambda is called, it sees the new one. The classic trap is the `for` loop: the variable `i` is one for all iterations and after the loop the lambdas see its final value. In `foreach` since C# 5 each iteration has its own variable."
+      - type: code
+        lang: csharp
+        source: |
+          var fs = new List<Func<int>>();
+          for (int i = 0; i < 3; i++) fs.Add(() => i);
+          Console.WriteLine(string.Join(",", fs.Select(f => f()))); // 3,3,3
+
+          var gs = new List<Func<int>>();
+          foreach (var v in new[] { 0, 1, 2 }) gs.Add(() => v);
+          Console.WriteLine(string.Join(",", gs.Select(g => g()))); // 0,1,2
+      - type: paragraph
+        text: "Лікування для `for` — скопіювати змінну в локальну всередині тіла (`var copy = i;`). Захоплення має ціну: компілятор виносить змінні в окремий об'єкт, який живе, доки живе делегат, тож кожне замикання — це виділення пам'яті."
+        text_en: "The cure for `for` is to copy the variable into a local inside the body (`var copy = i;`). Capturing has a cost: the compiler moves the variables into a separate object that lives as long as the delegate does, so every closure is an allocation."
+      - type: paragraph
+        text: "З цього випливає й витік пам'яті через події. Видавець зберігає посилання на кожного підписника, тож обробник тримає живим об'єкт, який його підписав. Якщо видавець живе довго (статична подія, сервіс-одинак), а підписники короткоживучі, вони не зберуться збирачем сміття, поки їх не відпишуть через `-=`."
+        text_en: "Memory leaks through events follow from this. The publisher keeps a reference to each subscriber, so a handler keeps alive the object that subscribed it. If the publisher lives long (a static event, a singleton service) and subscribers are short-lived, they will not be collected until unsubscribed with `-=`."
+      - type: paragraph
+        text: "Якщо лямбді не потрібен зовнішній стан, позначте її `static`: `static x => x * 2`. Компілятор не дозволить їй захопити локальні змінні чи `this`, і замикання не створюватиметься. У гарячому коді це прибирає виділення пам'яті й показує читачеві, що лямбда чиста."
+        text_en: "If a lambda needs no outer state, mark it `static`: `static x => x * 2`. The compiler will not let it capture locals or `this`, so no closure gets created. In hot code this removes an allocation and shows the reader that the lambda is pure."
+      - type: callout
+        kind: note
+        text: "Діагностика витоку через події: знайдіть, хто тримає об'єкт, у знімку пам'яті, і перевірте, чи підписки симетричні з відписками."
+        text_en: "To diagnose an event leak, find what holds the object in a memory snapshot and check that subscriptions are matched by unsubscriptions."
+    interview:
+      - Що виведе цикл `for` із лямбдами, які повертають `i`, і чому?
+      - Як події призводять до витоку пам'яті?
+    interview_en:
+      - What does a `for` loop with lambdas returning `i` print, and why?
+      - How can events cause a memory leak?
+  - id: queryable-vs-enumerable
+    level: senior
+    title: "IEnumerable і IQueryable"
+    title_en: "IEnumerable and IQueryable"
+    blocks:
+      - type: paragraph
+        text: "`IEnumerable<T>` виконує запит у пам'яті: лямбда в `Where` — це звичайний делегат `Func<T, bool>`, і елементи фільтрує ваш код. `IQueryable<T>` приймає дерево виразів (`Expression<Func<T, bool>>`), тобто опис умови як даних. Провайдер, як-от EF Core, переводить це дерево в SQL і виконує на сервері БД."
+        text_en: "`IEnumerable<T>` runs the query in memory: the lambda in `Where` is an ordinary `Func<T, bool>` delegate and your code filters the elements. `IQueryable<T>` takes an expression tree (`Expression<Func<T, bool>>`), that is, a description of the condition as data. A provider such as EF Core translates the tree into SQL and runs it on the database server."
+      - type: paragraph
+        text: "Звідси типова помилка: якщо запит до БД перетворити на `IEnumerable<T>` (наприклад, `AsEnumerable()` чи `ToList()`) до `Where`, то всі рядки таблиці завантажаться в пам'ять, а фільтр застосується вже на клієнті. Інше обмеження: у дереві виразів можна використовувати лише те, що провайдер вміє перекласти. Довільний метод свого коду перекласти не вийде."
+        text_en: "A typical mistake follows: if you turn a database query into `IEnumerable<T>` (for example `AsEnumerable()` or `ToList()`) before `Where`, all table rows are loaded into memory and the filter is applied on the client. Another limit: an expression tree may use only what the provider can translate. An arbitrary method from your own code cannot be translated."
+      - type: list
+        items:
+          - "Не перелічуйте один відкладений запит двічі: матеріалізуйте його, якщо джерело дороге."
+          - "Не змінюйте джерело під час перелічення: звичайна колекція кине виняток."
+          - "Не покладайтеся на побічні ефекти в `Select` чи `Where`: порядок і кількість викликів залежать від того, як запит перелічують."
+        items_en:
+          - "Do not enumerate one deferred query twice: materialize it if the source is expensive."
+          - "Do not modify the source during enumeration: the collection throws an exception."
+          - "Do not rely on side effects in `Select` or `Where`: the order and the number of calls depend on how the query is enumerated."
+      - type: paragraph
+        text: "Діагностуючи повільний запит, перевірте, де саме він переходить з `IQueryable` в `IEnumerable`, і подивіться на SQL, що реально надсилається. Тема EF Core розглядається окремо, тут важливо розрізняти делегат і дерево виразів."
+        text_en: "When diagnosing a slow query, check exactly where it switches from `IQueryable` to `IEnumerable` and look at the SQL that is actually sent. EF Core is covered as a separate topic; here what matters is telling a delegate from an expression tree."
+    interview:
+      - Чим `IQueryable` відрізняється від `IEnumerable`? Де виконується фільтр у кожному випадку?
+      - Чому виклик `ToList()` перед `Where` у запиті EF Core погано впливає на продуктивність?
+    interview_en:
+      - How does `IQueryable` differ from `IEnumerable`? Where is the filter executed in each case?
+      - Why does calling `ToList()` before `Where` in an EF Core query hurt performance?
+sources:
+  - https://learn.microsoft.com/en-us/dotnet/csharp/linq/get-started/introduction-to-linq-queries
+  - https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/
+  - https://learn.microsoft.com/en-us/dotnet/csharp/delegates-overview
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/lambda-expressions
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/patterns
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/switch-expression
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/event
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/yield
+  - https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/expression-trees/

@@ -1,0 +1,396 @@
+id: dotnet-async
+topic: dotnet-async
+order: 1
+title: Async і багатопотоковість у .NET
+title_en: Async and multithreading in .NET
+summary: Що роблять Task і await, звідки беруться дедлоки, як безпечно ділити стан між потоками й де async-код ламається в продакшені.
+summary_en: What Task and await actually do, where deadlocks come from, how to share state between threads safely, and where async code breaks in production.
+sections:
+  - id: task-basics
+    level: junior
+    title: Task і async/await
+    title_en: Task and async/await
+    blocks:
+      - type: paragraph
+        text: "`Task` — це об'єкт, що описує операцію, яка завершиться згодом, а `Task<T>` ще й несе результат. Це не потік. Запит до мережі чи диска, поки чекає відповіді, може не займати жодного потоку: система повідомить, коли дані прийшли."
+        text_en: "A `Task` is an object that describes an operation that will finish later, and `Task<T>` also carries a result. It is not a thread. A network or disk request can hold no thread at all while it waits: the system signals when the data has arrived."
+      - type: paragraph
+        text: "Ключове слово `async` дозволяє використовувати `await` у тілі методу. Коли `await` зустрічає незавершену задачу, решта методу стає продовженням, а керування повертається викликачу. Потік вільний для іншої роботи, а коли задача завершиться, продовження продовжить метод. Самі `async` і `await` нових потоків не створюють."
+        text_en: "The `async` keyword allows `await` inside a method body. When `await` meets an unfinished task, the rest of the method becomes a continuation and control returns to the caller. The thread is free for other work, and when the task completes, the continuation resumes the method. `async` and `await` themselves never create new threads."
+      - type: code
+        lang: csharp
+        source: |
+          var task = LoadAsync();
+          Console.WriteLine("2: caller continues");
+          Console.WriteLine("result " + await task);
+
+          static async Task<int> LoadAsync()
+          {
+              Console.WriteLine("1: runs synchronously");
+              await Task.Delay(100);   // returns to the caller here
+              Console.WriteLine("3: continuation");
+              return 42;
+          }
+      - type: paragraph
+        text: "Тіло async-методу виконується синхронно, аж до першого `await` на незавершеній задачі, тому рядок `1` з'являється раніше за `2`. Якщо ж задача на момент `await` уже завершена, переривання не буде взагалі, і код просто йде далі в тому самому потоці."
+        text_en: "The body of an async method runs synchronously up to the first `await` on an unfinished task, which is why line `1` appears before line `2`. If the task is already complete when `await` is reached, there is no suspension at all and the code simply continues on the same thread."
+      - type: paragraph
+        text: "Корисно розрізняти два види роботи. Операція введення-виведення (мережа, диск, база даних) здебільшого просто чекає на зовнішню відповідь, і саме для неї асинхронність звільняє потік. Обчислення, що завантажують процесор, чекати нічого не можуть: їх можна віддати пулу потоків через `Task.Run`, але це лише перенесення роботи в інший потік, а не прискорення. Тож загортати синхронний код у `Task.Run`, щоб він «став async», зазвичай марно."
+        text_en: "It helps to separate two kinds of work. An I/O operation (network, disk, database) mostly just waits for an external answer, and that is exactly where asynchrony frees the thread. CPU-bound computation has nothing to wait for: you can hand it to the thread pool with `Task.Run`, but that only moves the work to another thread and does not speed it up. So wrapping synchronous code in `Task.Run` to make it «async» is usually pointless."
+      - type: callout
+        kind: warning
+        text: "Забутий `await` — класична помилка. Рядок `Task.Delay(2000);` без `await` лише створює задачу й нічого не чекає: метод іде далі одразу, а помилки задачі лишаються без нагляду."
+        text_en: "A forgotten `await` is a classic bug. A line `Task.Delay(2000);` without `await` only creates a task and waits for nothing: the method moves on at once, and any failure of the task goes unnoticed."
+      - type: paragraph
+        text: "Блокувальні `Wait()` і `Result` роблять протилежне до `await`: потік стоїть, поки задача не завершиться. Тому правило таке: метод, що чекає асинхронну операцію, сам стає `async` і повертає `Task`. Ця вимога поширюється вгору по ланцюжку викликів: якщо кінцевий метод асинхронний, то й той, хто його викликає, зрештою теж, аж до точки входу чи обробника запиту."
+        text_en: "The blocking `Wait()` and `Result` do the opposite of `await`: the thread stands still until the task finishes. So the rule is that a method waiting for an asynchronous operation becomes `async` itself and returns `Task`. The requirement spreads up the call chain: if the final method is asynchronous, so is its caller, all the way up to the entry point or request handler."
+    interview:
+      - Чим `Task` відрізняється від `Thread`?
+      - Що робить `await` і чи створює він новий потік?
+      - Що станеться, якщо викликати async-метод і не написати `await`?
+    interview_en:
+      - How is a `Task` different from a `Thread`?
+      - What does `await` do, and does it create a new thread?
+      - What happens if you call an async method and do not write `await`?
+  - id: combining-tasks
+    level: junior
+    title: Кілька задач одночасно
+    title_en: Running several tasks at once
+    blocks:
+      - type: paragraph
+        text: "Метод, що повертає `Task`, запускає операцію вже в момент виклику. Тому щоб дві незалежні операції йшли паралельно, їх спершу запускають обидві, а чекають потім. Якщо поставити `await` одразу після кожного виклику, вони виконаються по черзі, і час складеться."
+        text_en: "A method that returns a `Task` starts its operation at the moment of the call. So to run two independent operations in parallel, you start both first and wait afterwards. If you put `await` right after each call, they run one after another and the times add up."
+      - type: code
+        lang: csharp
+        source: |
+          var a = FetchAsync("a", 1000);   // starts now
+          var b = FetchAsync("b", 1000);   // starts now too
+          string[] both = await Task.WhenAll(a, b);   // about 1 s, not 2 s
+          Console.WriteLine(string.Join(",", both));
+
+          static async Task<string> FetchAsync(string name, int ms)
+          {
+              await Task.Delay(ms);
+              return name;
+          }
+      - type: paragraph
+        text: "`Task.WhenAll` повертає задачу, яка завершується, коли завершились усі передані; для `Task<T>` вона дає масив результатів. `Task.WhenAny` завершується, щойно завершиться будь-яка з них, і повертає саме цю задачу, а не її результат. Інші задачі при цьому не зупиняються."
+        text_en: "`Task.WhenAll` returns a task that completes when all the given ones have completed; for `Task<T>` it yields an array of results. `Task.WhenAny` completes as soon as any of them completes and returns that task itself, not its result. The other tasks keep running."
+      - type: paragraph
+        text: "Типове застосування `WhenAny` — таймаут: запустити операцію разом із `Task.Delay`, дочекатися першої з двох і за тим, яка виграла, вирішити, що сталося. Програла задача при цьому сама не зупиняється, тож їй варто передати `CancellationToken` і скасувати його, інакше вона працюватиме далі вже нікому не потрібна."
+        text_en: "A typical use of `WhenAny` is a timeout: start the operation together with a `Task.Delay`, wait for the first of the two and decide from the winner what happened. The losing task does not stop by itself, so give it a `CancellationToken` and cancel it, otherwise it keeps working for nobody."
+      - type: paragraph
+        text: "Не плутайте це з `Parallel.For` та `Parallel.ForEach`. Вони розкидають ітерації по потоках пулу й блокують викликача, поки всі не завершаться, тож підходять для обчислень, що завантажують процесор. Для операцій введення-виведення, де потік усе одно чекав би, беруть `Task.WhenAll` (або `Parallel.ForEachAsync`, про нього далі)."
+        text_en: "Do not confuse this with `Parallel.For` and `Parallel.ForEach`. They spread iterations over thread-pool threads and block the caller until all are done, so they suit CPU-bound computation. For I/O, where a thread would just sit and wait, use `Task.WhenAll` (or `Parallel.ForEachAsync`, covered later)."
+    interview:
+      - Як виконати три незалежні HTTP-запити паралельно й дочекатися всіх?
+      - Чим `Task.WhenAll` відрізняється від `Task.WhenAny`, і що повертає `WhenAny`?
+      - Коли `Parallel.ForEach`, а коли `Task.WhenAll`?
+    interview_en:
+      - How do you run three independent HTTP requests in parallel and wait for all of them?
+      - How does `Task.WhenAll` differ from `Task.WhenAny`, and what does `WhenAny` return?
+      - When do you use `Parallel.ForEach` and when `Task.WhenAll`?
+  - id: shared-state
+    level: junior
+    title: "Спільний стан: lock і Interlocked"
+    title_en: "Shared state: lock and Interlocked"
+    blocks:
+      - type: paragraph
+        text: "Коли кілька потоків змінюють одне поле, виникають гонки даних. Вираз `_count++` — це три кроки: прочитати, додати, записати. Якщо два потоки прочитали те саме значення, один приріст зникне. На більшому циклі втрата стабільно відтворюється."
+        text_en: "When several threads modify one field, data races appear. The expression `_count++` is three steps: read, add, write. If two threads read the same value, one increment vanishes. In a larger loop the loss reproduces reliably."
+      - type: code
+        lang: csharp
+        source: |
+          int unsafeCount = 0, safeCount = 0;
+          Parallel.For(0, 100_000, _ =>
+          {
+              unsafeCount++;                        // lost updates
+              Interlocked.Increment(ref safeCount); // atomic
+          });
+          Console.WriteLine(safeCount);             // always 100000
+      - type: paragraph
+        text: "`Interlocked` виконує одну операцію над однією змінною атомарно: `Increment`, `Add`, `Exchange`, `CompareExchange`. Коли треба змінити кілька полів узгоджено або виконати довший код, беруть `lock`: у критичній секції в кожен момент перебуває один потік, а решта чекають."
+        text_en: "`Interlocked` performs a single operation on a single variable atomically: `Increment`, `Add`, `Exchange`, `CompareExchange`. When several fields must change consistently or longer code must run, use `lock`: only one thread is inside the critical section at a time while the others wait."
+      - type: paragraph
+        text: "Компілятор розгортає `lock` у `try`/`finally`, тож блокування знімається і при винятку. Захищає воно лише той код, який бере те саме блокування: читання поля без `lock` нічого не зупиняє. Блокуйте окремий приватний об'єкт, не `this` і не загальнодоступний об'єкт: тоді стороннього коду, що випадково бере те саме блокування, не буде. З .NET 9 і C# 13 для цього є спеціальний тип `System.Threading.Lock`."
+        text_en: "The compiler expands `lock` into `try`/`finally`, so the lock is released on an exception too. It only protects code that takes the same lock: reading the field without `lock` stops nothing. Lock a dedicated private object, not `this` or a publicly visible object, so that outside code cannot accidentally take the same lock. Since .NET 9 and C# 13 there is a dedicated type for this, `System.Threading.Lock`."
+      - type: paragraph
+        text: "Тримайте критичну секцію короткою. Усередині `lock` не викликайте повільний чи невідомий код (мережу, зовнішні колбеки): усі, хто чекає це блокування, стоять. Якщо ж два потоки беруть два блокування в різному порядку, вони можуть заблокувати один одного назавжди, тому порядок захоплення має бути однаковий скрізь."
+        text_en: "Keep the critical section short. Do not call slow or unknown code inside `lock` (network, external callbacks): everyone waiting for that lock stands still. If two threads take two locks in different orders they can block each other forever, so the acquisition order must be the same everywhere."
+      - type: callout
+        kind: warning
+        text: "`volatile` не робить складену операцію `++` атомарною. Він лише гарантує, що читання й запис бачать актуальне значення, а три кроки приросту лишаються розривними."
+        text_en: "`volatile` does not make the compound `++` atomic. It only guarantees that reads and writes see the current value, while the three steps of an increment can still be interleaved."
+    interview:
+      - Чому `count++` не потокобезпечний і як це виправити?
+      - Чим `Interlocked` відрізняється від `lock`, і коли що?
+      - Чому не слід робити `lock(this)`?
+      - Чи вирішує проблему ключове слово `volatile`?
+    interview_en:
+      - Why is `count++` not thread-safe and how do you fix it?
+      - How does `Interlocked` differ from `lock`, and when do you use which?
+      - Why should you avoid `lock(this)`?
+      - Does the `volatile` keyword solve the problem?
+  - id: cancellation
+    level: junior
+    title: Скасування через CancellationToken
+    title_en: Cancellation with CancellationToken
+    blocks:
+      - type: paragraph
+        text: "Скасування в .NET кооперативне. `CancellationTokenSource` створює токен і виставляє сигнал методом `Cancel()` або `CancelAfter(...)`; саму роботу він не зупиняє. Зупиниться вона лише тоді, коли код сам перевіряє токен чи викликає API, яке його приймає. Примусово обірвати потік у сучасному .NET не можна."
+        text_en: "Cancellation in .NET is cooperative. A `CancellationTokenSource` creates a token and raises the signal through `Cancel()` or `CancelAfter(...)`; it does not stop the work itself. The work stops only when the code checks the token itself or calls an API that accepts it. You cannot forcibly abort a thread in modern .NET."
+      - type: code
+        lang: csharp
+        source: |
+          using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+          try
+          {
+              await Task.Delay(5000, cts.Token);   // token passed down
+          }
+          catch (OperationCanceledException)
+          {
+              Console.WriteLine("cancelled");
+          }
+      - type: paragraph
+        text: "Скасована операція завершується винятком `OperationCanceledException`; `Task.Delay` кидає його підклас `TaskCanceledException`, тому ловіть базовий тип. У власному циклі токен перевіряють викликом `token.ThrowIfCancellationRequested()`. Правило хорошого тону: кожен async-метод бібліотечного рівня приймає `CancellationToken` останнім параметром і передає його далі."
+        text_en: "A cancelled operation ends with an `OperationCanceledException`; `Task.Delay` throws its subclass `TaskCanceledException`, so catch the base type. In your own loop you check the token by calling `token.ThrowIfCancellationRequested()`. Good practice: every library-level async method takes a `CancellationToken` as its last parameter and passes it on."
+      - type: paragraph
+        text: "Іноді операція має слухати кілька сигналів, наприклад токен від викликача й власний таймаут. Для цього `CancellationTokenSource.CreateLinkedTokenSource` об'єднує їх в один токен, який скасовується, щойно скасовано будь-який із вхідних. Скасування батьківського токена так доходить до всіх вкладених операцій, а скасування вкладеного не чіпає батька."
+        text_en: "Sometimes an operation must listen to several signals, for example the caller's token and its own timeout. `CancellationTokenSource.CreateLinkedTokenSource` merges them into one token that is cancelled as soon as any input is cancelled. Cancelling a parent token thus reaches every nested operation, while cancelling a nested one does not touch the parent."
+      - type: paragraph
+        text: "`CancellationTokenSource` тримає ресурси, тому його звільняють через `using` або `Dispose()`. Скасований токен не можна «відновити»: для нової спроби потрібне нове джерело."
+        text_en: "A `CancellationTokenSource` holds resources, so dispose it with `using` or `Dispose()`. A cancelled token cannot be reset: a new attempt needs a new source."
+    interview:
+      - Як скасувати довгу async-операцію?
+      - Чи зупиняє `Cancel()` потік примусово?
+      - Який виняток кидає скасована операція й чому ловити слід базовий тип?
+    interview_en:
+      - How do you cancel a long-running async operation?
+      - Does `Cancel()` stop a thread forcibly?
+      - Which exception does a cancelled operation throw, and why should you catch the base type?
+  - id: context-deadlock
+    level: middle
+    title: SynchronizationContext, ConfigureAwait і дедлок
+    title_en: SynchronizationContext, ConfigureAwait and the deadlock
+    blocks:
+      - type: paragraph
+        text: "У деяких середовищах є `SynchronizationContext`: механізм, що диктує, де виконувати продовження. У WinForms і WPF він повертає продовження в UI-потік, бо лише з нього можна чіпати елементи інтерфейсу. За замовчуванням `await` запам'ятовує поточний контекст і по завершенні задачі повертається саме в нього."
+        text_en: "Some environments have a `SynchronizationContext`: a mechanism that dictates where continuations run. In WinForms and WPF it sends continuations back to the UI thread, since only that thread may touch UI elements. By default `await` captures the current context and, once the task completes, returns to it."
+      - type: paragraph
+        text: "Звідси дедлок. Обробник у UI-потоці викликає `.Result` на async-методі й блокує потік. Продовження цього методу чекає на UI-потік, а UI-потік чекає на завершення методу. Кожен чекає на іншого, тож нічого не рушить."
+        text_en: "That is where the deadlock comes from. A UI-thread handler calls `.Result` on an async method and blocks the thread. The continuation of that method needs the UI thread, and the UI thread waits for the method to finish. Each waits for the other, so nothing moves."
+      - type: code
+        lang: csharp
+        source: |
+          // WinForms/WPF button handler
+          void OnClick(object sender, EventArgs e)
+          {
+              var text = LoadAsync().Result;   // blocks the UI thread
+          }
+
+          async Task<string> LoadAsync()
+          {
+              await Task.Delay(100);           // continuation wants the UI thread
+              return "done";                   // never reached
+          }
+      - type: paragraph
+        text: "Правильне лікування — async до кінця: обробник стає `async void` і пише `await LoadAsync()`. `ConfigureAwait(false)` у бібліотечному коді теж розриває цикл, бо продовження більше не вимагає початкового контексту й іде в потік пулу. Проте він лише змінює місце виконання продовження: саму операцію він нікуди не переносить, а якщо задача вже завершена, код іде далі синхронно."
+        text_en: "The proper cure is async all the way: the handler becomes `async void` and writes `await LoadAsync()`. `ConfigureAwait(false)` in library code also breaks the cycle, because the continuation no longer demands the original context and goes to a thread-pool thread. Still, it only changes where the continuation runs: it moves the operation itself nowhere, and if the task is already complete the code continues synchronously."
+      - type: paragraph
+        text: "Після `ConfigureAwait(false)` продовження може опинитися в потоці пулу, тож звертатися з нього до елементів інтерфейсу не можна. Через це в UI-коді його не ставлять, а в бібліотеці, яка інтерфейсу не торкається, ставлять на кожен `await`."
+        text_en: "After `ConfigureAwait(false)` the continuation may land on a thread-pool thread, so it must not touch UI elements. That is why UI code does not use it, while a library that never touches the UI puts it on every `await`."
+      - type: callout
+        kind: note
+        text: "ASP.NET Core не має власного `SynchronizationContext`, тож класичного дедлоку на `.Result` там немає, а `ConfigureAwait(false)` у коді застосунку майже нічого не дає. У бібліотеках його лишають, бо автор не знає, хто й у якому середовищі її викличе. Блокувати `.Result` у вебзастосунку все одно не слід, і причину розбирає останній розділ."
+        text_en: "ASP.NET Core has no `SynchronizationContext` of its own, so the classic `.Result` deadlock does not occur there and `ConfigureAwait(false)` in application code changes almost nothing. Libraries keep it because the author does not know who will call them and in which environment. Blocking on `.Result` in a web app is still a bad idea, and the last section explains why."
+    interview:
+      - Чому `.Result` в обробнику кнопки може призвести до дедлоку?
+      - Що робить `ConfigureAwait(false)` і чого він не робить?
+      - Чи потрібен `ConfigureAwait(false)` у застосунку на ASP.NET Core?
+    interview_en:
+      - Why can `.Result` in a button handler cause a deadlock?
+      - What does `ConfigureAwait(false)` do, and what does it not do?
+      - Is `ConfigureAwait(false)` needed in an ASP.NET Core application?
+  - id: async-exceptions
+    level: middle
+    title: Винятки в async-коді
+    title_en: Exceptions in async code
+    blocks:
+      - type: paragraph
+        text: "Метод з `async` і поверненим `Task` не кидає виняток викликачу одразу. Компілятор перехоплює його й кладе в задачу, яка переходить у стан `Faulted`. Виклик метода повертається нормально, а виняток вилітає там, де задачу чекають через `await`. Так само поводиться й `Task.WhenAll`."
+        text_en: "A method marked `async` that returns `Task` does not throw to the caller immediately. The compiler catches the exception and stores it in the task, which moves to the `Faulted` state. The call returns normally, and the exception surfaces where the task is awaited with `await`. `Task.WhenAll` behaves the same way."
+      - type: paragraph
+        text: "`WhenAll` завершується, лише коли завершились усі задачі, і збирає всі їхні винятки. Проте `await` перекидає лише перший, без обгортки, тож `catch (AggregateException)` на ньому не спрацює. Решту дістають із `Task.Exception.InnerExceptions`. `AggregateException` отримує той, хто блокується через `Wait()` чи `Result`."
+        text_en: "`WhenAll` completes only when all tasks have completed and collects all their exceptions. However, `await` rethrows just the first one, unwrapped, so `catch (AggregateException)` will not fire on it. The rest are available from `Task.Exception.InnerExceptions`. `AggregateException` is what a caller gets when it blocks with `Wait()` or `Result`."
+      - type: code
+        lang: csharp
+        source: |
+          var all = Task.WhenAll(Fail("a"), Fail("b"));
+          try { await all; }
+          catch (Exception e)   // the first one only
+          {
+              Console.WriteLine(e.Message);                        // a
+              Console.WriteLine(all.Exception!.InnerExceptions.Count); // 2
+          }
+
+          static async Task Fail(string name)
+          {
+              await Task.Delay(50);
+              throw new InvalidOperationException(name);
+          }
+      - type: paragraph
+        text: "Метод `async void` — виняток із правила. У ньому немає задачі, у яку можна покласти виняток, тому викликач його не перехопить: на момент кидка метод уже повернув керування. Необроблений виняток іде в контекст або в пул потоків і зазвичай завершує процес. Тому `async void` лишають для обробників подій, а всюди інде повертають `Task`."
+        text_en: "An `async void` method is an exception to the rule. It has no task in which to store the exception, so the caller cannot catch it: by the time it is thrown, the method has already returned control. An unhandled exception goes to the context or the thread pool and usually terminates the process. So `async void` is kept for event handlers, and everywhere else you return `Task`."
+      - type: paragraph
+        text: "Те саме стосується задач, які запустили й не чекають (fire-and-forget): їхні помилки легко проґавити. Або дочекайтеся такої задачі пізніше, або обгорніть її тіло в `try`/`catch` із записом у журнал, щоб збій не зник безслідно."
+        text_en: "The same applies to tasks that were started and never awaited (fire-and-forget): their errors are easy to miss. Either await such a task later or wrap its body in `try`/`catch` that writes to a log, so the failure does not vanish without a trace."
+    interview:
+      - Чому `try`/`catch` навколо виклику `async void` методу нічого не ловить?
+      - Скільки винятків побачить `catch` після `await Task.WhenAll(...)` і як отримати решту?
+      - "Де виняток async-методу з'являється: у місці виклику чи в місці `await`?"
+    interview_en:
+      - Why does a `try`/`catch` around a call to an `async void` method catch nothing?
+      - How many exceptions does a `catch` see after `await Task.WhenAll(...)`, and how do you get the rest?
+      - "Where does an async method's exception appear: at the call site or at the `await`?"
+  - id: async-primitives
+    level: middle
+    title: SemaphoreSlim і Channel для async-коду
+    title_en: SemaphoreSlim and Channel for async code
+    blocks:
+      - type: paragraph
+        text: "`lock` не можна поєднати з `await`: компілятор це забороняє. Звичайні блокування прив'язані до потоку, який їх узяв, а після `await` метод може продовжитись в іншому потоці. Асинхронну критичну секцію будують на `SemaphoreSlim`: він не має власника-потоку й має `WaitAsync`, що не блокує потік. `Release` кладуть у `finally`, інакше виняток залишить семафор закритим назавжди."
+        text_en: "`lock` cannot be combined with `await`: the compiler forbids it. Ordinary locks are tied to the thread that took them, and after an `await` the method may continue on another thread. An asynchronous critical section is built on `SemaphoreSlim`: it has no owner thread and has `WaitAsync`, which does not block a thread. Put `Release` in `finally`, or an exception will leave the semaphore closed forever."
+      - type: code
+        lang: csharp
+        source: |
+          var gate = new SemaphoreSlim(3);   // at most 3 callers at once
+          await gate.WaitAsync();
+          try
+          {
+              await Task.Delay(100);         // limited section
+          }
+          finally
+          {
+              gate.Release();
+          }
+      - type: paragraph
+        text: "`WaitAsync` має перевантаження з таймаутом і з `CancellationToken`. Це важливо на практиці: без них виклик, що застряг за зайнятим семафором, може чекати нескінченно довго, а з токеном його можна обірвати разом із рештою запиту. Вирішуйте наперед, що робити, коли місця не дісталося: повторити пізніше, повернути помилку чи просто почекати довше."
+        text_en: "`WaitAsync` has overloads with a timeout and with a `CancellationToken`. This matters in practice: without them a call stuck behind a busy semaphore can wait indefinitely, while with a token it can be cut off together with the rest of the request. Decide in advance what to do when no slot is obtained: retry later, return an error or simply wait longer."
+      - type: paragraph
+        text: "Початкове значення семафора задає, скільки викликачів можуть бути всередині одночасно. З одиницею він працює як async-`lock`, а з більшим числом обмежує паралелізм, наприклад кількість одночасних запитів до зовнішнього сервісу."
+        text_en: "The semaphore's initial count sets how many callers may be inside at once. With one it works as an async `lock`, and with a larger number it limits parallelism, for example the number of simultaneous requests to an external service."
+      - type: paragraph
+        text: "Для передачі даних між продюсерами й споживачами є `Channel<T>`. Безмежний канал приймає записи без обмежень. Обмежений (`Channel.CreateBounded`) має ємність, і за замовчуванням режим `BoundedChannelFullMode.Wait` змушує `WriteAsync` асинхронно чекати на вільне місце. Так виникає зворотний тиск: повільний споживач гальмує швидкого продюсера, а пам'ять не росте."
+        text_en: "To pass data between producers and consumers there is `Channel<T>`. An unbounded channel accepts writes without limit. A bounded one (`Channel.CreateBounded`) has a capacity, and the default mode `BoundedChannelFullMode.Wait` makes `WriteAsync` wait asynchronously for free space. This creates backpressure: a slow consumer slows down a fast producer, and memory does not grow."
+      - type: code
+        lang: csharp
+        source: |
+          var channel = Channel.CreateBounded<int>(2);
+          var producer = Task.Run(async () =>
+          {
+              for (var i = 0; i < 5; i++)
+                  await channel.Writer.WriteAsync(i);   // waits when full
+              channel.Writer.Complete();                // no more writes
+          });
+          await foreach (var item in channel.Reader.ReadAllAsync())
+              Console.Write(item + " ");
+          await producer;
+      - type: paragraph
+        text: "Безмежний канал здається зручнішим, але він не обмежує пам'ять: якщо продюсер швидший за споживача, черга росте без кінця. Тому для навантажених конвеєрів, де швидкість споживача не гарантована, беруть обмежений канал і свідомо обирають поведінку при заповненні: чекати, чи відкидати елементи."
+        text_en: "An unbounded channel looks more convenient, but it does not limit memory: if the producer is faster than the consumer, the queue grows without end. So for busy pipelines where the consumer's speed is not guaranteed, take a bounded channel and consciously choose the behavior when it is full: wait or drop items."
+      - type: paragraph
+        text: "`Complete()` означає «нових записів не буде», а не «викинь накопичене»: читачі вичитують буфер до кінця, і лише тоді `ReadAllAsync` завершується. Якщо продюсер не викличе `Complete`, споживач чекатиме вічно."
+        text_en: "`Complete()` means «no more writes will come», not «discard what is buffered»: readers drain the buffer to the end, and only then does `ReadAllAsync` finish. If the producer never calls `Complete`, the consumer waits forever."
+    interview:
+      - Чому не можна писати `await` усередині `lock` і що використати натомість?
+      - Як обмежити кількість одночасних асинхронних викликів?
+      - Чим обмежений канал відрізняється від безмежного і що таке зворотний тиск?
+      - Що станеться, якщо продюсер не викличе `Complete`?
+    interview_en:
+      - Why can you not write `await` inside `lock`, and what do you use instead?
+      - How do you limit the number of concurrent asynchronous calls?
+      - How does a bounded channel differ from an unbounded one, and what is backpressure?
+      - What happens if the producer never calls `Complete`?
+  - id: production-pitfalls
+    level: senior
+    title: Пастки в продакшені
+    title_en: Pitfalls in production
+    blocks:
+      - type: heading
+        text: Голодування пулу потоків
+        text_en: Thread-pool starvation
+      - type: paragraph
+        text: "Типовий симптом: затримки відповідей ростуть, а процесор майже вільний. Причина — синхронне очікування (`.Result`, `Wait()`) в обробці запитів. Кожен такий запит тримає потік пулу, поки чекає, нові запити стоять у черзі, а пул додає потоки поступово. Класичного дедлоку немає, але пропускна здатність падає."
+        text_en: "The typical symptom: response times climb while the CPU is nearly idle. The cause is synchronous waiting (`.Result`, `Wait()`) in request handling. Each such request holds a thread-pool thread while it waits, new requests queue up, and the pool adds threads only gradually. There is no classic deadlock, but throughput collapses."
+      - type: paragraph
+        text: "Діагностика: стежте за лічильниками через `dotnet-counters`, зокрема за кількістю потоків пулу, що зростає, а стеки потоків показують `dotnet-stack`. Лікує справжня асинхронність до кінця. `Task.Run(() => Blocking())` не допомагає: код ASP.NET Core вже працює на потоках пулу, тож блокування лише переїжджає з одного потоку пулу на інший, а накладних витрат додається."
+        text_en: "To diagnose, watch the counters with `dotnet-counters`, in particular the growing number of thread-pool threads, and use `dotnet-stack` to see what the threads are doing. The cure is real async all the way. `Task.Run(() => Blocking())` does not help: ASP.NET Core code already runs on thread-pool threads, so the blocking just moves from one pool thread to another while adding overhead."
+      - type: paragraph
+        text: "Ознака голодування, яку видно з лічильників: кількість потоків пулу повільно повзе вгору, поки запити чекають у черзі, а процесор майже простоює. Якщо ж після зростання вона застигає на високому рівні, це підказка, що код тримає потоки блокуванням, а пул підпирає його додатковими."
+        text_en: "The sign of starvation that the counters show: the number of pool threads creeps upward while requests wait in the queue and the processor sits nearly idle. If after the climb it freezes at a high level, that hints the code is holding threads by blocking and the pool is propping it up with extra ones."
+      - type: paragraph
+        text: "Виправлення виглядає нудно: «async до кінця». Якщо обробник запиту викликає `await` на кожній операції введення-виведення, на час очікування потік повертається в пул і обслуговує інший запит. Тоді той самий невеликий пул витримує набагато більше одночасних запитів, і середня затримка лишається близькою до тривалості самої операції. Токен скасування з запиту краще передавати вниз, щоб покинута клієнтом робота не тривала даремно."
+        text_en: "The fix looks boring: «async all the way». If a request handler awaits every I/O operation, the thread returns to the pool for the duration of the wait and serves another request. The same small pool then withstands far more concurrent requests, and the average latency stays close to the duration of the operation itself. Pass the cancellation token of the request down, so that work abandoned by the client does not carry on in vain."
+      - type: code
+        lang: csharp
+        source: |
+          // Controller action: nothing blocks, the thread goes back to the pool
+          public async Task<string> GetAsync(CancellationToken ct)
+          {
+              await Task.Delay(500, ct);     // stands for a database call
+              return "ok";
+          }
+      - type: heading
+        text: Task.Run і Task.Factory.StartNew
+        text_en: Task.Run and Task.Factory.StartNew
+      - type: paragraph
+        text: "Для async-лямбди `StartNew` повертає `Task<Task>`: зовнішня задача завершується, щойно лямбда дійшла до першого `await` і віддала внутрішню. Тому `await` на ній чекає лише запуску, а не роботи. `Task.Run` розгортає внутрішню задачу сам, а зі `StartNew` потрібен `.Unwrap()`. Саме тому в прикладному коді беруть `Task.Run`."
+        text_en: "For an async lambda `StartNew` returns a `Task<Task>`: the outer task completes as soon as the lambda reaches its first `await` and hands back the inner one. So an `await` on it waits only for the start, not for the work. `Task.Run` unwraps the inner task itself, while `StartNew` needs `.Unwrap()`. That is why application code uses `Task.Run`."
+      - type: heading
+        text: Parallel.ForEach і async-лямбда
+        text_en: Parallel.ForEach and an async lambda
+      - type: paragraph
+        text: "`Parallel.ForEach` приймає `Action<T>`, тож async-лямбда там компілюється як `async void`. Цикл бачить лише синхронну частину до першого `await` і повертається, решта працює «у фоні», а її виняток може завершити процес. Для асинхронної роботи є `Parallel.ForEachAsync` (з .NET 6), де паралелізм обмежують через `ParallelOptions`."
+        text_en: "`Parallel.ForEach` takes an `Action<T>`, so an async lambda there compiles as `async void`. The loop sees only the synchronous part up to the first `await` and returns, the rest runs «in the background», and its exception can bring the process down. For asynchronous work there is `Parallel.ForEachAsync` (since .NET 6), where parallelism is limited through `ParallelOptions`."
+      - type: code
+        lang: csharp
+        source: |
+          var ids = Enumerable.Range(1, 20);
+          var options = new ParallelOptions { MaxDegreeOfParallelism = 4 };
+          await Parallel.ForEachAsync(ids, options, async (id, ct) =>
+          {
+              await Task.Delay(10, ct);   // async work per item
+          });
+      - type: heading
+        text: ValueTask
+        text_en: ValueTask
+      - type: list
+        items:
+          - "`ValueTask<T>` економить алокацію, коли результат часто готовий синхронно, але чекати його можна лише один раз: повторний `await` чи `.Result` до завершення дають невизначену поведінку. Потрібен результат кілька разів чи в `WhenAll` — перетворіть його на `Task` через `AsTask()`."
+          - "За замовчуванням повертайте `Task`, а `ValueTask` беріть, коли профілювання показало користь."
+        items_en:
+          - "`ValueTask<T>` saves an allocation when the result is often ready synchronously, but it can be awaited only once: a second `await` or `.Result` before completion gives undefined behavior. If you need the result several times or inside `WhenAll`, convert it to a `Task` with `AsTask()`."
+          - "Return `Task` by default and choose `ValueTask` when profiling has shown a benefit."
+    interview:
+      - Сервіс повільно відповідає за низького завантаження процесора. Як ви це діагностуєте й виправите?
+      - Чи допоможе `Task.Run` обгорнути блокувальний виклик в ASP.NET Core?
+      - Чим `Task.Run` відрізняється від `Task.Factory.StartNew` для async-лямбди?
+      - Що не так з async-лямбдою в `Parallel.ForEach`?
+      - Коли `ValueTask` кращий за `Task` і які в нього обмеження?
+    interview_en:
+      - A service responds slowly while the CPU is low. How do you diagnose and fix it?
+      - Does wrapping a blocking call in `Task.Run` help in ASP.NET Core?
+      - How does `Task.Run` differ from `Task.Factory.StartNew` for an async lambda?
+      - What is wrong with an async lambda in `Parallel.ForEach`?
+      - When is `ValueTask` better than `Task`, and what are its limits?
+sources:
+  - https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/
+  - https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked.increment
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock
+  - https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads
+  - https://devblogs.microsoft.com/dotnet/configureawait-faq/
+  - https://learn.microsoft.com/en-us/dotnet/api/system.threading.semaphoreslim.waitasync
+  - https://learn.microsoft.com/en-us/dotnet/core/extensions/channels
+  - https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation
+  - https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.valuetask-1
+  - https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel.foreachasync
