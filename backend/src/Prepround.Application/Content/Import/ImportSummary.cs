@@ -4,6 +4,8 @@ namespace Prepround.Application.Content.Import;
 /// <remarks>
 /// A change in a stack's topic list or its order counts as an update of the stack. Question translations have
 /// counts of their own, so <see cref="Questions"/> shows whether a translation left the base content as it was (ADR 006).
+/// Theory articles (ADR 010) count apart from the questions; a changed, added or removed text of an article counts
+/// in <see cref="TheoryArticleContents"/> and as an update of the article too, since it moves the article's date.
 /// </remarks>
 public sealed record ImportSummary(
     ImportCounts Fields,
@@ -12,7 +14,9 @@ public sealed record ImportSummary(
     ImportCounts Stacks,
     ImportCounts Topics,
     ImportCounts Questions,
-    TranslationCounts QuestionTranslations);
+    TranslationCounts QuestionTranslations,
+    ImportCounts TheoryArticles,
+    TranslationCounts TheoryArticleContents);
 
 /// <param name="Updated">Existing rows whose values changed or that were reactivated.</param>
 public sealed record ImportCounts(int Added, int Updated, int Deactivated);

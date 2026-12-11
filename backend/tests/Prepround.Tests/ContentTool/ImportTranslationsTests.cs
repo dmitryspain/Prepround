@@ -168,7 +168,9 @@ public partial class ImportCommandTests
         var withDrafts = await RunIsolatedAsync(db, null, "import", content.Root, IncludeDrafts);
 
         Assert.True(withDrafts.ExitCode == SuccessExitCode, withDrafts.Output);
-        Assert.Equal(Summary(questions: (drafts, 0, 0), translations: (withFlagOnly, 0, 0)), withDrafts.StdoutLines);
+        var (articlesOn, textsOn) = TheoryFlagOn(content.Root);
+        Assert.Equal(Summary(questions: (drafts, 0, 0), translations: (withFlagOnly, 0, 0), articles: articlesOn, articleTexts: textsOn),
+            withDrafts.StdoutLines);
         Assert.Equal(all, await CountAsync(db, context => context.QuestionTranslations));
         await AssertTranslationAsync(db, "sql-001", english["sql-001"]);
         Assert.Equal(NothingChanged, (await RunIsolatedAsync(db, null, "import", content.Root, IncludeDrafts)).StdoutLines);
@@ -176,7 +178,9 @@ public partial class ImportCommandTests
         var offAgain = await RunIsolatedAsync(db, null, "import", content.Root);
 
         Assert.True(offAgain.ExitCode == SuccessExitCode, offAgain.Output);
-        Assert.Equal(Summary(questions: (0, 0, drafts), translations: (0, 0, withFlagOnly)), offAgain.StdoutLines);
+        var (articlesOff, textsOff) = TheoryFlagOff(content.Root);
+        Assert.Equal(Summary(questions: (0, 0, drafts), translations: (0, 0, withFlagOnly), articles: articlesOff, articleTexts: textsOff),
+            offAgain.StdoutLines);
         Assert.Equal(published - sqlCount, await CountAsync(db, context => context.QuestionTranslations));
         Assert.Equal(0, await CountAsync(db, context => context.QuestionTranslations.Where(t => t.QuestionId.StartsWith("sql-"))));
     }
@@ -324,7 +328,11 @@ public partial class ImportCommandTests
         var run = await RunIsolatedAsync(db, null, "import", content, IncludeDrafts);
 
         Assert.True(run.ExitCode == SuccessExitCode, run.Output);
-        Assert.Equal(Summary(questions: (0, RealQuestionsWithSourcesCount(), 0)), run.StdoutLines);
+        // Migrating down to the first migration also dropped the theory tables (PRP-087), so the articles come back as new.
+        Assert.Equal(
+            Summary(questions: (0, RealQuestionsWithSourcesCount(), 0), articles: (TheoryArticleCount(content, true), 0, 0),
+                articleTexts: (TheoryTextCount(content, true), 0, 0)),
+            run.StdoutLines);
         Assert.Equal(imported, await PostgresFixture.SnapshotAsync(db));
         Assert.Equal(updatedAt, await UpdatedAtByIdAsync(db));
 

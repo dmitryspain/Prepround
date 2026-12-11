@@ -28,6 +28,10 @@ public class PreproundContext : DbContext
 
     public DbSet<QuestionTranslation> QuestionTranslations => Set<QuestionTranslation>();
 
+    public DbSet<TheoryArticle> TheoryArticles => Set<TheoryArticle>();
+
+    public DbSet<TheoryArticleContent> TheoryArticleContents => Set<TheoryArticleContent>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();

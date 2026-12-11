@@ -29,6 +29,8 @@ GRANT SELECT ON TABLE
     "Topics",
     "Questions",
     "QuestionTranslations",
+    "TheoryArticles",
+    "TheoryArticleContents",
     "__EFMigrationsHistory"
 TO prepround_app;
 

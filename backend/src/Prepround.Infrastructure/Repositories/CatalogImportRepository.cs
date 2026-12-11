@@ -34,10 +34,15 @@ public sealed class CatalogImportRepository : ICatalogImportRepository
         await _context.StackTopics.ToListAsync(cancellationToken),
         await _context.Topics.ToListAsync(cancellationToken),
         await _context.Questions.ToListAsync(cancellationToken),
-        await _context.QuestionTranslations.ToListAsync(cancellationToken));
+        await _context.QuestionTranslations.ToListAsync(cancellationToken),
+        await _context.TheoryArticles.ToListAsync(cancellationToken),
+        await _context.TheoryArticleContents.ToListAsync(cancellationToken));
 
     public async Task SaveAsync(
-        CatalogRows newRows, IReadOnlyList<QuestionTranslation> removedTranslations, CancellationToken cancellationToken)
+        CatalogRows newRows,
+        IReadOnlyList<QuestionTranslation> removedTranslations,
+        IReadOnlyList<TheoryArticleContent> removedArticleContents,
+        CancellationToken cancellationToken)
     {
         _context.Fields.AddRange(newRows.Fields);
         _context.Levels.AddRange(newRows.Levels);
@@ -49,6 +54,9 @@ public sealed class CatalogImportRepository : ICatalogImportRepository
         // Inserted after their questions: EF orders the commands by the foreign key.
         _context.QuestionTranslations.AddRange(newRows.QuestionTranslations);
         _context.QuestionTranslations.RemoveRange(removedTranslations);
+        _context.TheoryArticles.AddRange(newRows.TheoryArticles);
+        _context.TheoryArticleContents.AddRange(newRows.TheoryArticleContents);
+        _context.TheoryArticleContents.RemoveRange(removedArticleContents);
 
         // One transaction for the whole import (ADR 002), stated here instead of left to SaveChanges' defaults:
         // either every row is written or none is.

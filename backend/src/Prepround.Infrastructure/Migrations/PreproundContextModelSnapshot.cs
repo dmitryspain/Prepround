@@ -401,6 +401,67 @@ namespace Prepround.Infrastructure.Migrations
                     b.ToTable("StackTopics");
                 });
 
+            modelBuilder.Entity("Prepround.Domain.Catalog.TheoryArticle", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FieldId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sources")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("TopicId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldId", "TopicId");
+
+                    b.ToTable("TheoryArticles");
+                });
+
+            modelBuilder.Entity("Prepround.Domain.Catalog.TheoryArticleContent", b =>
+                {
+                    b.Property<string>("ArticleId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ReadingMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sections")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ArticleId", "Language");
+
+                    b.ToTable("TheoryArticleContents");
+                });
+
             modelBuilder.Entity("Prepround.Domain.Catalog.Topic", b =>
                 {
                     b.Property<string>("FieldId")
@@ -608,6 +669,24 @@ namespace Prepround.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("FieldId", "TopicId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prepround.Domain.Catalog.TheoryArticle", b =>
+                {
+                    b.HasOne("Prepround.Domain.Catalog.Topic", null)
+                        .WithMany()
+                        .HasForeignKey("FieldId", "TopicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prepround.Domain.Catalog.TheoryArticleContent", b =>
+                {
+                    b.HasOne("Prepround.Domain.Catalog.TheoryArticle", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

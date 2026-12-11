@@ -11,4 +11,6 @@ public sealed record CatalogRows(
     IReadOnlyList<StackTopic> StackTopics,
     IReadOnlyList<Topic> Topics,
     IReadOnlyList<Question> Questions,
-    IReadOnlyList<QuestionTranslation> QuestionTranslations);
+    IReadOnlyList<QuestionTranslation> QuestionTranslations,
+    IReadOnlyList<TheoryArticle> TheoryArticles,
+    IReadOnlyList<TheoryArticleContent> TheoryArticleContents);

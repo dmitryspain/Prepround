@@ -192,7 +192,7 @@ internal sealed class FakeCatalogImportRepository : ICatalogImportRepository
 {
     public DatabaseStatus Status { get; init; } = new(true, []);
 
-    public CatalogRows Stored { get; private set; } = new([], [], [], [], [], [], [], []);
+    public CatalogRows Stored { get; private set; } = new([], [], [], [], [], [], [], [], [], []);
 
     public int StatusCalls { get; private set; }
 
@@ -215,7 +215,10 @@ internal sealed class FakeCatalogImportRepository : ICatalogImportRepository
     }
 
     public Task SaveAsync(
-        CatalogRows newRows, IReadOnlyList<QuestionTranslation> removedTranslations, CancellationToken cancellationToken)
+        CatalogRows newRows,
+        IReadOnlyList<QuestionTranslation> removedTranslations,
+        IReadOnlyList<TheoryArticleContent> removedArticleContents,
+        CancellationToken cancellationToken)
     {
         SaveCalls++;
         Stored = new CatalogRows(
@@ -226,7 +229,9 @@ internal sealed class FakeCatalogImportRepository : ICatalogImportRepository
             [.. Stored.StackTopics, .. newRows.StackTopics],
             [.. Stored.Topics, .. newRows.Topics],
             [.. Stored.Questions, .. newRows.Questions],
-            [.. Stored.QuestionTranslations.Except(removedTranslations), .. newRows.QuestionTranslations]);
+            [.. Stored.QuestionTranslations.Except(removedTranslations), .. newRows.QuestionTranslations],
+            [.. Stored.TheoryArticles, .. newRows.TheoryArticles],
+            [.. Stored.TheoryArticleContents.Except(removedArticleContents), .. newRows.TheoryArticleContents]);
         return Task.CompletedTask;
     }
 }

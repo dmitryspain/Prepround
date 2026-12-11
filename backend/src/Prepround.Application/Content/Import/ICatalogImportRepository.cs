@@ -12,10 +12,14 @@ public interface ICatalogImportRepository
     Task<CatalogRows> LoadAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Inserts <paramref name="newRows"/>, deletes <paramref name="removedTranslations"/> and writes the changes made
-    /// to the loaded rows, all in one transaction.
+    /// Inserts <paramref name="newRows"/>, deletes <paramref name="removedTranslations"/> and
+    /// <paramref name="removedArticleContents"/> and writes the changes made to the loaded rows, all in one transaction.
     /// </summary>
     /// <param name="removedTranslations">Loaded translations to delete; catalog rows are only ever deactivated.</param>
+    /// <param name="removedArticleContents">Loaded texts of theory articles to delete, as for translations.</param>
     Task SaveAsync(
-        CatalogRows newRows, IReadOnlyList<QuestionTranslation> removedTranslations, CancellationToken cancellationToken);
+        CatalogRows newRows,
+        IReadOnlyList<QuestionTranslation> removedTranslations,
+        IReadOnlyList<TheoryArticleContent> removedArticleContents,
+        CancellationToken cancellationToken);
 }

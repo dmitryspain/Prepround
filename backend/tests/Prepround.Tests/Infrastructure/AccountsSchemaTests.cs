@@ -29,14 +29,16 @@ public class AccountsSchemaTests(PostgresFixture postgres)
         var applied = (await context.Database.GetAppliedMigrationsAsync(ct)).ToList();
 
         Assert.Equal(context.Database.GetMigrations(), applied);
-        Assert.Equal(7, applied.Count);
-        Assert.EndsWith("_Accounts", applied[^4]);
+        Assert.Equal(8, applied.Count);
+        Assert.EndsWith("_Accounts", applied[^5]);
         // PRP-062 (ADR 008): the question sources column came after the accounts.
-        Assert.EndsWith("_QuestionSources", applied[^3]);
+        Assert.EndsWith("_QuestionSources", applied[^4]);
         // PRP-073 (ADR 009): question suggestions.
-        Assert.EndsWith("_QuestionSuggestions", applied[^2]);
+        Assert.EndsWith("_QuestionSuggestions", applied[^3]);
         // PRP-080 (ADR 009, section 4): suggestions outlive the account.
-        Assert.EndsWith("_AnonymizeSuggestionsOnUserDelete", applied[^1]);
+        Assert.EndsWith("_AnonymizeSuggestionsOnUserDelete", applied[^2]);
+        // PRP-087 (ADR 010): theory articles and their texts.
+        Assert.EndsWith("_TheoryArticles", applied[^1]);
         Assert.Empty(await context.Database.GetPendingMigrationsAsync(ct));
     }
 
@@ -59,6 +61,9 @@ public class AccountsSchemaTests(PostgresFixture postgres)
         Assert.Equal(
             ["QuestionSuggestions", "TestResults", "UserIdentities", "UserSeenQuestions", "UserSessions", "Users"],
             tables.Where(table => table.Writable).Select(table => table.Table).Order(StringComparer.Ordinal));
+        // PRP-087: the theory tables are read-only catalog, checked by the loop below like the rest of it.
+        Assert.Contains(("TheoryArticles", false), tables);
+        Assert.Contains(("TheoryArticleContents", false), tables);
 
         foreach (var (table, writable) in tables.Append((Table: "__EFMigrationsHistory", Writable: false)))
         {

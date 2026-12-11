@@ -201,6 +201,43 @@ internal static class ContentToolProcess
             && question.Any(line => IsKey(line, keys, $"explanation_{language}"));
     }
 
+    /// <summary>
+    /// Theory articles (ADR 010) an import of <paramref name="path"/> stores as active: every file of a
+    /// <c>theory/</c> folder, the <c>draft: true</c> ones only with --include-drafts. Raw lines, like the questions.
+    /// </summary>
+    public static int TheoryArticleCount(string path, bool includeDrafts) =>
+        TheoryFiles(path).Count(file => includeDrafts || !IsDraftFile(file));
+
+    /// <summary>
+    /// Rows of TheoryArticleContents an import of <paramref name="path"/> stores: the base language of each imported
+    /// article plus every language L with a top-level <c>title_L:</c> (rule 20: all or nothing), unless the article
+    /// marks <c>draft_L: true</c> and drafts are left out.
+    /// </summary>
+    /// <param name="draftLanguages">
+    /// Whether <c>draft_L: true</c> texts count; defaults to <paramref name="includeDrafts"/>. A default import after a
+    /// --include-drafts one deletes the difference between the two but leaves the texts of draft articles alone.
+    /// </param>
+    public static int TheoryTextCount(string path, bool includeDrafts, bool? draftLanguages = null) =>
+        TheoryFiles(path)
+            .Where(file => includeDrafts || !IsDraftFile(file))
+            .Sum(file =>
+            {
+                var lines = File.ReadAllLines(file);
+                return 1 + ContentLanguages.Translations.Count(language =>
+                    lines.Any(line => line.StartsWith($"title_{language}:", StringComparison.Ordinal))
+                    && ((draftLanguages ?? includeDrafts) || !lines.Contains($"draft_{language}: true", StringComparer.Ordinal)));
+            });
+
+    /// <summary>Published articles with a translated text held back by <c>draft_L: true</c>.</summary>
+    public static int TheoryArticlesWithDraftLanguageCount(string path) =>
+        TheoryFiles(path).Count(file => !IsDraftFile(file)
+            && TheoryTextCount(file, false, draftLanguages: true) > TheoryTextCount(file, false));
+
+    private static IEnumerable<string> TheoryFiles(string path) =>
+        File.Exists(path) ? [path] :
+        Directory.GetFiles(path, "*.yaml", SearchOption.AllDirectories)
+            .Where(file => Path.GetFileName(Path.GetDirectoryName(file)) == "theory");
+
     private static int Indent(string line) => line.Length - line.TrimStart(' ').Length;
 
     private static IEnumerable<string> RealTopicFiles() => TopicFiles(RealContentDirectory());

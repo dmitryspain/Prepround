@@ -33,6 +33,8 @@ const string Usage = $"""
                          не імпортуються, а раніше імпортовані деактивуються.
                          Так само з перекладами питань у темі з draft_<мова>: true: без
                          прапорця вони не імпортуються, а раніше імпортовані видаляються.
+                         Так само зі статтями теорії (draft: true) і їхніми текстами
+                         мовою з draft_<мова>: true.
                          Dev-база імпортує з прапорцем, прод — без нього.
     """;
 
@@ -180,6 +182,11 @@ static async Task<int> Import(string directory, bool includeDrafts)
     Console.WriteLine(
         $"Переклади питань: додано {summary.QuestionTranslations.Added}, " +
         $"оновлено {summary.QuestionTranslations.Updated}, видалено {summary.QuestionTranslations.Removed}");
+    // Theory (ADR 010) last, so the lines above stay where scripts and tests expect them.
+    PrintCounts("Статті теорії", summary.TheoryArticles);
+    Console.WriteLine(
+        $"Тексти статей: додано {summary.TheoryArticleContents.Added}, " +
+        $"оновлено {summary.TheoryArticleContents.Updated}, видалено {summary.TheoryArticleContents.Removed}");
 
     return SuccessExitCode;
 }

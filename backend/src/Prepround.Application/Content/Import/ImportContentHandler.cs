@@ -10,6 +10,9 @@ namespace Prepround.Application.Content.Import;
 /// Questions of draft topics count as missing unless <see cref="ImportContentCommand.IncludeDrafts"/> is set.
 /// Question translations are the exception (ADR 006, section 2): the import keeps exactly those of the questions it
 /// makes active and deletes the rest, since no client keeps a translation's id.
+/// Theory articles (ADR 010) follow the questions: draft articles count as missing unless drafts are included, and
+/// the text rows of an imported article are exactly its languages in the files. The texts of an article left out
+/// of the import stay as they are, so bringing it back with the same texts does not move its date.
 /// </summary>
 public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand, ImportSummary>
 {
@@ -49,6 +52,12 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
         var files = FromFiles(content.Fields, command.IncludeDrafts, _timeProvider.GetUtcNow());
         var newRows = new NewRows();
         var removedTranslations = new List<QuestionTranslation>();
+        var removedArticleContents = new List<TheoryArticleContent>();
+
+        // Texts go first: a change in them counts as an update of the article and moves its date.
+        var changedArticles = new HashSet<string>(StringComparer.Ordinal);
+        var articleContents = SyncArticleContents(rows.TheoryArticleContents, files.TheoryArticles,
+            files.TheoryArticleContents, newRows.TheoryArticleContents, removedArticleContents, changedArticles);
 
         // Stack topics go first: a change in a stack's topic list or order counts as an update of the stack itself.
         var changedStacks = new HashSet<(string FieldId, string StackId)>();
@@ -70,9 +79,13 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
             Questions: Sync(rows.Questions, files.Questions, question => question.Id,
                 (row, source) => row.UpdateFrom(source), newRows.Questions),
             QuestionTranslations: SyncTranslations(rows.QuestionTranslations, files.QuestionTranslations,
-                newRows.QuestionTranslations, removedTranslations));
+                newRows.QuestionTranslations, removedTranslations),
+            TheoryArticles: Sync(rows.TheoryArticles, files.TheoryArticles, article => article.Id,
+                (row, source) => row.UpdateFrom(source, changedArticles.Contains(row.Id)), newRows.TheoryArticles),
+            TheoryArticleContents: articleContents);
 
-        await _repository.SaveAsync(newRows.ToCatalogRows(), removedTranslations, cancellationToken);
+        await _repository.SaveAsync(
+            newRows.ToCatalogRows(), removedTranslations, removedArticleContents, cancellationToken);
 
         return summary;
     }
@@ -158,10 +171,51 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
         return new TranslationCounts(addedCount, updatedCount, existing.Count);
     }
 
+    /// <summary>
+    /// Makes the texts of the imported <paramref name="articles"/> exactly <paramref name="sources"/>, keyed by article
+    /// and language, as <see cref="SyncTranslations"/> does; texts of other articles are left alone.
+    /// </summary>
+    /// <param name="changedArticles">Gets the id of every article with an added, updated or removed text.</param>
+    private static TranslationCounts SyncArticleContents(
+        IReadOnlyList<TheoryArticleContent> rows,
+        IReadOnlyList<TheoryArticle> articles,
+        IReadOnlyList<TheoryArticleContent> sources,
+        List<TheoryArticleContent> newRows,
+        List<TheoryArticleContent> removedRows,
+        HashSet<string> changedArticles)
+    {
+        var imported = articles.Select(article => article.Id).ToHashSet(StringComparer.Ordinal);
+        var existing = rows
+            .Where(row => imported.Contains(row.ArticleId))
+            .ToDictionary(row => (row.ArticleId, row.Language));
+        int addedCount = 0, updatedCount = 0;
+
+        foreach (var source in sources)
+        {
+            // Taken out of the map, so what stays in it at the end is exactly what the files no longer have.
+            if (!existing.Remove((source.ArticleId, source.Language), out var row))
+            {
+                newRows.Add(source);
+                changedArticles.Add(source.ArticleId);
+                addedCount++;
+            }
+            else if (row.UpdateFrom(source))
+            {
+                changedArticles.Add(source.ArticleId);
+                updatedCount++;
+            }
+        }
+
+        removedRows.AddRange(existing.Values);
+        changedArticles.UnionWith(existing.Keys.Select(key => key.ArticleId));
+        return new TranslationCounts(addedCount, updatedCount, existing.Count);
+    }
+
     /// <summary>The catalog as the files describe it. Rank and orders are 1-based positions in the files.</summary>
     /// <param name="includeDrafts">
     /// When false, the questions of draft topics are left out as if absent from the files, and so are the question
-    /// translations into a language the topic marks <c>draft_L: true</c>.
+    /// translations into a language the topic marks <c>draft_L: true</c>; likewise draft articles and the texts of an
+    /// article in a language it marks <c>draft_L: true</c>.
     /// </param>
     private static CatalogRows FromFiles(IReadOnlyList<FieldDefinition> definitions, bool includeDrafts, DateTimeOffset now)
     {
@@ -173,6 +227,8 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
         var topics = new List<Topic>();
         var questions = new List<Question>();
         var translations = new List<QuestionTranslation>();
+        var articles = new List<TheoryArticle>();
+        var articleContents = new List<TheoryArticleContent>();
 
         foreach (var field in definitions)
         {
@@ -226,9 +282,28 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
                         .Select(language => ToTranslation(question, language)));
                 }
             }
+
+            foreach (var article in field.TheoryArticles)
+            {
+                if (!includeDrafts && article.IsDraft)
+                {
+                    continue;
+                }
+
+                articles.Add(new TheoryArticle(article.Id, field.Id, article.TopicId,
+                    // The validator has already required the order (rule 15) and the sources (rule 19).
+                    article.Order!.Value, article.Sources ?? [], now));
+                // An article is translated to L fully or not at all (rule 20), so its title tells which.
+                articleContents.AddRange(ContentLanguages.All
+                    .Where(language => language == ContentLanguages.Base
+                                       || (article.TitleTranslations.ContainsKey(language)
+                                           && (includeDrafts || !article.DraftLanguages.Contains(language))))
+                    .Select(language => ToArticleContent(article, language)));
+            }
         }
 
-        return new CatalogRows(fields, levels, directions, stacks, stackTopics, topics, questions, translations);
+        return new CatalogRows(fields, levels, directions, stacks, stackTopics, topics, questions, translations,
+            articles, articleContents);
     }
 
     private static Question ToQuestion(string fieldId, string topicId, QuestionDefinition question, DateTimeOffset now) =>
@@ -257,6 +332,42 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
             question.Options.Select(option => option.TextTranslations[language]).ToList(),
             question.ExplanationTranslations[language]);
 
+    /// <summary>The article's texts in <paramref name="language"/>, with code shared by every language.</summary>
+    private static TheoryArticleContent ToArticleContent(TheoryArticleDefinition article, string language)
+    {
+        var isBase = language == ContentLanguages.Base;
+        string Text(string baseText, TranslatedTexts translations) => isBase ? baseText : translations[language];
+        IReadOnlyList<string> List(IReadOnlyList<string> baseItems, IReadOnlyDictionary<string, IReadOnlyList<string>> translations) =>
+            isBase ? baseItems : translations[language];
+
+        var sections = article.Sections
+            .Select(section => new TheorySection(
+                section.Id,
+                section.LevelId,
+                Text(section.Title, section.TitleTranslations),
+                section.Blocks.Select(block => ToBlock(block, Text, List)).ToList(),
+                List(section.Interview, section.InterviewTranslations)))
+            .ToList();
+        var title = Text(article.Title, article.TitleTranslations);
+        var summary = Text(article.Summary, article.SummaryTranslations);
+
+        return new TheoryArticleContent(article.Id, language, title, summary, sections,
+            TheoryReadingTime.Minutes(title, summary, sections));
+    }
+
+    /// <summary>Keeps only the values of the block's type (ADR 010); the validator has already checked the type.</summary>
+    private static TheoryBlock ToBlock(
+        TheoryBlockDefinition block,
+        Func<string, TranslatedTexts, string> text,
+        Func<IReadOnlyList<string>, IReadOnlyDictionary<string, IReadOnlyList<string>>, IReadOnlyList<string>> list) =>
+        block.Type switch
+        {
+            "code" => new TheoryBlock(block.Type, Lang: block.Lang, Source: block.Source),
+            "list" => new TheoryBlock(block.Type, Items: list(block.Items, block.ItemsTranslations)),
+            "callout" => new TheoryBlock(block.Type, Text: text(block.Text, block.TextTranslations), Kind: block.Kind),
+            _ => new TheoryBlock(block.Type, Text: text(block.Text, block.TextTranslations)),
+        };
+
     private sealed class NewRows
     {
         public List<Field> Fields { get; } = [];
@@ -275,7 +386,12 @@ public sealed class ImportContentHandler : ICommandHandler<ImportContentCommand,
 
         public List<QuestionTranslation> QuestionTranslations { get; } = [];
 
+        public List<TheoryArticle> TheoryArticles { get; } = [];
+
+        public List<TheoryArticleContent> TheoryArticleContents { get; } = [];
+
         public CatalogRows ToCatalogRows() =>
-            new(Fields, Levels, Directions, Stacks, StackTopics, Topics, Questions, QuestionTranslations);
+            new(Fields, Levels, Directions, Stacks, StackTopics, Topics, Questions, QuestionTranslations,
+                TheoryArticles, TheoryArticleContents);
     }
 }

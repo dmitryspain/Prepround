@@ -83,7 +83,8 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.Empty(first.Stderr);
         Assert.Equal(
             Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (4, 0, 0), stacks: (31, 0, 0), topics: (75, 0, 0), questions: (RealQuestionCount(), 0, 0),
-                translations: (translations, 0, 0)),
+                translations: (translations, 0, 0), articles: (TheoryArticleCount(content, true), 0, 0),
+                articleTexts: (TheoryTextCount(content, true), 0, 0)),
             first.StdoutLines);
         Assert.Equal(translations, await CountAsync(db, context => context.QuestionTranslations));
         var afterFirst = await PostgresFixture.SnapshotAsync(db);
@@ -110,7 +111,8 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(first.ExitCode == SuccessExitCode, first.Output);
         Assert.Equal(
             Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (4, 0, 0), stacks: (31, 0, 0), topics: (75, 0, 0), questions: (published, 0, 0),
-                translations: (publishedTranslations, 0, 0)),
+                translations: (publishedTranslations, 0, 0), articles: (TheoryArticleCount(content, false), 0, 0),
+                articleTexts: (TheoryTextCount(content, false), 0, 0)),
             first.StdoutLines);
         Assert.Equal((published, published, 75), await QuestionAndTopicCountsAsync(db));
         Assert.Equal(publishedTranslations, await CountAsync(db, context => context.QuestionTranslations));
@@ -118,14 +120,18 @@ public partial class ImportCommandTests(PostgresFixture postgres)
 
         var withDrafts = await RunIsolatedAsync(db, null, "import", content, IncludeDrafts);
         Assert.True(withDrafts.ExitCode == SuccessExitCode, withDrafts.Output);
-        Assert.Equal(Summary(questions: (drafts, 0, 0), translations: (draftTranslations, 0, 0)), withDrafts.StdoutLines);
+        var (articlesOn, textsOn) = TheoryFlagOn(content);
+        Assert.Equal(Summary(questions: (drafts, 0, 0), translations: (draftTranslations, 0, 0), articles: articlesOn, articleTexts: textsOn),
+            withDrafts.StdoutLines);
         Assert.Equal((all, all, 75), await QuestionAndTopicCountsAsync(db));
         Assert.Equal(allTranslations, await CountAsync(db, context => context.QuestionTranslations));
         Assert.Equal(NothingChanged, (await RunIsolatedAsync(db, null, "import", content, IncludeDrafts)).StdoutLines);
 
         var switchedOff = await RunIsolatedAsync(db, null, "import", content);
         Assert.True(switchedOff.ExitCode == SuccessExitCode, switchedOff.Output);
-        Assert.Equal(Summary(questions: (0, 0, drafts), translations: (0, 0, draftTranslations)), switchedOff.StdoutLines);
+        var (articlesOff, textsOff) = TheoryFlagOff(content);
+        Assert.Equal(Summary(questions: (0, 0, drafts), translations: (0, 0, draftTranslations), articles: articlesOff, articleTexts: textsOff),
+            switchedOff.StdoutLines);
         Assert.Equal((published, all, 75), await QuestionAndTopicCountsAsync(db));
         Assert.Equal(publishedTranslations, await CountAsync(db, context => context.QuestionTranslations));
         // Exactly the questions of the draft topics are off: the raw "draft: true" lines decide which.
@@ -439,6 +445,8 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         string[] flags = includeDrafts ? [IncludeDrafts] : [];
         var questionCount = includeDrafts ? RealQuestionCount() : RealPublishedQuestionCount();
         var translationCount = includeDrafts ? RealQuestionCount() : 0;
+        // EnglishTranslation leaves theory files as written, so both copies bring the same articles and texts.
+        var (articleCount, articleTextCount) = (TheoryArticleCount(original.Root, includeDrafts), TheoryTextCount(original.Root, includeDrafts));
 
         var baseDb = await postgres.CreateDatabaseAsync();
         var translatedDb = await postgres.CreateDatabaseAsync();
@@ -449,11 +457,12 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Assert.True(translatedRun.ExitCode == SuccessExitCode, translatedRun.Output);
         Assert.Equal(
             Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (4, 0, 0), stacks: (31, 0, 0), topics: (75, 0, 0),
-                questions: (questionCount, 0, 0)),
+                questions: (questionCount, 0, 0), articles: (articleCount, 0, 0), articleTexts: (articleTextCount, 0, 0)),
             baseRun.StdoutLines);
         Assert.Equal(
             Summary(fields: (1, 0, 0), levels: (3, 0, 0), directions: (4, 0, 0), stacks: (31, 0, 0), topics: (75, 0, 0),
-                questions: (questionCount, 0, 0), translations: (translationCount, 0, 0)),
+                questions: (questionCount, 0, 0), translations: (translationCount, 0, 0), articles: (articleCount, 0, 0),
+                articleTexts: (articleTextCount, 0, 0)),
             translatedRun.StdoutLines);
         var baseRows = await PostgresFixture.SnapshotAsync(baseDb);
         Assert.All(baseRows, row => Assert.DoesNotContain("\"en\"", row));
@@ -776,12 +785,13 @@ public partial class ImportCommandTests(PostgresFixture postgres)
 
     /// <summary>
     /// What a successful import prints: a header, one line per entity type and, right after the questions, the question
-    /// translations (PRP-026), which are deleted rather than deactivated.
+    /// translations (PRP-026), which are deleted rather than deactivated, then the theory articles and their texts (PRP-087).
     /// </summary>
     private static string[] Summary(
         (int, int, int) fields = default, (int, int, int) levels = default, (int, int, int) directions = default,
         (int, int, int) stacks = default, (int, int, int) topics = default, (int, int, int) questions = default,
-        (int Added, int Updated, int Removed) translations = default) =>
+        (int Added, int Updated, int Removed) translations = default, (int, int, int) articles = default,
+        (int Added, int Updated, int Removed) articleTexts = default) =>
     [
         Done,
         Counts("Галузі", fields),
@@ -791,7 +801,26 @@ public partial class ImportCommandTests(PostgresFixture postgres)
         Counts("Теми", topics),
         Counts("Питання", questions),
         $"Переклади питань: додано {translations.Added}, оновлено {translations.Updated}, видалено {translations.Removed}",
+        // PRP-087 (ADR 010): theory after everything else, so the lines above stay where they were.
+        Counts("Статті теорії", articles),
+        $"Тексти статей: додано {articleTexts.Added}, оновлено {articleTexts.Updated}, видалено {articleTexts.Removed}",
     ];
+
+    /// <summary>
+    /// Theory lines of a --include-drafts import right after a default one (PRP-087): the draft articles and their texts
+    /// are added, and a published article gets its draft_L texts, which counts as its update.
+    /// </summary>
+    private static ((int, int, int) Articles, (int, int, int) Texts) TheoryFlagOn(string root) => (
+        (TheoryArticleCount(root, true) - TheoryArticleCount(root, false), TheoryArticlesWithDraftLanguageCount(root), 0),
+        (TheoryTextCount(root, true) - TheoryTextCount(root, false), 0, 0));
+
+    /// <summary>
+    /// The reverse of <see cref="TheoryFlagOn"/>: draft articles are deactivated with their texts kept, and the draft_L
+    /// texts of published articles are deleted.
+    /// </summary>
+    private static ((int, int, int) Articles, (int, int, int) Texts) TheoryFlagOff(string root) => (
+        (0, TheoryArticlesWithDraftLanguageCount(root), TheoryArticleCount(root, true) - TheoryArticleCount(root, false)),
+        (0, 0, TheoryTextCount(root, false, draftLanguages: true) - TheoryTextCount(root, false)));
 
     private static string Counts(string entities, (int Added, int Updated, int Deactivated) counts) =>
         $"{entities}: додано {counts.Added}, оновлено {counts.Updated}, деактивовано {counts.Deactivated}";
