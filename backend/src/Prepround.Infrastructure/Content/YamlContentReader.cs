@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 using Prepround.Application.Content;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -6,7 +7,8 @@ using YamlDotNet.RepresentationModel;
 namespace Prepround.Infrastructure.Content;
 
 /// <summary>
-/// Reads <c>&lt;root&gt;/&lt;field&gt;/field.yaml</c> and <c>&lt;root&gt;/&lt;field&gt;/topics/*.yaml</c> into the content model.
+/// Reads <c>&lt;root&gt;/&lt;field&gt;/field.yaml</c>, <c>&lt;root&gt;/&lt;field&gt;/topics/*.yaml</c> and
+/// <c>&lt;root&gt;/&lt;field&gt;/theory/*.yaml</c> (ADR 010) into the content model.
 /// Walks the YAML node tree instead of using a deserializer, so every unknown key (rule 9 of ADR 002) and every
 /// malformed value becomes a <see cref="ContentError"/> with its line, and one bad file does not hide the others.
 /// Scalar values are trimmed; code keeps its indentation and loses only trailing whitespace.
@@ -19,6 +21,7 @@ public sealed class YamlContentReader : IContentReader
 {
     private const string FieldFileName = "field.yaml";
     private const string TopicsFolderName = "topics";
+    private const string TheoryFolderName = "theory";
     private const string TopicFileExtension = ".yaml";
 
     private static readonly string[] YamlExtensions = [".yaml", ".yml"];
@@ -34,6 +37,27 @@ public sealed class YamlContentReader : IContentReader
         ["id", "level", "type", "text", "code", "options", "explanation", "sources"], translated: ["text", "explanation"]);
     private static readonly MappingKeys CodeKeys = new(["lang", "source"], translated: []);
     private static readonly MappingKeys OptionKeys = new(["text", "correct"], translated: ["text"]);
+
+    private static readonly MappingKeys ArticleKeys = new(
+        ["id", "topic", "order", "draft", "title", "summary", "sections", "sources"],
+        translated: ["title", "summary", "draft"]);
+    private static readonly MappingKeys SectionKeys =
+        new(["id", "level", "title", "blocks", "interview"], translated: ["title", "interview"]);
+
+    // Keys of a block depend on its type (ADR 010): a key of another type is reported like any unknown key.
+    private static readonly FrozenDictionary<string, MappingKeys> BlockKeysByType =
+        new Dictionary<string, MappingKeys>(StringComparer.Ordinal)
+        {
+            ["heading"] = new(["type", "text"], translated: ["text"]),
+            ["paragraph"] = new(["type", "text"], translated: ["text"]),
+            ["callout"] = new(["type", "kind", "text"], translated: ["text"]),
+            ["code"] = new(["type", "lang", "source"], translated: []),
+            ["list"] = new(["type", "items"], translated: ["items"]),
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    // For a block whose type is missing or unknown: the validator reports the type, the reader only keys no type has.
+    private static readonly MappingKeys AnyBlockKeys =
+        new(["type", "text", "kind", "lang", "source", "items"], translated: ["text", "items"]);
 
     /// <param name="rootDirectory">Existing content root; a missing directory is the caller's usage error, not content.</param>
     public ContentReadResult Read(string rootDirectory)
@@ -83,8 +107,9 @@ public sealed class YamlContentReader : IContentReader
             if (YamlExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase) && !IsReadFile(file))
             {
                 errors.Add(new ContentError(file, string.Empty,
-                    "Файл не буде прочитано: контент має лежати лише в <галузь>/field.yaml і " +
-                    "<галузь>/topics/<id>.yaml (розширення .yaml малими літерами, без підтек)."));
+                    "Файл не буде прочитано: контент має лежати лише в <галузь>/field.yaml, " +
+                    "<галузь>/topics/<id>.yaml і <галузь>/theory/<id>.yaml " +
+                    "(розширення .yaml малими літерами, без підтек)."));
             }
         }
 
@@ -106,6 +131,7 @@ public sealed class YamlContentReader : IContentReader
     {
         [_, FieldFileName] => true,
         [_, TopicsFolderName, var name] => Path.GetExtension(name) == TopicFileExtension,
+        [_, TheoryFolderName, var name] => Path.GetExtension(name) == TopicFileExtension,
         _ => false,
     };
 
@@ -117,8 +143,9 @@ public sealed class YamlContentReader : IContentReader
         var folder = Path.GetFileName(directory);
         var file = $"{folder}/{FieldFileName}";
 
-        // Topics are read even when field.yaml is broken, so their own errors surface in the same run.
+        // Topics and articles are read even when field.yaml is broken, so their own errors surface in the same run.
         var topics = ReadTopics(directory, folder, errors);
+        var articles = ReadTheoryArticles(directory, folder, errors);
 
         var path = Path.Combine(directory, FieldFileName);
         if (!File.Exists(path))
@@ -152,6 +179,7 @@ public sealed class YamlContentReader : IContentReader
         return new FieldDefinition(file, map.Text("id"), map.Text("title"), levels, directions, topics)
         {
             TitleTranslations = map.Translations("title"),
+            TheoryArticles = articles,
         };
     }
 
@@ -210,6 +238,109 @@ public sealed class YamlContentReader : IContentReader
             .Select(path => ReadTopic(path, $"{folder}/{TopicsFolderName}/{Path.GetFileName(path)}", errors))
             .OfType<TopicDefinition>()
             .ToList();
+    }
+
+    private static List<TheoryArticleDefinition> ReadTheoryArticles(
+        string fieldDirectory, string folder, List<ContentError> errors)
+    {
+        var theoryDirectory = Path.Combine(fieldDirectory, TheoryFolderName);
+        if (!Directory.Exists(theoryDirectory))
+        {
+            return [];
+        }
+
+        return Directory.GetFiles(theoryDirectory)
+            .Where(path => !IsHidden(path) && Path.GetExtension(path) == TopicFileExtension)
+            .Order(StringComparer.Ordinal)
+            .Select(path => ReadTheoryArticle(path, $"{folder}/{TheoryFolderName}/{Path.GetFileName(path)}", errors))
+            .OfType<TheoryArticleDefinition>()
+            .ToList();
+    }
+
+    private static TheoryArticleDefinition? ReadTheoryArticle(string path, string file, List<ContentError> errors)
+    {
+        var fileStem = Path.GetFileNameWithoutExtension(path);
+        var yaml = new YamlFile(file, errors);
+        if (yaml.LoadRoot(path, fileStem) is not { } root)
+        {
+            return null;
+        }
+
+        var map = yaml.Map(root, fileStem);
+        map.RejectUnknownKeys(ArticleKeys);
+
+        // Read before the sections, so a bad value is reported in file order, above any section errors.
+        var order = map.Integer("order");
+        var isDraft = map.Flag("draft");
+        var draftLanguages = map.Languages("draft");
+
+        var articleId = map.Id;
+        var sections = map.List("sections")
+            .Select((node, index) => yaml.Item(
+                node, "sections", articleId, $"{articleId}#розділ №{index + 1}", idPrefix: $"{articleId}#"))
+            .OfType<MappingReader>()
+            .Select(section => ReadTheorySection(section, yaml))
+            .ToList();
+
+        // Null only when the key is absent, as for questions: "sources:" is an empty list the validator reports.
+        var sources = map.Has("sources") ? map.TextList("sources") : null;
+
+        return new TheoryArticleDefinition(
+            file,
+            map.Text("id"),
+            map.Text("topic"),
+            order,
+            map.Text("title"),
+            map.Text("summary"),
+            sections,
+            sources,
+            isDraft)
+        {
+            TitleTranslations = map.Translations("title"),
+            SummaryTranslations = map.Translations("summary"),
+            DraftLanguages = draftLanguages,
+        };
+    }
+
+    private static TheorySectionDefinition ReadTheorySection(MappingReader map, YamlFile yaml)
+    {
+        map.RejectUnknownKeys(SectionKeys);
+
+        var sectionId = map.Id;
+        var blocks = map.List("blocks")
+            .Select((node, index) => yaml.Item(node, "blocks", sectionId, $"{sectionId}, блок №{index + 1}"))
+            .OfType<MappingReader>()
+            .Select(ReadTheoryBlock)
+            .ToList();
+
+        return new TheorySectionDefinition(
+            map.OwnId,
+            map.Text("level"),
+            map.Text("title"),
+            blocks,
+            map.TextList("interview"))
+        {
+            TitleTranslations = map.Translations("title"),
+            InterviewTranslations = map.ListTranslations("interview"),
+        };
+    }
+
+    private static TheoryBlockDefinition ReadTheoryBlock(MappingReader map)
+    {
+        var type = map.Text("type");
+        map.RejectUnknownKeys(BlockKeysByType.GetValueOrDefault(type, AnyBlockKeys));
+
+        return new TheoryBlockDefinition(
+            type,
+            map.Text("text"),
+            map.Text("kind"),
+            map.Text("lang"),
+            map.Code("source"),
+            map.TextList("items"))
+        {
+            TextTranslations = map.Translations("text"),
+            ItemsTranslations = map.ListTranslations("items"),
+        };
     }
 
     private static TopicDefinition? ReadTopic(string path, string file, List<ContentError> errors)
@@ -382,14 +513,16 @@ public sealed class YamlContentReader : IContentReader
             return null;
         }
 
-        public MappingReader Map(YamlMappingNode node, string fallbackId) => new(node, fallbackId, this);
+        public MappingReader Map(YamlMappingNode node, string fallbackId, string idPrefix = "") =>
+            new(node, fallbackId, this, idPrefix);
 
         /// <summary>A list element that must be a mapping; null (already reported) when it is not.</summary>
-        public MappingReader? Item(YamlNode node, string listKey, string ownerId, string fallbackId)
+        /// <param name="idPrefix">Put before the element's own id in errors, such as "article#" for a section.</param>
+        public MappingReader? Item(YamlNode node, string listKey, string ownerId, string fallbackId, string idPrefix = "")
         {
             if (node is YamlMappingNode mapping)
             {
-                return Map(mapping, fallbackId);
+                return Map(mapping, fallbackId, idPrefix);
             }
 
             Report(ownerId, $"Елемент списку «{listKey}» у рядку {node.Start.Line} має бути набором пар «ключ: значення».");
@@ -422,13 +555,15 @@ public sealed class YamlContentReader : IContentReader
         private readonly YamlMappingNode _node;
         private readonly YamlFile _yaml;
         private readonly string _fallbackId;
+        private readonly string _idPrefix;
         private readonly Dictionary<string, YamlNode> _values = new(StringComparer.Ordinal);
 
-        public MappingReader(YamlMappingNode node, string fallbackId, YamlFile yaml)
+        public MappingReader(YamlMappingNode node, string fallbackId, YamlFile yaml, string idPrefix = "")
         {
             _node = node;
             _fallbackId = fallbackId;
             _yaml = yaml;
+            _idPrefix = idPrefix;
 
             foreach (var (key, value) in node.Children)
             {
@@ -439,11 +574,17 @@ public sealed class YamlContentReader : IContentReader
             }
         }
 
-        /// <summary>The entity's own id when it is readable, otherwise the positional hint from the caller.</summary>
+        /// <summary>
+        /// The entity's own id (after the caller's prefix) when it is readable, otherwise the positional hint
+        /// from the caller.
+        /// </summary>
         public string Id => _values.TryGetValue("id", out var node) && node is YamlScalarNode scalar
                             && !YamlFile.IsNull(scalar) && !string.IsNullOrWhiteSpace(scalar.Value)
-            ? scalar.Value.Trim()
+            ? _idPrefix + scalar.Value.Trim()
             : _fallbackId;
+
+        /// <summary>The "id" value itself, without the prefix used in errors.</summary>
+        public string OwnId => Text("id");
 
         public void RejectUnknownKeys(MappingKeys allowedKeys)
         {
@@ -479,6 +620,24 @@ public sealed class YamlContentReader : IContentReader
         /// <summary>Code keeps its leading indentation; only the trailing newline of a "|" block is dropped.</summary>
         public string Code(string key) => Scalar(key)?.TrimEnd() ?? string.Empty;
 
+        /// <summary>Null when the key is absent or is not an integer; the latter is reported.</summary>
+        public int? Integer(string key)
+        {
+            var value = Scalar(key);
+            if (value is null)
+            {
+                return null;
+            }
+
+            if (int.TryParse(value.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+            {
+                return number;
+            }
+
+            _yaml.Report(Id, $"Значення ключа «{key}» у рядку {_values[key].Start.Line} має бути цілим числом.");
+            return null;
+        }
+
         public bool Flag(string key)
         {
             var value = Scalar(key);
@@ -513,6 +672,26 @@ public sealed class YamlContentReader : IContentReader
         public IReadOnlySet<string> Languages(string key) => ContentLanguages.Translations
             .Where(language => Flag(ContentLanguages.TranslationKey(key, language)))
             .ToFrozenSet(StringComparer.Ordinal);
+
+        /// <summary>A list of texts, such as interview questions; an element that is not text is reported.</summary>
+        public IReadOnlyList<string> TextList(string key) => List(key)
+            .Select(node => _yaml.ItemText(node, key, Id))
+            .ToList();
+
+        /// <summary>
+        /// <c>key_L</c> lists per translation language that has the key. An empty list stays, so the validator
+        /// reports it instead of the translation silently vanishing.
+        /// </summary>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> ListTranslations(string key)
+        {
+            var lists = ContentLanguages.Translations
+                .Where(language => Has(ContentLanguages.TranslationKey(key, language)))
+                .ToDictionary(language => language, language => TextList(ContentLanguages.TranslationKey(key, language)));
+
+            return lists.Count == 0
+                ? TheoryBlockDefinition.NoLists
+                : lists.ToFrozenDictionary(StringComparer.Ordinal);
+        }
 
         public IReadOnlyList<YamlNode> List(string key)
         {

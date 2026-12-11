@@ -136,7 +136,7 @@ public class ValidateUnreadYamlTests
     private static (int Topics, int Questions, string Translations) TopicAndQuestionCount(string stdout)
     {
         var match = Regex.Match(stdout,
-            @"^it: .*тем (\d+), питань (\d+)(?:, з них у чернетках [1-9]\d*)?((?:, перекладів [a-z]+: [1-9]\d*)*)$", RegexOptions.Multiline);
+            @"^it: .*тем (\d+), питань (\d+)(?:, з них у чернетках [1-9]\d*)?((?:, перекладів [a-z]+: [1-9]\d*)*)(?:, статей теорії [1-9]\d*(?: \(чернеток [1-9]\d*\))?)?$", RegexOptions.Multiline);
         Assert.True(match.Success, stdout);
         return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), match.Groups[3].Value);
     }

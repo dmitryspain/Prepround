@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Prepround.Application.Content;
 
 /// <summary>
-/// Rules 1–8 and 10–13 of ADR 002 over content that has already been read. Collects every problem instead of stopping
+/// Rules 1–8 and 10–13 of ADR 002 and 14–20 of ADR 010 over content that has already been read. Collects every problem instead of stopping
 /// at the first one, so an author fixes a whole batch of questions in one pass. Never throws on bad content.
 /// Rule 9 (unknown keys) belongs to the reader: once YAML becomes this model, unknown keys are gone.
 /// </summary>
@@ -23,9 +23,13 @@ public sealed partial class ContentValidator
         // Question ids are unique across all fields (rule 2): id → file where it was seen first.
         var questionFiles = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        // Article ids are unique across all fields too (rule 14 of ADR 010).
+        var articleFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var field in fields)
         {
             ValidateField(field, questionFiles, errors);
+            ValidateTheory(field, articleFiles, errors);
         }
 
         return errors;

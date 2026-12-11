@@ -18,7 +18,7 @@ internal static partial class EnglishTranslation
 {
     public static void AddTo(string root)
     {
-        foreach (var path in Directory.GetFiles(root, "*.yaml", SearchOption.AllDirectories))
+        foreach (var path in Directory.GetFiles(root, "*.yaml", SearchOption.AllDirectories).Where(path => !IsTheory(path)))
         {
             File.WriteAllText(path, Translate(Strip(File.ReadAllText(path)), IsTopic(path)));
         }
@@ -32,13 +32,19 @@ internal static partial class EnglishTranslation
     /// </summary>
     public static void RemoveFrom(string path)
     {
-        var files = File.Exists(path) ? [path] : Directory.GetFiles(path, "*.yaml", SearchOption.AllDirectories);
+        var files = File.Exists(path)
+            ? [path]
+            : Directory.GetFiles(path, "*.yaml", SearchOption.AllDirectories).Where(file => !IsTheory(file)).ToArray();
         foreach (var file in files)
         {
             var stripped = Strip(File.ReadAllText(file));
             File.WriteAllText(file, IsTopic(file) ? HoldBackEnglish(stripped) : stripped);
         }
     }
+
+    // Theory articles (ADR 010) have translation keys of their own (summary_en, items_en, interview_en) and are not
+    // imported yet (PRP-087): both helpers leave them as they are, and the validator checks them as written.
+    private static bool IsTheory(string path) => Path.GetFileName(Path.GetDirectoryName(path)) == "theory";
 
     private static bool IsTopic(string path) => Path.GetFileName(Path.GetDirectoryName(path)) == "topics";
 

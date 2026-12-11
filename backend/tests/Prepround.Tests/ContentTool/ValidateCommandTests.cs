@@ -124,6 +124,10 @@ public partial class ValidateCommandTests
         var line = Assert.Single(run.StdoutLines, output => output.StartsWith("it: ", StringComparison.Ordinal));
         // PRP-025: complete question translations append ", перекладів <lang>: N" after the drafts, which translation
         // waves will bring into the real content; translated topic titles alone (PRP-030) never do.
+        // PRP-086: theory articles (ADR 010) append ", статей теорії N[ (чернеток M)]" at the very end.
+        var theory = TheorySuffix().Match(line);
+        Assert.Equal(RealTheoryArticleSuffix(), theory.Value);
+        line = line[..theory.Index];
         var summary = TranslationsSuffix().Replace(line, "");
         Assert.Matches(SummaryLine(), summary);
         // validate counts every complete translation, drafts included; the raw lines of the files say how many.
@@ -198,8 +202,12 @@ public partial class ValidateCommandTests
         var after = await RunAsync("validate", content.Root);
 
         Assert.True(after.ExitCode == SuccessExitCode, after.Output);
-        var summary = Assert.Single(before.StdoutLines);
-        Assert.Equal([$"{summary}, перекладів en: {RealQuestionCount()}"], after.StdoutLines);
+        // The theory suffix (PRP-086) closes both lines; the helper leaves articles as they are.
+        var beforeLine = Assert.Single(before.StdoutLines);
+        var theory = RealTheoryArticleSuffix();
+        Assert.EndsWith(theory, beforeLine);
+        var summary = beforeLine[..^theory.Length];
+        Assert.Equal([$"{summary}, перекладів en: {RealQuestionCount()}{theory}"], after.StdoutLines);
     }
 
     [Fact]
@@ -420,4 +428,18 @@ public partial class ValidateCommandTests
 
     [GeneratedRegex(@"(, перекладів [a-z]+: [1-9]\d*)+$")]
     private static partial Regex TranslationsSuffix();
+
+    [GeneratedRegex(@"(, статей теорії [1-9]\d*( \(чернеток [1-9]\d*\))?)?$")]
+    private static partial Regex TheorySuffix();
+
+    /// <summary>What validate appends for the real theory articles, counted from the files: "" when there are none.</summary>
+    private static string RealTheoryArticleSuffix()
+    {
+        var theory = Path.Combine(RealContentDirectory(), "it", "theory");
+        var articles = Directory.Exists(theory) ? Directory.GetFiles(theory, "*.yaml") : [];
+        var drafts = articles.Count(path => File.ReadLines(path).Contains("draft: true"));
+        return articles.Length == 0
+            ? ""
+            : $", статей теорії {articles.Length}" + (drafts > 0 ? $" (чернеток {drafts})" : "");
+    }
 }

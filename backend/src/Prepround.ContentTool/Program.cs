@@ -104,9 +104,16 @@ static int Validate(string directory)
             .Where(translated => translated.Count > 0)
             .Select(translated => $", перекладів {translated.Language}: {translated.Count}"));
 
+        // Only when the field has articles (ADR 010), so a field without theory prints as before.
+        var articleCount = field.TheoryArticles.Count;
+        var draftArticleCount = field.TheoryArticles.Count(article => article.IsDraft);
+        var theory = articleCount == 0
+            ? string.Empty
+            : $", статей теорії {articleCount}" + (draftArticleCount > 0 ? $" (чернеток {draftArticleCount})" : string.Empty);
+
         Console.WriteLine(
             $"{field.Id}: рівнів {field.Levels.Count}, напрямів {field.Directions.Count}, " +
-            $"стеків {stackCount}, тем {field.Topics.Count}, питань {questionCount}{drafts}{translations}");
+            $"стеків {stackCount}, тем {field.Topics.Count}, питань {questionCount}{drafts}{translations}{theory}");
     }
 
     return SuccessExitCode;
