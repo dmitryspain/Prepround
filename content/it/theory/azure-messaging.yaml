@@ -1,0 +1,229 @@
+id: azure-messaging
+topic: azure
+order: 2
+title: "Azure: Service Bus і Event Hubs"
+title_en: "Azure: Service Bus and Event Hubs"
+summary: "Чим черга Service Bus відрізняється від теми, як працюють блокування, dead-letter й фільтри, як уникнути дублікатів і зберегти порядок та чим Event Hubs відрізняється від черги."
+summary_en: "How a Service Bus queue differs from a topic, how locks, dead-lettering and filters work, how to avoid duplicates and keep order, and how Event Hubs differs from a queue."
+sections:
+  - id: sb-queue-topic
+    level: junior
+    title: "Service Bus: черга й тема"
+    title_en: "Service Bus: queue and topic"
+    blocks:
+      - type: paragraph
+        text: "`Service Bus` — керований брокер повідомлень. Його базові сутності — черги (`queue`) і теми з підписками (`topic` та `subscription`). Спільна ідея: відправник і одержувач не мусять працювати одночасно, бо повідомлення надійно зберігаються в брокері, а відправник не чекає на споживача."
+        text_en: "`Service Bus` is a managed message broker. Its basic entities are queues (`queue`) and topics with subscriptions (`topic` and `subscription`). The shared idea: the sender and the receiver need not be online together, since the broker keeps messages safely and the sender never waits for the consumer."
+      - type: paragraph
+        text: "Черга віддає кожне повідомлення рівно одному споживачеві й зазвичай зберігає порядок надходження (FIFO). Кілька воркерів можуть читати одну чергу одночасно: вони конкурують (`competing consumers`), і кожне повідомлення обробить лише один з них. Так навантаження розподіляється само, кожен воркер працює у своєму темпі."
+        text_en: "A queue hands each message to exactly one consumer and usually preserves arrival order (FIFO). Several workers can read one queue at once: they compete (`competing consumers`), and only one of them processes each message. The load spreads by itself, and each worker goes at its own pace."
+      - type: paragraph
+        text: "Тема відповідає іншій потребі, публікація-підписка. Відправник пише в тему так само, як у чергу, але читають споживачі не з теми, а зі своїх підписок. Кожна підписка отримує власну копію кожного повідомлення, а сама схожа на віртуальну чергу. Тож одну подію можуть незалежно обробити кілька систем: наприклад, виставлення рахунку, склад і сповіщення."
+        text_en: "A topic answers a different need, publish-subscribe. The sender writes to a topic the same way as to a queue, but consumers read not from the topic but from their own subscriptions. Each subscription receives its own copy of every message and itself resembles a virtual queue. So one event can be processed independently by several systems: for example billing, the warehouse and notifications."
+      - type: callout
+        kind: note
+        text: "Запам'ятайте відмінність одним реченням: у черзі повідомлення бере один споживач, у темі кожна підписка отримує свою копію. Одна підписка з кількома воркерами знову дає змагання за повідомлення всередині цієї підписки."
+        text_en: "Remember the difference in one sentence: in a queue one consumer takes the message, in a topic each subscription gets its own copy. One subscription with several workers again gives competition for messages within that subscription."
+    interview:
+      - "Чим тема з підписками відрізняється від черги в Service Bus?"
+      - "Що таке competing consumers і яку проблему вони розв'язують?"
+    interview_en:
+      - "How does a topic with subscriptions differ from a queue in Service Bus?"
+      - "What are competing consumers, and what problem do they solve?"
+  - id: sb-dlq
+    level: junior
+    title: "Dead-letter черга й ліміт доставок"
+    title_en: "Dead-letter queue and the delivery limit"
+    blocks:
+      - type: paragraph
+        text: "Не кожне повідомлення вдається обробити. Щоб воно не крутилося по колу вічно й не блокувало решту, Service Bus має dead-letter чергу (`DLQ`): підчергу, куди потрапляють повідомлення, які неможливо доставити чи обробити. Власну DLQ має кожна черга й кожна підписка. Її не створюють окремо й не можна видалити окремо від основної сутності."
+        text_en: "Not every message can be processed. So that it does not circle forever and block the rest, Service Bus has a dead-letter queue (`DLQ`): a sub-queue that receives messages that cannot be delivered or processed. Every queue and every subscription has its own DLQ. It is not created separately and cannot be deleted separately from the main entity."
+      - type: paragraph
+        text: "Головна причина потрапити туди — перевищення ліміту спроб доставки. За замовчуванням він дорівнює 10. Щоразу, коли повідомлення видали споживачеві, а той його явно повернув (`Abandon`) або не розрахував до спливу блокування, лічильник доставок зростає. Коли він перевищує ліміт, брокер не видаляє повідомлення, а кладе в DLQ цієї сутності з причиною `MaxDeliveryCountExceeded`. Вимкнути це не можна, можна лише поставити велике число."
+        text_en: "The main reason to land there is exceeding the delivery attempt limit. By default it is 10. Each time a message is handed to a consumer who then returns it explicitly (`Abandon`) or fails to settle it before the lock expires, the delivery counter grows. When it exceeds the limit, the broker does not delete the message but puts it into the DLQ of that entity with the reason `MaxDeliveryCountExceeded`. This cannot be disabled, only the number can be set high."
+      - type: paragraph
+        text: "Застосунок може й сам відправити повідомлення в DLQ, коли воно явно непридатне: зіпсований формат, помилка перевірки. Поруч можна вказати причину. З DLQ повідомлення читають майже як зі звичайної черги, розбирають і, якщо треба, надсилають повторно, але в самій DLQ не діє TTL, а повідомлення з DLQ не можна знову відправити в dead-letter."
+        text_en: "An application can also send a message to the DLQ itself when it is plainly unusable: a broken format, a validation failure. A reason can be given alongside. Messages are read from the DLQ almost like from an ordinary queue, examined and, if needed, sent again, but TTL is not observed in the DLQ, and a message from the DLQ itself cannot be dead-lettered again."
+      - type: callout
+        kind: warning
+        text: "DLQ не чистить себе сама: без моніторингу її розміру отруйні повідомлення тихо накопичуються, а помилку помічають, коли користувачі вже скаржаться. Лічильник DLQ — один із перших показників здоров'я черги."
+        text_en: "The DLQ does not clean itself: without monitoring its size, poison messages quietly pile up and the problem is noticed when users already complain. The DLQ count is one of the first health indicators of a queue."
+    interview:
+      - "Що станеться з повідомленням, яке споживач раз у раз повертає через Abandon?"
+      - "Яке типове значення ліміту доставок у Service Bus і що буде після його перевищення?"
+      - "Скільки DLQ у Service Bus: одна на простір імен чи по одній на сутність?"
+    interview_en:
+      - "What happens to a message that a consumer keeps returning through Abandon?"
+      - "What is the default delivery limit in Service Bus, and what happens after it is exceeded?"
+      - "How many DLQs does Service Bus have: one per namespace or one per entity?"
+  - id: sb-peeklock
+    level: middle
+    title: "PeekLock: блокування, поновлення й повторна доставка"
+    title_en: "PeekLock: locks, renewal and redelivery"
+    blocks:
+      - type: paragraph
+        text: "Споживач Service Bus має два режими отримання. `ReceiveAndDelete` вважає повідомлення оброблене в момент, коли брокер поклав його на дріт: якщо передача чи обробка зірвалась, повідомлення втрачене. `PeekLock` надійніший: брокер лише блокує повідомлення від інших споживачів, а той, хто його взяв, після обробки розраховує його (`Complete`), повертає (`Abandon`), відкладає або відправляє в dead-letter."
+        text_en: "A Service Bus consumer has two receive modes. `ReceiveAndDelete` treats the message as handled the moment the broker puts it on the wire: if the transfer or processing fails, the message is lost. `PeekLock` is safer: the broker only locks the message away from other consumers, and whoever took it settles it after processing: completes it (`Complete`), returns it (`Abandon`), defers it or sends it to the dead-letter queue."
+      - type: paragraph
+        text: "Блокування тимчасове. Типова тривалість — 1 хвилина, максимум — 5 хвилин, тож довшу обробку страхують поновленням блокування: викликом на приймачі або автоматичним поновленням на заданий час. Занадто довге блокування теж має ціну: якщо споживач упаде, повідомлення знову стане доступним лише після спливу блокування."
+        text_en: "The lock is temporary. The default duration is 1 minute and the maximum is 5 minutes, so longer processing is protected by renewing the lock: with a call on the receiver or with automatic renewal for a given time. A lock that is too long has a price too: if the consumer crashes, other consumers can see the message again only once that lock runs out."
+      - type: paragraph
+        text: "Якщо споживач узяв повідомлення, але не викликав ні `Complete`, ні `Abandon`, і блокування сплило, повідомлення не зникає. Воно повертається на початок черги, його доставляють знову, а лічильник доставок зростає. Так само закінчується закриття приймача чи з'єднання до розрахунку: розрахунок до сервісу не дійшов, блокування спливе, повідомлення піде повторно. Багаторазові повтори рано чи пізно відправляють його в DLQ."
+        text_en: "If the consumer took a message but called neither `Complete` nor `Abandon` and the lock expired, the message does not disappear. It returns to the front of the queue, is delivered again and the delivery counter increases. Closing the receiver or connection before settlement ends the same way: the settlement never reached the service, the lock will expire, the message will be redelivered. Repeated retries sooner or later send it to the DLQ."
+      - type: paragraph
+        text: "Звідси два практичні висновки. Обробка в режимі `PeekLock` має бути ідемпотентною: повідомлення може прийти двічі, наприклад коли `Complete` не дійшов через мережу. Розраховувати повідомлення слід, доки приймач і з'єднання відкриті. А тривалість блокування вибирають вищою за нормальний час обробки, щоб не поновлювати його без потреби."
+        text_en: "Two practical conclusions follow. Processing in `PeekLock` mode must be idempotent: a message can arrive twice, for example when `Complete` did not get through because of the network. A message should be settled while the receiver and connection are still open. And the lock duration is chosen above the normal processing time so as not to renew it needlessly."
+    interview:
+      - "Чим `PeekLock` відрізняється від `ReceiveAndDelete` і що кожен ризикує?"
+      - "Що станеться з повідомленням, якщо блокування сплило до розрахунку?"
+      - "Чому обробник у режимі `PeekLock` має бути ідемпотентним?"
+    interview_en:
+      - "How does `PeekLock` differ from `ReceiveAndDelete`, and what does each risk?"
+      - "What happens to a message if the lock expires before settlement?"
+      - "Why must a handler in `PeekLock` mode be idempotent?"
+  - id: sb-filters
+    level: middle
+    title: "Правила й фільтри підписок"
+    title_en: "Subscription rules and filters"
+    blocks:
+      - type: paragraph
+        text: "Підписка не мусить отримувати все, що надходить у тему. Вона вказує, що їй потрібно, через одне чи кілька іменованих правил (`rule`). Правило складається з фільтра і, за бажанням, дії, що змінює повідомлення, яке потрапляє в підписку."
+        text_en: "A subscription does not have to receive everything that enters the topic. It states what it needs through one or several named rules (`rule`). A rule consists of a filter and, optionally, an action that changes the message arriving in the subscription."
+      - type: paragraph
+        text: "Фільтрів є три види. SQL-фільтр — SQL-подібний вираз над властивостями повідомлення, де системні властивості мають префікс, а користувацькі зручно писати як `user.color`. Булевий фільтр (`true` чи `false`) пропускає все або нічого. Correlation-фільтр порівнює задані властивості на рівність."
+        text_en: "There are three kinds of filters. A SQL filter is a SQL-like expression over message properties, where system properties carry a prefix and user ones are conveniently written as `user.color`. A boolean filter (`true` or `false`) lets everything or nothing through. A correlation filter compares the given properties for equality."
+      - type: paragraph
+        text: "Пастка, на яку падають найчастіше: щойно створена підписка вже має правило за замовчуванням із true-фільтром, що пропускає все. Якщо додати власне правило `Region = 'EU'`, не видаливши типового, підписка й далі отримуватиме всі повідомлення. Адже вибирається те, що підійшло під будь-яке правило. Щоб фільтрувати лише за своєю умовою, типове правило видаляють або замінюють."
+        text_en: "The trap people fall into most often: a freshly created subscription already has a default rule with a true filter that lets everything in. If you add your own rule `Region = 'EU'` without removing the default, the subscription keeps receiving all messages. After all, whatever matches any rule is selected. To filter only by your own condition, the default rule is deleted or replaced."
+      - type: callout
+        kind: warning
+        text: "Правила без дії зливаються: якщо повідомлення підходить під кілька таких правил, підписка отримає одну копію. А кожне правило з дією дає окрему копію, змінену цією дією. Наприклад, для підписки з чотирма правилами (одне з дією й три без дії) повідомлення, що підходить під усі, дасть дві копії: одну від правила з дією й одну спільну від решти трьох."
+        text_en: "Rules without an action merge: if a message matches several of them, the subscription gets one copy. Each rule with an action gives a separate copy changed by that action. For example, for a subscription with four rules (one with an action and three without) a message that matches all of them produces two copies: one from the rule with the action and one merged copy for the other three."
+    interview:
+      - "Які бувають фільтри підписок у Service Bus?"
+      - "До підписки додали правило `Region = 'EU'`, але типове правило залишили. Які повідомлення вона отримає?"
+      - "Скільки копій отримає підписка, якщо повідомлення підходить під кілька правил?"
+    interview_en:
+      - "What kinds of subscription filters exist in Service Bus?"
+      - "A rule `Region = 'EU'` was added to a subscription but the default rule was left. Which messages will it receive?"
+      - "How many copies does a subscription get if a message matches several rules?"
+  - id: sb-duplicates
+    level: senior
+    title: "Дублікати: duplicate detection і MessageId"
+    title_en: "Duplicates: duplicate detection and MessageId"
+    blocks:
+      - type: paragraph
+        text: "Відправник отримав тайм-аут і не знає, чи повідомлення прийнято: можливо, воно вже збережене, а підтвердження загубилося. Повторна відправка тоді створить дубль. Схожа ситуація виникає, коли застосунок упав одразу після відправки й після перезапуску хибно вважає, що відправки не було. Тому вмикають `duplicate detection` на черзі чи темі."
+        text_en: "The sender got a timeout and does not know whether the message was accepted: it may already be stored while the acknowledgment was lost. A resend would then create a duplicate. A similar situation arises when the application crashed right after sending and after a restart wrongly believes the send did not happen. So `duplicate detection` is enabled on the queue or topic."
+      - type: paragraph
+        text: "Брокер запам'ятовує `MessageId` усіх відправлених повідомлень за певне вікно часу. Якщо надходить повідомлення з уже баченим `MessageId`, відправка повідомляє про успіх, але нове повідомлення одразу відкидається. Інші частини повідомлення не порівнюються, лише `MessageId`. Типове вікно — 10 хвилин, його можна задати від 20 секунд до 7 днів. Рівень Basic дедуплікації не підтримує."
+        text_en: "The broker remembers the `MessageId` of all messages sent within a time window. If a message arrives with an already seen `MessageId`, the send reports success, but the new message is dropped at once. No other parts of the message are compared, only the `MessageId`. The default window is 10 minutes and can be set from 20 seconds to 7 days. The Basic tier does not support deduplication."
+      - type: code
+        lang: csharp
+        source: |
+          // MessageId derived from the business context, so a retry repeats it exactly
+          var message = new ServiceBusMessage(payload) { MessageId = $"{invoiceId}:reminder" };
+          await sender.SendMessageAsync(message);   // safe to repeat after a timeout
+      - type: paragraph
+        text: "Ідентифікатор має контролювати застосунок і вміти відтворити його після збою. Тому його прив'язують до бізнес-контексту: ключ бізнес-сутності плюс тип події, наприклад номер рахунку й слово `reminder`. Свіжий GUID при кожній спробі зламав би весь задум, бо повтор перестав би бути схожим на дублікат. Є й ціна: що більше вікно, то більше ідентифікаторів треба порівнювати, і це впливає на пропускну здатність, тож для навантажених сутностей вікно роблять якомога меншим."
+        text_en: "The identifier must be controlled by the application, and the application must be able to reproduce it after a failure. So it is tied to the business context: the key of the business entity plus the event type, for example an invoice number and the word `reminder`. A fresh GUID on each attempt would defeat the whole idea, because the retry would no longer look like a duplicate. There is also a cost: the larger the window, the more identifiers must be compared, which affects throughput, so for busy entities the window is kept as small as possible."
+      - type: callout
+        kind: note
+        text: "Дедуплікація на брокері не замінює ідемпотентного споживача: вона діє лише в межах вікна й лише на стороні відправки. Повторна доставка при `PeekLock` — окремий механізм, і з ним справляється обробник."
+        text_en: "Deduplication on the broker does not replace an idempotent consumer: it works only within the window and only on the send side. Redelivery under `PeekLock` is a separate mechanism, and the handler deals with it."
+    interview:
+      - "Відправник отримав тайм-аут на відправці. Як повторити відправку, не створивши дубль?"
+      - "Чому `MessageId` має бути прив'язаний до бізнес-контексту, а не випадковим GUID?"
+      - "Чи замінює duplicate detection ідемпотентного споживача?"
+    interview_en:
+      - "The sender got a timeout on send. How do you retry without creating a duplicate?"
+      - "Why should `MessageId` be tied to the business context rather than a random GUID?"
+      - "Does duplicate detection replace an idempotent consumer?"
+  - id: sb-sessions
+    level: senior
+    title: "Сесії: порядок і паралелізм"
+    title_en: "Sessions: order and parallelism"
+    blocks:
+      - type: paragraph
+        text: "Звичайна черга з кількома конкурентними споживачами порядок обробки не гарантує: два повідомлення одного замовлення можуть потрапити різним воркерам, і другий обробить раніше. Коли порядок потрібен лише в межах однієї групи (одного замовлення, одного клієнта), а між групами можна обробляти паралельно, застосовують сесії (`sessions`)."
+        text_en: "An ordinary queue with several competing consumers does not guarantee processing order: two messages of one order may reach different workers, and the second may be handled first. When order is needed only within one group (one order, one customer) and different groups can be processed in parallel, sessions (`sessions`) are used."
+      - type: paragraph
+        text: "Відправник вказує `SessionId`, наприклад номер замовлення. Споживач, що прийняв сесію, тримає ексклюзивне блокування на всі повідомлення з цим `SessionId`, і ніхто інший ту сесію не читає. Повідомлення сесії приходять по порядку. Тим часом інші споживачі приймають інші сесії, тож перемішаний потік у черзі розкладається на впорядковані підпотоки, які обробляють паралельно, у тому числі на різних машинах."
+        text_en: "The sender specifies a `SessionId`, for example the order number. The consumer that accepted a session has an exclusive lock covering every message that carries that `SessionId`, and nobody else reads that session. The session's messages arrive in order. Meanwhile other consumers accept other sessions, so the interleaved stream in the queue is split into ordered sub-streams that are processed in parallel, including on different machines."
+      - type: code
+        lang: csharp
+        source: |
+          // All events of one order share a session, so they are processed in order
+          var message = new ServiceBusMessage(payload) { SessionId = orderId };
+          await sender.SendMessageAsync(message);
+      - type: paragraph
+        text: "Сесійне блокування краще уявляти як монопольне володіння ресурсом: його тримають, поки триває обробка сесії, і віддають, щойно закривають приймач. Є й несподіванка: якщо термін життя (TTL) спливає навіть в одного повідомлення сесії, брокер відкидає або переносить у dead-letter усі повідомлення цієї сесії, залежно від налаштування сутності. Тож TTL для таких черг вибирають із запасом."
+        text_en: "Think of the session lock as sole ownership of a resource: it is held while the session is being processed and handed back once the receiver is closed. There is also a surprise: if the time-to-live (TTL) of even one message in a session expires, the broker drops or dead-letters all messages of that session, depending on the entity's setting. So TTL for such queues is chosen with headroom."
+      - type: callout
+        kind: warning
+        text: "Сесії дають порядок лише в межах одного `SessionId`. Між сесіями порядку немає, і ширша паралельність потребує більше різних ключів. Якщо вся робота йде в один `SessionId`, виходить послідовна обробка одним споживачем."
+        text_en: "Sessions give order only within one `SessionId`. There is no order between sessions, and wider parallelism needs more distinct keys. If all work goes into one `SessionId`, the result is sequential processing by one consumer."
+    interview:
+      - "Як зберегти порядок обробки подій одного замовлення, але обробляти різні замовлення паралельно?"
+      - "Що означає, що споживач тримає блокування сесії?"
+      - "Що станеться з повідомленнями сесії, якщо одне з них протермінується?"
+    interview_en:
+      - "How do you keep the events of one order in sequence but process different orders in parallel?"
+      - "What does it mean that a consumer holds a session lock?"
+      - "What happens to a session's messages if one of them expires?"
+  - id: eventhubs-log
+    level: senior
+    title: "Event Hubs: журнал, а не черга"
+    title_en: "Event Hubs: a log, not a queue"
+    blocks:
+      - type: paragraph
+        text: "`Event Hubs` призначений для потоків подій великого обсягу: телеметрії, журналів, кліків. Це не черга з видаленням після обробки, а партиційований журнал. Подія дописується в кінець своєї партиції й там лишається. Читання її не прибирає: споживач лише запам'ятовує, до якої позиції (`offset`) дійшов. Збереження цієї позиції, `checkpoint`, у протоколі AMQP є справою самого споживача, а сервіс лише видає зміщення."
+        text_en: "`Event Hubs` is meant for high-volume event streams: telemetry, logs, clicks. It is not a queue that deletes after processing but a partitioned log. An event is appended to the end of its partition and stays there. Reading does not remove it: the consumer only remembers which position (`offset`) it reached. Storing that position, the `checkpoint`, is in the AMQP protocol the consumer's own job, while the service only provides offsets."
+      - type: paragraph
+        text: "Через це з'являються групи споживачів (`consumer groups`). Група — незалежне представлення потоку: кілька груп читають той самий потік одночасно, кожна зі своєю позицією. Аналітика, архівація й сповіщення можуть мати по групі й не заважати одне одному. Якщо споживач відключився, він відновлює читання з останнього контрольного пункту."
+        text_en: "This is where consumer groups (`consumer groups`) come from. A group is an independent view of the stream: several groups read the same stream simultaneously, each with its own position. Analytics, archiving and alerting can each have a group and not disturb one another. If a consumer disconnects, it resumes reading from the last checkpoint."
+      - type: paragraph
+        text: "Подію зазвичай прибирає політика зберігання за часом: після спливу періоду вона зникає (окремий режим log compaction замість цього лишає лише останню подію для кожного ключа). Явно видалити конкретну подію не можна, а факт її прочитання нічого не змінює. Тому Event Hubs не годиться там, де потрібне видалення після успіху, повторна доставка з лічильником чи dead-letter: для таких задач беруть Service Bus."
+        text_en: "An event is normally removed by the time-based retention policy: it disappears once the period passes (the separate log compaction mode instead keeps only the latest event per key). A specific event cannot be deleted explicitly, and the fact that it was read changes nothing. So Event Hubs is not suitable where deletion after success, redelivery with a counter or a dead-letter queue is needed: for such tasks Service Bus is used."
+    interview:
+      - "Чим Event Hubs відрізняється від черги Service Bus?"
+      - "Що таке consumer group і навіщо кілька груп?"
+      - "Коли зникає подія з Event Hubs і чи можна її видалити явно?"
+    interview_en:
+      - "How does Event Hubs differ from a Service Bus queue?"
+      - "What is a consumer group, and why have several?"
+      - "When does an event disappear from Event Hubs, and can it be deleted explicitly?"
+  - id: eventhubs-partitions
+    level: senior
+    title: "Event Hubs: партиції, ключ і паралелізм"
+    title_en: "Event Hubs: partitions, key and parallelism"
+    blocks:
+      - type: paragraph
+        text: "Партиція — упорядкована послідовність подій, схожа на журнал фіксацій. Саме вона дає паралелізм: кілька партицій означають кілька паралельних журналів, і пропускна здатність множиться. Порядок гарантовано лише всередині партиції, а між партиціями його немає. Подія без ключа потрапляє в партицію за круговим розподілом, і порядок між подіями тоді не зберігається."
+        text_en: "A partition is an ordered sequence of events, like a commit log. It is what provides parallelism: several partitions mean several parallel logs, and throughput multiplies. Order is guaranteed only inside a partition, not between partitions. An event without a key lands in a partition by round-robin, and order between events is then not preserved."
+      - type: paragraph
+        text: "Щоб пов'язані події лишалися разом і по порядку, відправник вказує ключ розподілу (`partition key`). Його пропускають через статичну хеш-функцію, тож однаковий ключ завжди веде в ту саму партицію. Ключем зручно робити ідентифікатор пристрою чи користувача. Відправник знає лише ключ, а не номер партиції, і це відв'язує його від кількості партицій."
+        text_en: "To keep related events together and in order, the sender specifies a partition key (`partition key`). It is run through a static hash function, so the same key always leads to the same partition. A device or user identifier is a convenient key. The sender knows only the key, not the partition number, which decouples it from the number of partitions."
+      - type: paragraph
+        text: "Кількість партицій задають під час створення, і вона обмежує паралелізм споживання: у межах групи споживачів кожну партицію читає один споживач, тож максимум паралельних читачів дорівнює кількості партицій, а зайві екземпляри простоюють. На рівнях нижче за Premium і Dedicated число партицій не змінюють після створення, а на цих двох його можна лише збільшити. Збільшення змінює відображення ключів на партиції, тому для сценаріїв, де порядок важливий, цього варто уникати."
+        text_en: "The number of partitions is set at creation and limits consumption parallelism: within a consumer group each partition is read by one consumer, so the maximum number of parallel readers equals the number of partitions, and extra instances sit idle. On tiers below Premium and Dedicated the partition count cannot be changed after creation, and on those two it can only be increased. An increase changes the mapping of keys to partitions, so in scenarios where order matters it should be avoided."
+      - type: callout
+        kind: note
+        text: "Кількість партицій — компроміс. Максимум здається безпечним вибором, але виграє лише потік, який справді розкладається на незалежні підпотоки. Коли потрібен строгий порядок усіх подій загалом, зайві партиції нічого не дадуть, а лише ускладнять обробку. Ціна від числа партицій не залежить, вона залежить від одиниць потужності."
+        text_en: "The partition count is a trade-off. The maximum looks like a safe pick, but only a stream that really splits into independent sub-streams benefits from it. When strict order over all events is required, extra partitions add nothing but complexity on the processing side. The price does not depend on the partition count, it depends on capacity units."
+    interview:
+      - "Що гарантує порядок подій в Event Hubs і як зберегти порядок подій одного пристрою?"
+      - "Від чого залежить максимум паралельних споживачів у групі?"
+      - "Чи можна змінити кількість партицій після створення?"
+    interview_en:
+      - "What guarantees event order in Event Hubs, and how do you keep the events of one device in order?"
+      - "What does the maximum number of parallel consumers in a group depend on?"
+      - "Can the partition count be changed after creation?"
+sources:
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-queues-topics-subscriptions
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-transfers-locks-settlement
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/topic-filters
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/duplicate-detection
+  - https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-sessions
+  - https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-features

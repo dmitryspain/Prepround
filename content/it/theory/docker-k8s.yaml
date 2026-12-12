@@ -1,0 +1,302 @@
+id: docker-k8s
+topic: docker-k8s
+order: 1
+title: Docker і Kubernetes
+title_en: Docker and Kubernetes
+summary: Як влаштовані образи, контейнери й Compose, з яких об'єктів складається застосунок у Kubernetes, чим відрізняються probes і ресурси та що відбувається під час оновлення й зупинки Pod-а.
+summary_en: How images, containers and Compose work, which objects make up an application in Kubernetes, how probes and resources differ, and what happens when a Pod is updated or stopped.
+sections:
+  - id: docker-basics
+    level: junior
+    title: Образ, контейнер і дані
+    title_en: Image, container and data
+    blocks:
+      - type: paragraph
+        text: "Образ (image) — це незмінний шаблон: набір шарів із файлами й метаданими запуску. Контейнер — запущений екземпляр образу, тобто ізольований процес зі своєю файловою системою. З одного образу можна підняти скільки завгодно контейнерів, і всі стартують з однакового вмісту."
+        text_en: "An image is an immutable template: a stack of layers with files and startup metadata. A container is a running instance of an image, that is, an isolated process with its own filesystem. Any number of containers can be started from one image, and all of them begin with identical contents."
+      - type: paragraph
+        text: "Шари образу доступні лише для читання. Усе, що контейнер пише під час роботи, потрапляє в тонкий шар для запису, який лежить зверху й належить саме цьому контейнеру. Образ при цьому не змінюється, а коли контейнер видаляють (`docker rm`), його шар для запису зникає разом з ним."
+        text_en: "The image layers are read-only. Everything a container writes while running lands in a thin writable layer on top, which belongs to that one container. The image stays unchanged, and when the container is removed (`docker rm`), its writable layer disappears with it."
+      - type: paragraph
+        text: "Дані, які мають пережити контейнер, кладуть у том (volume) або підключають каталог хоста через bind mount. Такі дані існують незалежно від життєвого циклу контейнера."
+        text_en: "Data that must outlive the container goes into a volume or is attached from the host as a bind mount. Such data exists independently of the container lifecycle."
+      - type: code
+        lang: dockerfile
+        source: |
+          FROM nginx:stable
+          COPY site/ /usr/share/nginx/html
+          EXPOSE 8080
+      - type: paragraph
+        text: "`EXPOSE` у Dockerfile — лише документація: вона каже, на якому порту очікується застосунок, але нічого не відкриває на хості. Щоб порт став доступним ззовні, його публікують під час запуску: `-p 8080:8080` зв'язує вказані порти, а `-P` публікує всі оголошені порти на випадкових вищих портах хоста."
+        text_en: "`EXPOSE` in a Dockerfile is only documentation: it says which port the application is expected to use but opens nothing on the host. To make the port reachable from outside, it is published at run time: `-p 8080:8080` maps the given ports, while `-P` publishes all declared ports on random high host ports."
+      - type: callout
+        kind: warning
+        text: "Запис у файлову систему контейнера без тома — типова причина «зникли дані після перезапуску». Базу даних чи завантажені файли тримають у томі, а не в шарі контейнера."
+        text_en: "Writing to the container filesystem without a volume is a typical cause of «the data vanished after a restart». A database or uploaded files belong in a volume, not in the container layer."
+    interview:
+      - Чим образ відрізняється від контейнера?
+      - Що станеться з файлами, записаними в контейнері, після його видалення?
+      - Що робить `EXPOSE` і як насправді опублікувати порт?
+    interview_en:
+      - How does an image differ from a container?
+      - What happens to files written inside a container after it is removed?
+      - What does `EXPOSE` do and how do you actually publish a port?
+  - id: compose-networking
+    level: junior
+    title: Compose і мережа між сервісами
+    title_en: Compose and the network between services
+    blocks:
+      - type: paragraph
+        text: "Docker Compose описує кілька контейнерів одним файлом: сервіси, образи, порти, томи. Для проєкту він створює одну спільну мережу, і кожен сервіс у ній отримує DNS-ім'я, що збігається з його назвою у файлі. Тому застосунок звертається до бази за адресою `db:5432`, а не за IP-адресою."
+        text_en: "Docker Compose describes several containers in one file: services, images, ports, volumes. For the project it creates one shared network, and each service in it gets a DNS name equal to its name in the file. So an application reaches the database at `db:5432`, not by an IP address."
+      - type: code
+        lang: yaml
+        source: |
+          services:
+            api:
+              image: my-api:1.0
+              environment:
+                ConnectionStrings__Main: "Host=db;Port=5432"
+            db:
+              image: postgres:18
+      - type: paragraph
+        text: "IP-адреси контейнерів призначаються динамічно й змінюються після перестворення, тож покладатися на них не можна, а ім'я сервісу лишається стабільним. `localhost` усередині контейнера `api` вказує на сам `api`, а бази там немає."
+        text_en: "Container IP addresses are assigned dynamically and change after a container is recreated, so they cannot be relied on, while the service name stays stable. `localhost` inside the `api` container points to `api` itself, and there is no database there."
+      - type: paragraph
+        text: "Порт 5432 тут — порт контейнера. Для зв'язку між сервісами використовують саме його, а порт хоста з `ports` потрібен лише для доступу ззовні мережі, наприклад з хоста."
+        text_en: "Port 5432 here is the container port. Services talk to each other through it, while the host port from `ports` is needed only for access from outside the network, for example from the host."
+    interview:
+      - Як один сервіс у Compose звертається до іншого?
+      - Чому `localhost` усередині контейнера не веде до сусіднього сервісу?
+      - Коли для зв'язку між сервісами потрібна публікація `ports`?
+    interview_en:
+      - How does one service in Compose reach another?
+      - Why does `localhost` inside a container not lead to a neighboring service?
+      - When is publishing `ports` needed for communication between services?
+  - id: k8s-objects
+    level: junior
+    title: Pod, Deployment, Service і конфігурація
+    title_en: Pod, Deployment, Service and configuration
+    blocks:
+      - type: paragraph
+        text: "Pod — найменша одиниця розгортання в Kubernetes: один чи кілька тісно пов'язаних контейнерів, які діляють мережу (одну IP-адресу) і за потреби томи. Сервер кластера, на якому працюють Pod-и, називається вузлом (node). Pod-и ефемерні: їх створюють і знищують, тож окремий Pod не варто вважати довговічним."
+        text_en: "A Pod is the smallest deployable unit in Kubernetes: one or more tightly coupled containers that share the network (one IP address) and, if needed, volumes. A cluster server that runs Pods is called a node. Pods are ephemeral: they are created and destroyed, so an individual Pod should not be treated as durable."
+      - type: paragraph
+        text: "Напряму Pod-и майже не створюють. Deployment описує бажаний стан («три репліки цього образу») і керує ReplicaSet, а той постійно зводить фактичну кількість Pod-ів до заданої. Якщо Pod зникає разом із несправним вузлом, ReplicaSet створює новий: з новим іменем і новою IP-адресою."
+        text_en: "Pods are rarely created directly. A Deployment describes the desired state («three replicas of this image») and manages a ReplicaSet, which keeps reconciling the actual number of Pods to the declared one. If a Pod disappears along with a failed node, the ReplicaSet creates a new one: with a new name and a new IP address."
+      - type: paragraph
+        text: "Оскільки IP-адреси Pod-ів змінюються, клієнти звертаються до Service. Service типу `ClusterIP` дає набору Pod-ів стабільну віртуальну адресу та DNS-ім'я, а Pod-и до набору вибираються за мітками (`selector`). Service сам Pod-ів не створює й не масштабує: він лише маршрутизує трафік."
+        text_en: "Since Pod IP addresses change, clients talk to a Service. A `ClusterIP` Service gives a set of Pods a stable virtual address and a DNS name, and the Pods are picked into the set by labels (`selector`). A Service neither creates nor scales Pods: it only routes traffic."
+      - type: paragraph
+        text: "Конфігурацію виносять з образу. ConfigMap — для звичайної конфігурації, Secret — для конфіденційних даних. Pod отримує їх як змінні середовища або як файли в змонтованому томі. Поля `data` у Secret записують у base64, а `stringData` приймає звичайний текст."
+        text_en: "Configuration is moved out of the image. A ConfigMap is for ordinary configuration, and a Secret is for confidential data. A Pod receives them as environment variables or as files in a mounted volume. The `data` field of a Secret is written in base64, while `stringData` accepts plain text."
+      - type: callout
+        kind: warning
+        text: "Secret за замовчуванням зберігається в etcd без шифрування, а base64 — лише кодування, не захист. Шифрування at rest і RBAC із мінімальними правами вмикають окремо."
+        text_en: "A Secret is stored in etcd unencrypted by default, and base64 is only an encoding, not protection. Encryption at rest and least-privilege RBAC are enabled separately."
+    interview:
+      - Що таке Pod і чим він відрізняється від контейнера й вузла?
+      - Що робить Kubernetes, коли Pod із Deployment зникає разом із вузлом?
+      - Яку задачу розв'язує Service типу ClusterIP?
+      - Чим Secret відрізняється від ConfigMap і чи він зашифрований?
+    interview_en:
+      - What is a Pod and how does it differ from a container and a node?
+      - What does Kubernetes do when a Pod from a Deployment disappears together with its node?
+      - What problem does a ClusterIP Service solve?
+      - How does a Secret differ from a ConfigMap, and is it encrypted?
+  - id: dockerfile-build
+    level: middle
+    title: "Dockerfile: кеш, багатоетапна збірка, ENTRYPOINT і CMD"
+    title_en: "Dockerfile: cache, multi-stage builds, ENTRYPOINT and CMD"
+    blocks:
+      - type: paragraph
+        text: "Кожна інструкція створює шар, і збірка перевикористовує кеш, доки вхідні дані інструкції не змінилися. Щойно змінилася одна інструкція, усі наступні перебудовуються. Тому дорогі й рідко змінні кроки ставлять на початок, а те, що змінюється часто, наприкінці."
+        text_en: "Each instruction creates a layer, and the build reuses the cache as long as the instruction's inputs have not changed. Once one instruction changes, all later ones are rebuilt. So expensive and rarely changing steps go first, and what changes often goes last."
+      - type: code
+        lang: dockerfile
+        source: |
+          FROM node:24-slim
+          WORKDIR /app
+          # dependency manifests change rarely: this layer stays cached
+          COPY package*.json ./
+          RUN npm ci
+          # source code changes often: only layers from here are rebuilt
+          COPY . .
+          CMD ["node", "server.js"]
+      - type: paragraph
+        text: "Якщо поставити `COPY . .` перед `npm ci`, то кожна правка будь-якого файлу скидає кеш копіювання, а разом із ним і встановлення залежностей. Якщо ж спершу скопіювати лише маніфести залежностей, шар з `npm ci` лишається в кеші, поки ці файли не змінилися."
+        text_en: "If `COPY . .` comes before `npm ci`, every edit of any file invalidates the copy cache and with it the dependency installation. If only the dependency manifests are copied first, the `npm ci` layer stays cached as long as those files are unchanged."
+      - type: paragraph
+        text: "Багатоетапна збірка (multi-stage) розділяє збірку й запуск. Кожен `FROM` починає новий етап із чистою файловою системою, а потрібні файли переносять інструкцією `COPY --from=<етап>`. У підсумковий образ потрапляє лише останній етап (або той, що вказано в `docker build --target`), тож SDK й проміжні файли лишаються осторонь, а образ менший за суму етапів."
+        text_en: "A multi-stage build separates building from running. Each `FROM` starts a new stage with a clean filesystem, and the needed files are carried over with `COPY --from=<stage>`. Only the last stage (or the one given in `docker build --target`) ends up in the final image, so the SDK and intermediate files stay out and the image is smaller than the sum of the stages."
+      - type: paragraph
+        text: "`ENTRYPOINT` задає команду, яку виконує контейнер, а `CMD` — аргументи за замовчуванням. Для `ENTRYPOINT [\"ping\"]` і `CMD [\"-c\", \"1\", \"localhost\"]` запуск `docker run probe example.com` повністю замінить `CMD`, і виконається `ping example.com`. Для зручного поєднання обидві інструкції пишуть у форматі масиву (exec form)."
+        text_en: "`ENTRYPOINT` sets the command the container runs, and `CMD` sets default arguments. With `ENTRYPOINT [\"ping\"]` and `CMD [\"-c\", \"1\", \"localhost\"]`, running `docker run probe example.com` fully replaces `CMD`, and `ping example.com` is executed. For this combination to work well, both instructions are written as arrays (exec form)."
+      - type: callout
+        kind: warning
+        text: "Файл, доданий одним шаром і видалений наступним `RUN rm`, лишається в образі: шари незмінні, а видалення лише ховає файл. Значення з `ARG` і `ENV` теж зберігаються в готовому образі, тому секрет у них передавати не можна. Для секрету на час збірки існує `RUN --mount=type=secret`: він тимчасово доступний лише на час цієї інструкції."
+        text_en: "A file added in one layer and deleted by a later `RUN rm` remains in the image: layers are immutable, and deletion only hides the file. Values from `ARG` and `ENV` are also kept in the finished image, so a secret must not be passed through them. For a build-time secret there is `RUN --mount=type=secret`: it is available only temporarily, for the duration of that instruction."
+    interview:
+      - Чому збірка щоразу заново ставить залежності й як це виправити?
+      - Що дає багатоетапна збірка й що потрапляє в підсумковий образ?
+      - Як поєднуються `ENTRYPOINT` і `CMD` і що замінює `docker run image args`?
+      - Як безпечно передати секрет під час збірки образу?
+    interview_en:
+      - Why does the build reinstall dependencies every time and how do you fix it?
+      - What does a multi-stage build give you and what ends up in the final image?
+      - How do `ENTRYPOINT` and `CMD` combine, and what does `docker run image args` replace?
+      - How do you safely pass a secret during an image build?
+  - id: probes-resources
+    level: middle
+    title: Probes, requests і limits
+    title_en: Probes, requests and limits
+    blocks:
+      - type: paragraph
+        text: "Kubelet перевіряє контейнер трьома видами probes, і кожна відповідає на своє питання. Liveness: чи не завис застосунок. Після кількох невдач поспіль kubelet перезапускає контейнер. Readiness: чи готовий він приймати трафік. Невдала readiness не перезапускає контейнер, а лише припиняє направляти до нього запити від Service. Startup: чи завершився старт."
+        text_en: "The kubelet checks a container with three kinds of probes, each answering its own question. Liveness: has the application hung. After several consecutive failures the kubelet restarts the container. Readiness: is it ready to accept traffic. A failed readiness does not restart the container, it only stops requests from the Service being sent to it. Startup: has startup finished."
+      - type: paragraph
+        text: "Поки startup probe не пройде, liveness і readiness не виконуються. Це рятує повільні застосунки: без неї liveness могла б убити контейнер, який ще ініціалізується. Сама liveness має перевіряти лише здоров'я самого застосунку, а не його залежності: інакше збій залежності може спричинити масові перезапуски й каскадні збої."
+        text_en: "Until the startup probe succeeds, liveness and readiness are not run. This saves slow applications: without it liveness could kill a container that is still initializing. Liveness itself should check only the health of the application, not its dependencies: otherwise a dependency failure can cause mass restarts and cascading failures."
+      - type: paragraph
+        text: "`requests` і `limits` у контейнера мають різні ролі. Планувальник розміщує Pod на вузол, де сума `requests` усіх Pod-ів не перевищує місткість вузла. Він не дивиться на фактичне споживання: вузол із запитами 3 з 4 CPU не прийме Pod із запитом 2, навіть якщо реально завантажено 0,2 CPU."
+        text_en: "`requests` and `limits` of a container have different roles. The scheduler places a Pod on a node where the sum of all Pods' `requests` does not exceed the node's capacity. It ignores actual consumption: a node with requests of 3 out of 4 CPUs will not accept a Pod requesting 2, even if only 0.2 CPU is really in use."
+      - type: paragraph
+        text: "`limits` застосовує ядро. Перевищення `limits.cpu` лише сповільнює контейнер (CPU throttling), бо процесорний час можна розподілити. Перевищення `limits.memory` загрожує вбивством процесу через OOM (`OOMKilled`), бо пам'ять так не обмежити. Ядро вбиває процес, коли виявляє нестачу пам'яті, тож контейнер, що виділив більше ліміту, може пожити ще якийсь час."
+        text_en: "`limits` are enforced by the kernel. Exceeding `limits.cpu` only slows the container down (CPU throttling), because processor time can be shared out. Exceeding `limits.memory` risks the process being killed by OOM (`OOMKilled`), because memory cannot be throttled that way. The kernel kills the process when it detects memory pressure, so a container that allocated beyond its limit may live a bit longer."
+      - type: code
+        lang: yaml
+        source: |
+          resources:
+            requests:
+              cpu: 250m        # used by the scheduler
+              memory: 256Mi
+            limits:
+              memory: 512Mi    # exceeding it risks OOMKilled
+    interview:
+      - Чим liveness probe відрізняється від readiness і що робить startup probe?
+      - Що станеться з контейнером, який перевищив `limits.memory`, а що з тим, що впирається в `limits.cpu`?
+      - Чому Pod лишається `Pending`, хоча вузли майже не завантажені?
+    interview_en:
+      - How does a liveness probe differ from readiness, and what does a startup probe do?
+      - What happens to a container that exceeds `limits.memory`, and to one that hits `limits.cpu`?
+      - Why does a Pod stay `Pending` although the nodes are barely loaded?
+  - id: rollout-service
+    level: middle
+    title: Оновлення Deployment і діагностика Service
+    title_en: Deployment updates and diagnosing a Service
+    blocks:
+      - type: paragraph
+        text: "Оновлення Deployment за замовчуванням іде стратегією `RollingUpdate`: нові Pod-и з'являються поступово, а старі зникають. Темп задають `maxSurge` (на скільки Pod-ів можна перевищити `replicas`) і `maxUnavailable` (скільки може бракувати до бажаної кількості). Типово обидва дорівнюють 25 %. Rollout запускає лише зміна шаблона Pod-а, наприклад образу чи міток, а масштабування його не запускає."
+        text_en: "By default a Deployment is updated with the `RollingUpdate` strategy: new Pods appear gradually while old ones go away. The pace is set by `maxSurge` (how many Pods above `replicas` are allowed) and `maxUnavailable` (how many may be missing from the desired number). Both default to 25%. A rollout is triggered only by a change of the Pod template, for example the image or labels, and scaling does not trigger it."
+      - type: code
+        lang: yaml
+        source: |
+          spec:
+            replicas: 4
+            strategy:
+              type: RollingUpdate
+              rollingUpdate:
+                maxSurge: 1
+                maxUnavailable: 0
+      - type: paragraph
+        text: "Для чотирьох реплік у цьому прикладі одночасно може існувати до п'яти Pod-ів, а доступних буде щонайменше чотири. Спершу піднімається новий Pod, і лише коли він готовий, зупиняється старий. Готовність визначає readiness probe, а якщо проби немає, kubelet вважає результат успішним, тож Pod готовий одразу після старту контейнера."
+        text_en: "For four replicas in this example up to five Pods can exist at once, and at least four will be available. A new Pod is brought up first, and only when it is ready is an old one stopped. Readiness is determined by the readiness probe, and if there is no probe, the kubelet treats the result as successful, so the Pod is ready as soon as its container has started."
+      - type: paragraph
+        text: "Якщо нова версія ніколи не стає готовою, rollout застряє. Старі Pod-и лишаються й обслуговують трафік, а по спливу `progressDeadlineSeconds` (типово 600 секунд) контролер лише виставляє умову `Progressing=False` із причиною `ProgressDeadlineExceeded`. Автоматичного відкоту немає: повернутися до попередньої ревізії можна командою `kubectl rollout undo`, або це робить зовнішня автоматизація."
+        text_en: "If the new version never becomes ready, the rollout stalls. The old Pods stay and serve traffic, and when `progressDeadlineSeconds` (600 seconds by default) expires, the controller only sets the condition `Progressing=False` with reason `ProgressDeadlineExceeded`. There is no automatic rollback: returning to the previous revision is done with `kubectl rollout undo`, or by external automation."
+      - type: paragraph
+        text: "Типова поломка Service: Pod-и `Running` і `Ready`, а з'єднання відхиляються. Service обирає Pod-и лише за мітками зі свого `selector`, а не за іменем Deployment. Якщо `selector` не збігається з мітками шаблона Pod-а, список endpoints порожній, і трафіку нікуди йти. Тому першим кроком перевіряють, чи є у Service EndpointSlices. Поле `port` у Service може відрізнятися від `targetPort`, це нормально."
+        text_en: "A typical Service failure: the Pods are `Running` and `Ready`, yet connections are refused. A Service picks Pods only by the labels in its `selector`, not by the Deployment name. If the `selector` does not match the labels of the Pod template, the endpoint list is empty and traffic has nowhere to go. So the first step is to check whether the Service has EndpointSlices. The `port` field of a Service may differ from `targetPort`, and that is normal."
+    interview:
+      - Що означають `maxSurge` і `maxUnavailable` і скільки Pod-ів буде під час оновлення?
+      - Що станеться з rollout, якщо новий образ ніколи не проходить readiness?
+      - Pod-и готові, а Service відмовляє у з'єднанні. З чого почати діагностику?
+    interview_en:
+      - What do `maxSurge` and `maxUnavailable` mean and how many Pods exist during an update?
+      - What happens to a rollout if the new image never passes readiness?
+      - The Pods are ready, yet the Service refuses connections. Where do you start diagnosing?
+  - id: graceful-shutdown
+    level: senior
+    title: "Коректна зупинка: сигнали, preStop, grace period"
+    title_en: "Graceful shutdown: signals, preStop, grace period"
+    blocks:
+      - type: paragraph
+        text: "Docker і Kubernetes зупиняють контейнер сигналом SIGTERM головному процесу, а після очікування шлють SIGKILL. Щоб застосунок встиг завершити запити, він має сам отримати SIGTERM. Тут і ховається пастка форми запису: `ENTRYPOINT node server.js` (shell form) запускає команду як дочірній процес `/bin/sh -c`. У типових образах на Debian чи Ubuntu процесом із PID 1 стає оболонка, яка сигнали далі не передає, тож `docker stop` чекає таймаут і завершує процес SIGKILL."
+        text_en: "Docker and Kubernetes stop a container by sending SIGTERM to the main process and, after a wait, SIGKILL. For the application to finish its requests, it must receive SIGTERM itself. Here the pitfall of the notation lies: `ENTRYPOINT node server.js` (shell form) starts the command as a child of `/bin/sh -c`. On typical Debian or Ubuntu images the shell becomes PID 1 and does not forward signals, so `docker stop` waits for the timeout and ends the process with SIGKILL."
+      - type: code
+        lang: dockerfile
+        source: |
+          # shell form: PID 1 is "sh -c", signals do not reach node
+          # ENTRYPOINT node server.js
+
+          # exec form: node is PID 1 and receives SIGTERM
+          ENTRYPOINT ["node", "server.js"]
+      - type: paragraph
+        text: "Якщо запустити контейнер зі скриптом, що перехоплює `trap ... TERM`, то різницю видно за списком процесів: у shell form першим процесом є `/bin/sh -c …`, а скрипт має інший PID і про `docker stop` нічого не дізнається. В exec form скрипт сам стає PID 1, отримує сигнал і виходить одразу. Якщо потрібна оболонка (змінні, кілька команд), у кінці її скрипта роблять `exec` застосунку, щоб він замінив оболонку."
+        text_en: "If a container is started with a script that traps `trap ... TERM`, the difference is visible in the process list: in shell form the first process is `/bin/sh -c …`, and the script has another PID and learns nothing about `docker stop`. In exec form the script itself becomes PID 1, receives the signal and exits immediately. If a shell is needed (variables, several commands), the wrapper script ends with `exec` of the application so that it replaces the shell."
+      - type: paragraph
+        text: "У Kubernetes порядок такий. Під час видалення Pod-а kubelet спершу виконує хук `preStop` (якщо він є), потім надсилає SIGTERM, а після спливу `terminationGracePeriodSeconds` (типово 30 секунд) — SIGKILL. Якщо `preStop` ще виконується, коли період спливає, kubelet дає лише одноразове продовження на 2 секунди, тож довгий хук чи повільне завершення вимагають збільшити `terminationGracePeriodSeconds`."
+        text_en: "In Kubernetes the order is as follows. When a Pod is deleted, the kubelet first runs the `preStop` hook (if any), then sends SIGTERM, and after `terminationGracePeriodSeconds` (30 seconds by default) expires, SIGKILL. If `preStop` is still running when the period expires, the kubelet grants only a one-off extension of 2 seconds, so a long hook or a slow shutdown requires increasing `terminationGracePeriodSeconds`."
+      - type: paragraph
+        text: "Є й друга пастка. Одночасно з початком зупинки контрольна площина вирішує, чи прибрати Pod з EndpointSlice сервісів. Ці процеси йдуть паралельно, тож балансувальник може ще певний час слати запити в Pod, який уже завершується. Тому в `preStop` часто додають коротку паузу, щоб Pod встиг зникнути з розподілу трафіку до того, як застосунок почне закриватися."
+        text_en: "There is a second pitfall. At the same time the shutdown starts, the control plane decides whether to remove the Pod from the EndpointSlices of Services. These processes run in parallel, so a load balancer may keep sending requests to a Pod that is already terminating for some time. That is why a short pause is often added in `preStop`, so the Pod disappears from traffic distribution before the application starts closing down."
+    interview:
+      - Чому застосунок у контейнері не реагує на `docker stop` і завершується лише через таймаут?
+      - У якому порядку Kubernetes виконує `preStop`, SIGTERM і SIGKILL і що таке `terminationGracePeriodSeconds`?
+      - Чому під час зупинки Pod-а ще можуть надходити запити й що з цим робити?
+    interview_en:
+      - Why does an application in a container ignore `docker stop` and exit only after a timeout?
+      - In what order does Kubernetes run `preStop`, SIGTERM and SIGKILL, and what is `terminationGracePeriodSeconds`?
+      - Why can requests still arrive while a Pod is shutting down and what can be done about it?
+  - id: autoscaling-disruptions
+    level: senior
+    title: HPA, requests і PodDisruptionBudget
+    title_en: HPA, requests and PodDisruptionBudget
+    blocks:
+      - type: paragraph
+        text: "HorizontalPodAutoscaler змінює кількість реплік за метриками. Якщо ціль — відсоток завантаження CPU (`type: Utilization`), контролер рахує його як частку від `requests.cpu` контейнера. Тому без `requests` відсоток не визначений, і автоскейлер за цією метрикою нічого не робить. Це типова причина «HPA є, а масштабування немає»."
+        text_en: "The HorizontalPodAutoscaler changes the number of replicas by metrics. If the target is a percentage of CPU load (`type: Utilization`), the controller computes it as a share of the container's `requests.cpu`. So without `requests` the percentage is undefined, and the autoscaler does nothing for that metric. This is a typical cause of «the HPA exists but nothing scales»."
+      - type: code
+        lang: yaml
+        source: |
+          metrics:
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization      # share of requests.cpu
+                  averageUtilization: 70
+      - type: paragraph
+        text: "Бажану кількість реплік рахують за відношенням поточного значення метрики до цільового: поточні репліки множать на це відношення й округлюють угору. Якщо відношення близьке до одиниці (за замовчуванням у межах допуску 0,1), масштабування не відбувається, щоб не гойдатися через дрібні коливання. Для типу `AverageValue` ціль задають в абсолютних одиницях, тож запити не потрібні."
+        text_en: "The desired replica count is computed from the ratio of the current metric value to the target: the current replicas are multiplied by this ratio and rounded up. If the ratio is close to one (within a tolerance of 0.1 by default), no scaling happens, so the system does not oscillate on small fluctuations. For the `AverageValue` type the target is set in absolute units so requests are not needed."
+      - type: paragraph
+        text: "PodDisruptionBudget (PDB) захищає від надто великої кількості добровільних відселень, таких як `kubectl drain` під час оновлення вузла. Такі інструменти викликають Eviction API, і вона відмовляє, якщо відселення порушить бюджет (наприклад, `minAvailable`), тож drain повторює спроби, поки не вийде або не мине таймаут."
+        text_en: "A PodDisruptionBudget (PDB) protects against too many voluntary evictions, such as `kubectl drain` during a node upgrade. Such tools call the Eviction API, which refuses if an eviction would violate the budget (for example `minAvailable`), so drain keeps retrying until it succeeds or a timeout passes."
+      - type: callout
+        kind: warning
+        text: "PDB — не броня. Пряме видалення Pod-а чи Deployment (`kubectl delete`) його обходить, апаратну несправність вузла він запобігти не може, хоча такі Pod-и враховуються в бюджеті. PDB також не створює нових Pod-ів: цим займається ReplicaSet. Rolling update Deployment теж не обмежений PDB, а керується власними `maxSurge` і `maxUnavailable`."
+        text_en: "A PDB is not armor. Deleting a Pod or a Deployment directly (`kubectl delete`) bypasses it, and it cannot prevent a node hardware failure, although such Pods count against the budget. A PDB also never creates new Pods: the ReplicaSet does that. A Deployment's rolling update is not limited by a PDB either, and is governed by its own `maxSurge` and `maxUnavailable`."
+    interview:
+      - Чому HPA на 70 % CPU не масштабує Deployment без `requests`?
+      - Що обмежує PodDisruptionBudget, а що він не контролює?
+      - Як `kubectl drain` взаємодіє з PDB?
+    interview_en:
+      - Why does an HPA at 70% CPU not scale a Deployment that has no `requests`?
+      - What does a PodDisruptionBudget limit, and what does it not control?
+      - How does `kubectl drain` interact with a PDB?
+sources:
+  - https://docs.docker.com/engine/storage/
+  - https://docs.docker.com/reference/dockerfile/
+  - https://docs.docker.com/build/cache/optimize/
+  - https://docs.docker.com/build/building/multi-stage/
+  - https://docs.docker.com/build/building/secrets/
+  - https://docs.docker.com/compose/how-tos/networking/
+  - https://kubernetes.io/docs/concepts/workloads/pods/
+  - https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+  - https://kubernetes.io/docs/concepts/services-networking/service/
+  - https://kubernetes.io/docs/concepts/configuration/secret/
+  - https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/
+  - https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+  - https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
+  - https://kubernetes.io/docs/concepts/workloads/pods/disruptions/
+  - https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/

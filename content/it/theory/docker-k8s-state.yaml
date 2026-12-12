@@ -1,0 +1,147 @@
+id: docker-k8s-state
+topic: docker-k8s
+order: 2
+title: "Kubernetes: конфігурація, init-контейнери й StatefulSet"
+title_en: "Kubernetes: configuration, init containers and StatefulSet"
+summary: Як ConfigMap передає конфігурацію й оновлюється, що роблять init-контейнери та чим StatefulSet з його томами відрізняється від Deployment.
+summary_en: How a ConfigMap delivers and updates configuration, what init containers do, and how a StatefulSet with its volumes differs from a Deployment.
+sections:
+  - id: configmap
+    level: junior
+    title: ConfigMap і його відмінність від Secret
+    title_en: ConfigMap and how it differs from Secret
+    blocks:
+      - type: paragraph
+        text: "ConfigMap зберігає звичайну конфігурацію у вигляді пар ключ-значення й відокремлює її від образу: той самий образ можна запускати в різних середовищах з різними налаштуваннями. Pod може отримати ці значення як змінні середовища, як аргументи командного рядка або як файли в змонтованому томі. ConfigMap має лежати в тому самому просторі імен (namespace), що й Pod."
+        text_en: "A ConfigMap stores ordinary configuration as key-value pairs and separates it from the image: the same image can run in different environments with different settings. A Pod can receive the values as environment variables, as command-line arguments or as files in a mounted volume. The ConfigMap must be in the same namespace as the Pod."
+      - type: code
+        lang: yaml
+        source: |
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: api-config
+          data:
+            LOG_LEVEL: info
+            appsettings.json: |
+              { "Feature": { "Enabled": true } }
+      - type: paragraph
+        text: "ConfigMap не вміє приховувати дані: він не шифрується й не ховає значення. Конфіденційне (паролі, токени) кладуть у Secret, який призначений саме для цього. Способи передачі в Pod у них однакові, різниця в призначенні та в поводженні довкола них. Обсяг даних у ConfigMap не може перевищувати 1 МіБ, тому великі файли туди не кладуть."
+        text_en: "A ConfigMap cannot hide data: it is neither encrypted nor concealing. Confidential values (passwords, tokens) go into a Secret, which exists for exactly that. The ways of handing them to a Pod are the same, the difference lies in purpose and in the handling around them. The data in a ConfigMap cannot exceed 1 MiB, so large files do not belong there."
+      - type: paragraph
+        text: "Спосіб підключення визначає, чи побачить застосунок зміну. Якщо ConfigMap змонтовано томом, оновлені ключі з часом з'являються у файлах без перезапуску Pod-а (kubelet перевіряє актуальність періодично, тож це не миттєво). Змінні середовища автоматично не оновлюються: потрібен перезапуск Pod-а. Контейнер, що змонтував ConfigMap через `subPath`, оновлень теж не отримає."
+        text_en: "How the ConfigMap is attached decides whether the application sees a change. If the ConfigMap is mounted as a volume, updated keys eventually appear in the files without restarting the Pod (the kubelet checks freshness periodically, so it is not instant). Environment variables are not updated automatically: a Pod restart is needed. A container that mounted the ConfigMap through `subPath` will not get updates either."
+      - type: callout
+        kind: note
+        text: "Для ConfigMap, який не має змінюватись, можна задати `immutable: true` (стабільне з Kubernetes 1.21). Тоді його дані захищені від випадкових правок, а змінити конфігурацію можна лише створенням нового об'єкта."
+        text_en: "A ConfigMap that must not change can be given `immutable: true` (stable since Kubernetes 1.21). Its data is then protected from accidental edits, and changing the configuration means creating a new object."
+    interview:
+      - Навіщо потрібен ConfigMap і якими способами Pod отримує його дані?
+      - Чи побачить застосунок зміну ConfigMap без перезапуску?
+      - Чим ConfigMap відрізняється від Secret?
+    interview_en:
+      - What is a ConfigMap for and in what ways does a Pod receive its data?
+      - Will an application see a ConfigMap change without a restart?
+      - How does a ConfigMap differ from a Secret?
+  - id: init-containers
+    level: middle
+    title: Init-контейнери
+    title_en: Init containers
+    blocks:
+      - type: paragraph
+        text: "Init-контейнери — окремі контейнери Pod-а, які виконуються до запуску основних і завершуються. Вони мають власні образи, тому можуть містити утиліти й скрипти налаштування, яких немає в образі застосунку: наприклад, не доводиться доточувати до нього `sed` чи `dig` лише для підготовки."
+        text_en: "Init containers are separate containers of a Pod that run before the main ones and finish. They have their own images, so they can contain utilities and setup scripts absent from the application image: for example, `sed` or `dig` does not have to be added to it just for preparation."
+      - type: code
+        lang: yaml
+        source: |
+          spec:
+            initContainers:
+              - name: wait-db
+                image: busybox:1.37
+                command: ["sh", "-c", "until nslookup db; do sleep 2; done"]
+              - name: migrate
+                image: my-migrator:1.0
+            containers:
+              - name: api
+                image: my-api:1.0
+      - type: paragraph
+        text: "Звичайні init-контейнери виконуються послідовно: кожен має завершитися успішно, перш ніж стартує наступний, а основні контейнери не стартують, доки не завершаться всі init-контейнери. Паралельності між ними немає, тож у прикладі `migrate` почнеться лише після `wait-db`."
+        text_en: "Regular init containers run sequentially: each must complete successfully before the next one starts, and the main containers do not start until all init containers have finished. There is no parallelism between them, so in the example `migrate` begins only after `wait-db`."
+      - type: paragraph
+        text: "Якщо init-контейнер завершується невдало, kubelet перезапускає його, доки той не завершиться успішно. Виняток — Pod із `restartPolicy: Never`: там невдача init-контейнера робить увесь Pod невдалим. Звичайні init-контейнери також не підтримують проби `livenessProbe`, `readinessProbe` і `startupProbe`, бо мають просто дійти до кінця."
+        text_en: "If an init container fails, the kubelet restarts it until it succeeds. The exception is a Pod with `restartPolicy: Never`: there a failed init container makes the whole Pod fail. Regular init containers also do not support `livenessProbe`, `readinessProbe` and `startupProbe`, because they just have to run to the end."
+    interview:
+      - У якому порядку виконуються init-контейнери й коли стартує основний?
+      - Що станеться, якщо init-контейнер завершується з помилкою?
+      - Для чого використовують init-контейнери?
+    interview_en:
+      - In what order do init containers run and when does the main container start?
+      - What happens if an init container fails?
+      - What are init containers used for?
+  - id: statefulset-identity
+    level: middle
+    title: "StatefulSet: стабільна ідентичність"
+    title_en: "StatefulSet: stable identity"
+    blocks:
+      - type: paragraph
+        text: "Deployment створює взаємозамінні репліки: їхні імена випадкові, а втрачений Pod замінює будь-який новий. Для застосунків, яким потрібна пам'ять про себе (бази даних, кластери з лідером), є StatefulSet. Кожен його Pod має стабільну ідентичність: порядковий номер (ordinal), мережеву назву та власне сховище, і вона зберігається, на який би вузол Pod не перепланували."
+        text_en: "A Deployment creates interchangeable replicas: their names are random and a lost Pod is replaced by any new one. For applications that need to remember who they are (databases, clusters with a leader) there is a StatefulSet. Each of its Pods has a stable identity: an ordinal, a network name and its own storage, and it persists regardless of which node the Pod is rescheduled on."
+      - type: paragraph
+        text: "Для N реплік Pod-и отримують номери від 0 до N-1 (імена на кшталт `db-0`, `db-1`). Для мережевої ідентичності StatefulSet вимагає Headless Service (`clusterIP: None`), який потрібно створити окремо."
+        text_en: "For N replicas the Pods get ordinals from 0 to N-1 (names like `db-0`, `db-1`). For network identity a StatefulSet requires a Headless Service (`clusterIP: None`), which must be created separately."
+      - type: paragraph
+        text: "За замовчуванням (`OrderedReady`) Pod-и створюються послідовно від 0 до N-1, і кожен наступний чекає, поки попередні стануть `Running` і `Ready`. Видаляються вони в зворотному порядку від N-1 до 0, і перед зупинкою Pod-а всі його наступники мають повністю завершитись. Політика `Parallel` запускає й зупиняє всі Pod-и одночасно, не чекаючи готовності."
+        text_en: "By default (`OrderedReady`) Pods are created sequentially from 0 to N-1, and each next one waits for its predecessors to become `Running` and `Ready`. They are deleted in reverse order from N-1 to 0, and before a Pod is stopped all its successors must be completely shut down. The `Parallel` policy launches and terminates all Pods at once without waiting for readiness."
+      - type: callout
+        kind: warning
+        text: "Якщо не потрібні ні стабільні імена, ні впорядкованість, StatefulSet зайвий: для безстанових реплік краще Deployment."
+        text_en: "If neither stable names nor ordering are needed, a StatefulSet is unnecessary: for stateless replicas a Deployment is the better fit."
+    interview:
+      - Чим StatefulSet відрізняється від Deployment?
+      - Як іменуються Pod-и StatefulSet і в якому порядку вони створюються та видаляються?
+      - Навіщо StatefulSet потрібен Headless Service?
+    interview_en:
+      - How does a StatefulSet differ from a Deployment?
+      - How are StatefulSet Pods named and in what order are they created and deleted?
+      - Why does a StatefulSet need a Headless Service?
+  - id: statefulset-storage
+    level: senior
+    title: "StatefulSet і томи: що відбувається зі сховищем"
+    title_en: "StatefulSet and volumes: what happens to storage"
+    blocks:
+      - type: paragraph
+        text: "Сховище задають через `volumeClaimTemplates`: за цим шаблоном кожен Pod отримує власний PersistentVolumeClaim (PVC). Коли Pod перепланують на інший вузол, до нього під'єднується той самий PVC зі своїми даними."
+        text_en: "Storage is set through `volumeClaimTemplates`: from this template each Pod gets its own PersistentVolumeClaim (PVC). When a Pod is rescheduled to another node, the same PVC with its data is attached to it."
+      - type: code
+        lang: yaml
+        source: |
+          volumeClaimTemplates:
+            - metadata:
+                name: data
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                resources:
+                  requests:
+                    storage: 1Gi
+      - type: paragraph
+        text: "Що відбувається під час масштабування? За замовчуванням політика зберігання PVC — `Retain`: томи не зачіпаються, коли Pod-и видаляються. Тому якщо зменшити StatefulSet із трьох реплік до однієї, PVC Pod-ів `db-1` і `db-2` залишаються, а після повернення до трьох нові `db-1` і `db-2` підключають їх з наявними даними."
+        text_en: "What happens when scaling? By default the PVC retention policy is `Retain`: volumes are not touched when Pods are deleted. So if a StatefulSet is scaled from three replicas down to one, the PVCs of Pods `db-1` and `db-2` stay, and after scaling back to three the new `db-1` and `db-2` attach them with the existing data."
+      - type: paragraph
+        text: "Це можна змінити через `persistentVolumeClaimRetentionPolicy`: `whenDeleted` визначає долю PVC під час видалення StatefulSet, `whenScaled` — під час зменшення кількості реплік, і кожне з них може бути `Retain` чи `Delete`. Ці політики діють лише тоді, коли Pod-и видаляються через видалення чи зменшення StatefulSet. Коли Pod пропав через збій вузла й створюється замінник, наявний PVC зберігається."
+        text_en: "This can be changed with `persistentVolumeClaimRetentionPolicy`: `whenDeleted` decides the fate of PVCs when the StatefulSet is deleted, `whenScaled` when the replica count is reduced, and each can be `Retain` or `Delete`. These policies apply only when Pods are removed through deleting or scaling down the StatefulSet. When a Pod is lost to a node failure and a replacement is created, the existing PVC is kept."
+      - type: callout
+        kind: warning
+        text: "Видалення Pod-ів чи самого StatefulSet не гарантує впорядкованої зупинки: щоб Pod-и завершились по черзі, StatefulSet перед видаленням масштабують до 0. А під час rolling update з політикою `OrderedReady` можна потрапити в зламаний стан, який потребує ручного втручання."
+        text_en: "Deleting Pods or the StatefulSet itself gives no guarantee of ordered shutdown: for the Pods to stop in order, the StatefulSet is scaled to 0 before deletion. And during a rolling update with the `OrderedReady` policy it is possible to end up in a broken state that needs manual repair."
+    interview:
+      - Що станеться з PVC, якщо зменшити StatefulSet, а потім знову збільшити?
+      - Що задають `whenDeleted` і `whenScaled` у `persistentVolumeClaimRetentionPolicy`?
+      - Чи видаляються томи, коли Pod StatefulSet зникає разом із вузлом?
+    interview_en:
+      - What happens to PVCs if a StatefulSet is scaled down and then up again?
+      - What do `whenDeleted` and `whenScaled` in `persistentVolumeClaimRetentionPolicy` define?
+      - Are volumes deleted when a StatefulSet Pod disappears together with its node?
+sources:
+  - https://kubernetes.io/docs/concepts/configuration/configmap/
+  - https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+  - https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/

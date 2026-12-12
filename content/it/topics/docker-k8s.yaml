@@ -619,6 +619,7 @@ questions:
     sources:
     - https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#persistentvolumeclaim-retention
     - https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#stable-storage
+    - https://kubernetes.io/docs/tutorials/stateful-application/basic-stateful-set/
   - id: docker-k8s-024
     level: senior
     type: multiple

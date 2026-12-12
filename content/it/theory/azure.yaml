@@ -1,0 +1,238 @@
+id: azure
+topic: azure
+order: 1
+title: "Azure: платформа, ідентичність і Key Vault"
+title_en: "Azure: platform, identity and Key Vault"
+summary: "Як в Azure влаштовані ресурси й доступ, чим керована ідентичність краща за секрет, як без простою підміняти слоти й де Key Vault та Durable Functions ставлять пастки."
+summary_en: "How Azure resources and access are organized, why a managed identity beats a secret, how to swap slots without downtime and where Key Vault and Durable Functions set traps."
+sections:
+  - id: rg-rbac
+    level: junior
+    title: "Групи ресурсів і RBAC"
+    title_en: "Resource groups and RBAC"
+    blocks:
+      - type: paragraph
+        text: "Усе в Azure є ресурсом: віртуальна машина, обліковий запис сховища, вебзастосунок, база даних. Щоб не тримати їх купою, ресурси складають у групи ресурсів (`resource group`). Група — це контейнер для керування: у ній лежать речі, що розгортаються, оновлюються й видаляються разом, тобто мають спільний життєвий цикл."
+        text_en: "Everything in Azure is a resource: a virtual machine, a storage account, a web app, a database. To avoid a pile of loose items, resources are placed into resource groups. A group is a management container: it holds things that are deployed, updated and deleted together, that is, things that share a lifecycle."
+      - type: paragraph
+        text: "Кожен ресурс належить рівно одній групі, а перенести його в іншу можна. Видалення групи видаляє всі ресурси всередині, тому її межі треба проводити за життєвим циклом: база, що житиме довше за застосунок, краще лежить у власній групі. Теги на групі ресурсам не успадковуються. Ресурс з однієї групи може звертатися до ресурсу з іншої, наприклад вебзастосунок до бази."
+        text_en: "Each resource belongs to exactly one group, and it can be moved to another. Deleting a group deletes every resource inside, so its boundaries should follow lifecycle: a database that will outlive the application is better placed in its own group. Tags on the group are not inherited by the resources. A resource in one group can use a resource in another, for example a web app talking to a database."
+      - type: paragraph
+        text: "Доступ керується через Azure RBAC. Призначення ролі складається з трьох частин: суб'єкта безпеки (користувач, група, service principal або managed identity), визначення ролі (перелік дозволених дій: роль може бути широкою, як `Owner`, або вузькою, як читач віртуальних машин) і області дії (`scope`). Область має чотири рівні: management group, підписка, група ресурсів і окремий ресурс."
+        text_en: "Access is controlled by Azure RBAC. A role assignment has three parts: a security principal (a person, a group of people, an application identity or a managed identity), a role definition (the list of permitted actions: a role can be broad, like `Owner`, or narrow, like a virtual machine reader) and a scope. The scope has four levels: management group, subscription, resource group and an individual resource."
+      - type: paragraph
+        text: "Рівні вкладені: нижчі успадковують права вищих. Роль, видана на групі ресурсів, діє й на все всередині неї, тож для кожного ресурсу призначати її окремо не потрібно. Права складаються: ефективний доступ людини є сумою всіх її призначень, а відкликається доступ видаленням відповідного призначення. Звідси практичне правило: видавати найвужчу роль на найвужчій області, якої досить для задачі."
+        text_en: "The levels are nested: lower ones inherit permissions from higher ones. A role granted on a resource group also applies to everything inside it, so there is no need to assign it to each resource. Permissions are additive: a person's effective access is the sum of all their assignments, and access is revoked by removing the matching assignment. Hence the practical rule: grant the narrowest role on the narrowest scope that is enough for the task."
+      - type: callout
+        kind: note
+        text: "На співбесіді «хто що може» в Azure зводиться до формули: хто (principal) + що (role) + де (scope). Якщо кандидат називає всі три частини й пам'ятає про успадкування вниз, це зазвичай і є очікувана відповідь."
+        text_en: "In an interview «who can do what» in Azure boils down to a formula: who (principal) + what (role) + where (scope). A candidate who names all three parts and remembers downward inheritance usually gives the expected answer."
+    interview:
+      - "Для чого в Azure потрібна група ресурсів і що буде, якщо її видалити?"
+      - "З яких частин складається призначення ролі в Azure RBAC?"
+      - "Роль видано на групі ресурсів. Чи діє вона на ресурси всередині, і як її відкликати?"
+    interview_en:
+      - "What is a resource group for in Azure, and what happens if you delete it?"
+      - "What parts make up a role assignment in Azure RBAC?"
+      - "A role is granted on a resource group. Does it apply to the resources inside, and how is it revoked?"
+  - id: core-services
+    level: junior
+    title: "App Service plan, Blob Storage і Key Vault"
+    title_en: "App Service plan, Blob Storage and Key Vault"
+    blocks:
+      - type: heading
+        text: "App Service plan"
+        text_en: "App Service plan"
+      - type: paragraph
+        text: "Вебзастосунок в App Service завжди працює в плані (`App Service plan`). План задає обчислювальні ресурси: операційну систему, регіон, кількість і розмір віртуальних машин та тариф. Усі застосунки одного плану діляться тими самими машинами й масштабуються разом, а слоти розгортання теж працюють на них. Безкоштовний і Shared тарифи не масштабуються вшир, а тариф визначає й набір доступних можливостей, як-от слоти розгортання чи автомасштабування."
+        text_en: "A web app in App Service always runs inside a plan (`App Service plan`). The plan defines the compute resources: operating system, region, number and size of virtual machines, and pricing tier. All apps in one plan share the same machines and scale together, and deployment slots run on them as well. The Free and Shared tiers cannot scale out, and the tier also decides which features are available, such as deployment slots or autoscaling."
+      - type: heading
+        text: "Blob Storage і рівні доступу"
+        text_en: "Blob Storage and access tiers"
+      - type: paragraph
+        text: "Blob у сховищі лежить на одному з рівнів доступу. Hot, Cool і Cold — онлайн: дані читаються одразу, а чим холодніший рівень, тим дешевше зберігання й дорожчий доступ. Archive — офлайн-рівень: blob там не можна ні читати, ні змінювати. Щоб його прочитати, його спершу розморожують (`rehydrate`) в онлайн-рівень, і це може тривати до 15 годин залежно від пріоритету. Метадані архівного blob лишаються доступними для читання."
+        text_en: "A blob sits on one of the access tiers. Hot, Cool and Cold are online: the data is readable at once, and the colder the tier, the cheaper the storage and the pricier the access. Archive is an offline tier: a blob there can be neither read nor modified. To read it, it must first be rehydrated (`rehydrate`) to an online tier, which can take up to 15 hours depending on priority. The metadata of an archived blob stays readable."
+      - type: paragraph
+        text: "Для холодніших рівнів діє мінімальний термін зберігання (Cool — 30 днів, Cold — 90, Archive — 180), і дострокове видалення чи переміщення карається доплатою за решту днів. Тому Archive підходить для даних, до яких звертаються рідко й де затримка в години прийнятна."
+        text_en: "The colder tiers have a minimum retention period (Cool 30 days, Cold 90, Archive 180), and deleting or moving early incurs a charge for the remaining days. That is why Archive suits data that is rarely accessed and where a delay of hours is acceptable."
+      - type: heading
+        text: "Key Vault"
+        text_en: "Key Vault"
+      - type: paragraph
+        text: "`Key Vault` зберігає секрети (паролі, токени, рядки підключення), ключі шифрування й сертифікати та керує доступом до них. Мета проста: секрет не лежить у коді чи конфігурації застосунку, а читається зі сховища за правами."
+        text_en: "`Key Vault` stores secrets (passwords, tokens, connection strings), encryption keys and certificates and controls access to them. The goal is simple: a secret does not sit in code or application configuration but is read from the vault according to permissions."
+    interview:
+      - "Що визначає App Service plan і що спільного в застосунків одного плану?"
+      - "Як прочитати blob, що лежить на рівні Archive?"
+      - "Для чого потрібен Key Vault?"
+    interview_en:
+      - "What does an App Service plan define, and what do apps in one plan have in common?"
+      - "How do you read a blob that sits on the Archive tier?"
+      - "What is Key Vault for?"
+  - id: identity
+    level: middle
+    title: "Ідентичність без секретів"
+    title_en: "Identity without secrets"
+    blocks:
+      - type: paragraph
+        text: "Найнадійніший секрет — той, якого немає. Керована ідентичність (`managed identity`) дає застосунку в Azure власну ідентичність в Entra ID, облікові дані якої веде сама платформа й не показує розробнику: ні пароля, ні ключа в коді чи конфігурації. Застосунок через `Azure.Identity` (або MSAL) отримує токен без жодних секретів, а доступ до ресурсів визначають дозволи, видані цій ідентичності. Сама по собі вона нічого не відкриває: ролі треба призначити окремо."
+        text_en: "The safest secret is the one that does not exist. A managed identity (`managed identity`) gives an app in Azure its own identity in Entra ID whose credentials are handled by the platform itself and never exposed to the developer: no password or key in code or configuration. Through `Azure.Identity` (or MSAL) the app obtains a token with no secrets at all, and access to resources is decided by the permissions granted to that identity. On its own it opens nothing: roles must be assigned separately."
+      - type: paragraph
+        text: "Є два види. System-assigned створюється разом із ресурсом, прив'язана до його життєвого циклу, зникає з ним і не ділиться між ресурсами. User-assigned є окремим ресурсом із власним життєвим циклом, і її можна призначити кільком ресурсам. Другий вид зручний, коли кілька застосунків мають однакові права, а ще коли ідентичність і ролі потрібні до створення самого застосунку."
+        text_en: "There are two kinds. A system-assigned identity is created together with the resource, is tied to its lifecycle, disappears with it and is not shared between resources. A user-assigned identity is a separate resource with its own lifecycle and can be assigned to several resources. The second kind is convenient when several apps need the same rights, and when the identity and its roles are needed before the app itself exists."
+      - type: paragraph
+        text: "У коді .NET цю схему замикає `DefaultAzureCredential`: це готовий ланцюжок облікових даних, які пробують по черзі, доки одне не поверне токен. Порядок такий: змінні середовища, workload identity, managed identity, потім засоби розробника (Visual Studio, VS Code, Azure CLI через `az login`, Azure PowerShell, Azure Developer CLI), далі брокер ОС (потрібен пакет `Azure.Identity.Broker`), а інтерактивний браузер за замовчуванням вимкнений. Тому той самий код локально бере вхід розробника, а в Azure — керовану ідентичність."
+        text_en: "In .NET code this scheme is closed by `DefaultAzureCredential`: a ready-made chain of credentials tried one after another until one returns a token. The order is: environment variables, workload identity, managed identity, then developer tools (Visual Studio, VS Code, Azure CLI via `az login`, Azure PowerShell, Azure Developer CLI), then the OS broker (it needs the `Azure.Identity.Broker` package), while the interactive browser is off by default. So the same code uses the developer's sign-in locally and the managed identity in Azure."
+      - type: code
+        lang: csharp
+        source: |
+          using Azure.Identity;
+          using Azure.Messaging.ServiceBus;
+
+          // The same line works locally (az login) and in Azure (managed identity)
+          var credential = new DefaultAzureCredential();
+          await using var client = new ServiceBusClient("myns.servicebus.windows.net", credential);
+      - type: paragraph
+        text: "У цієї зручності є ціна. Послідовні спроби дають накладні витрати: локально managed identity недоступна, і її спроба щоразу провалюється, якщо не виключити її прапорцем `Exclude…`. А ще змінні середовища на хості можуть змінити поведінку ланцюжка в усіх застосунків машини. Тому ланцюжок можна звузити, виключивши зайве, або зібрати власний `ChainedTokenCredential`, а в продакшені лишити лише потрібне."
+        text_en: "This convenience has a price. Sequential attempts add overhead: locally the managed identity is unavailable and its attempt fails every time unless excluded with an `Exclude…` flag. Also, environment variables on a host can change the chain's behavior for every app on the machine. So the chain can be narrowed by excluding what is not needed, or built by hand as a `ChainedTokenCredential`, leaving in production only what is required."
+      - type: paragraph
+        text: "Ця ж ідентичність читає секрети в App Service через посилання Key Vault (`Key Vault reference`). Значення app setting записують у вигляді, показаному нижче, а платформа сама звертається до сховища від імені ідентичності застосунку: за замовчуванням system-assigned, а user-assigned вказують окремою властивістю `keyVaultReferenceIdentity`. Ідентичності потрібен дозвіл на читання секретів: роль `Key Vault Secrets User`, якщо сховище на RBAC, або access policy."
+        text_en: "The same identity reads secrets in App Service through a Key Vault reference (`Key Vault reference`). The app setting value is written as shown below, and the platform itself calls the vault on behalf of the app's identity: system-assigned by default, while a user-assigned one is specified with the separate property `keyVaultReferenceIdentity`. The identity needs permission to read secrets: the `Key Vault Secrets User` role if the vault uses RBAC, or an access policy."
+      - type: code
+        lang: text
+        source: |
+          @Microsoft.KeyVault(SecretUri=https://myvault.vault.azure.net/secrets/db-password)
+      - type: callout
+        kind: warning
+        text: "Без версії в посиланні застосунок бере останню версію секрету, але платформа кешує значення й оновлює його приблизно раз на 24 години. Зміна конфігурації застосунку перезапускає його й одразу перечитує всі посилання. Тому після ротації секрету новий не з'являється миттєво."
+        text_en: "Without a version in the reference the app takes the latest secret version, but the platform caches the value and refreshes it about once every 24 hours. A configuration change restarts the app and re-reads all references at once. So after a secret rotation the new value does not appear instantly."
+    interview:
+      - "Яку проблему розв'язує managed identity і чи достатньо її ввімкнути?"
+      - "Чим user-assigned ідентичність відрізняється від system-assigned?"
+      - "Як працює `DefaultAzureCredential` і чому в продакшені його іноді звужують?"
+      - "Що має бути налаштовано, щоб працювало Key Vault reference в App Service?"
+    interview_en:
+      - "What problem does a managed identity solve, and is enabling it enough?"
+      - "How does a user-assigned identity differ from a system-assigned one?"
+      - "How does `DefaultAzureCredential` work, and why is it sometimes narrowed in production?"
+      - "What must be configured for a Key Vault reference to work in App Service?"
+  - id: slots-functions
+    level: middle
+    title: "Слоти App Service і Azure Functions"
+    title_en: "App Service slots and Azure Functions"
+    blocks:
+      - type: heading
+        text: "Слоти розгортання"
+        text_en: "Deployment slots"
+      - type: paragraph
+        text: "Слот (`deployment slot`) — це повноцінний живий застосунок зі своєю адресою хоста, що працює на тих самих віртуальних машинах плану. Слоти доступні з тарифу Standard (разом із Premium та Isolated), на Free їх немає. Нову версію розгортають у `staging`, перевіряють, а тоді міняють місцями з production (`swap`)."
+        text_en: "A slot (`deployment slot`) is a full live app with its own host name that runs on the same virtual machines of the plan. Slots are available from the Standard tier (together with Premium and Isolated) and not on Free. The new version is deployed to `staging`, checked, and then swapped (`swap`) with production."
+      - type: paragraph
+        text: "Підміна не створює простою, бо перед нею платформа застосовує налаштування цільового слота до джерельного, перезапускає його й прогріває: екземпляр вважається готовим, коли відповість на HTTP-запит. Лише тоді перемикається маршрутизація, і жоден запит не губиться. Якщо нова версія розчарувала, та сама підміна повертає попередню. Побічна дія: колишні production-екземпляри після підміни перезапускаються, і довгі операції в них обриваються, тож код має витримувати такі обриви."
+        text_en: "A swap causes no downtime because before it the platform applies the target slot's settings to the source slot, restarts it and warms it up: an instance counts as ready once it answers an HTTP request. Only then does routing switch, and no request is dropped. If the new version disappoints, the same swap brings the previous one back. A side effect: the former production instances are recycled after the swap and long operations in them are abandoned, so the code must tolerate such interruptions."
+      - type: paragraph
+        text: "Головна пастка — що їде разом із вмістом. Налаштування застосунку й рядки підключення за замовчуванням переходять у новий слот разом із кодом, тож рядок до тестової бази з `staging` опиниться в production. Щоб значення лишилося у своєму слоті, його позначають як `Deployment slot setting`. Не підмінюються також власні домени, масштабування та керовані ідентичності. Перед підміною варто перевірити, що налаштування джерельного слота саме такі, як мають бути в production, а за потреби скористатися підміною з попереднім переглядом."
+        text_en: "The main trap is what travels with the content. App settings and connection strings move to the new slot together with the code by default, so a test database connection string from `staging` ends up in production. To keep a value in its own slot it is marked as a `Deployment slot setting`. Custom domains, scale settings and managed identities are also not swapped. Before swapping, check that the source slot's settings are exactly what production needs, and use a swap with preview if necessary."
+      - type: heading
+        text: "Azure Functions: тригери, прив'язки й холодний старт"
+        text_en: "Azure Functions: triggers, bindings and cold start"
+      - type: paragraph
+        text: "Функція має рівно один тригер, що визначає, що її запускає (HTTP-запит, повідомлення в черзі, таймер). Прив'язки (`bindings`) необов'язкові: функція може мати кілька вхідних і вихідних, і вони лише спрощують доступ до сервісів. Обов'язковими вони не є: можна створити клієнт Azure SDK у коді й користуватися ним."
+        text_en: "A function has exactly one trigger, which defines what runs it (an HTTP request, a queue message, a timer). Bindings (`bindings`) are optional: a function can have several input and output ones, and they only simplify access to services. They are not required: you can create an Azure SDK client in code and use it."
+      - type: paragraph
+        text: "На плані Consumption застосунок може масштабуватися до нуля, і перший виклик після простою змушує платформу піднімати новий екземпляр: це затримка, яку називають холодним стартом (`cold start`). На плані Premium є `always ready` екземпляри, що працюють постійно, і prewarmed-екземпляри як буфер під час масштабування (за замовчуванням один). Разом вони по суті прибирають холодний старт. Платити доводиться за мінімум один активний екземпляр і тоді, коли функція простоює."
+        text_en: "On the Consumption plan the app can scale to zero, and the first call after idle time makes the platform bring up a new instance: this delay is called a cold start (`cold start`). The Premium plan has `always ready` instances that run constantly and prewarmed instances as a buffer during scale-out (one by default). Together they effectively remove the cold start. The price is paying for at least one active instance even when the function is idle."
+    interview:
+      - "Чому підміна слотів не дає простою і що буває з рядком підключення, який не позначено як slot setting?"
+      - "Скільки тригерів може мати функція і чи обов'язкові прив'язки?"
+      - "Що таке холодний старт і як його прибрати на рівні плану?"
+    interview_en:
+      - "Why does a slot swap not cause downtime, and what happens to a connection string not marked as a slot setting?"
+      - "How many triggers can a function have, and are bindings mandatory?"
+      - "What is a cold start, and how is it removed at the plan level?"
+  - id: vault-safety
+    level: senior
+    title: "Key Vault: захист від видалення й перехід на RBAC"
+    title_en: "Key Vault: deletion protection and the move to RBAC"
+    blocks:
+      - type: paragraph
+        text: "У нового сховища Key Vault `soft-delete` увімкнений за замовчуванням, і вимкнути його вже не можна. Видалене сховище чи об'єкт (ключ, секрет, сертифікат) лишається відновним протягом періоду зберігання. Його можна задати від 7 до 90 днів, типово 90, але лише під час створення: потім він не змінюється. Імʼя видаленого сховища не можна використати знову, доки не мине цей термін."
+        text_en: "A newly created Key Vault comes with `soft-delete` switched on, and it can never be switched off afterwards. A deleted vault or object (key, secret, certificate) stays recoverable for the retention period. It can be set from 7 to 90 days, 90 by default, but only at creation: it does not change later. The name of a deleted vault cannot be reused until this period ends."
+      - type: paragraph
+        text: "Видалення двоетапне: спершу об'єкт видаляють (він потрапляє в стан soft-deleted), а потім за потреби очищають (`purge`), і це остаточно. Очистити може лише суб'єкт з окремим дозволом, наприклад з роллю `Key Vault Purge Operator`. Додатковий замок — `purge protection`. Він не вмикається сам, його вмикають окремо, і лише коли soft-delete уже активний. З ним видалений об'єкт чи сховище не можна очистити, доки не мине термін зберігання, а відновити їх і далі можна. Його рекомендують при шифруванні ключами сховища, а багато інтегрованих сервісів, як-от Storage, його вимагають: випадкове очищення ключа тоді означало б втрату даних."
+        text_en: "Deletion has two steps: first the object is deleted (it enters the soft-deleted state) and then, if needed, purged (`purge`), which is final. Only a principal with a separate permission can purge, for example one with the `Key Vault Purge Operator` role. An extra lock is `purge protection`. It does not turn on by itself, it is enabled separately, and only when soft-delete is already active. With it a deleted object or vault cannot be purged until the retention period passes, while recovery remains possible. It is recommended when data is encrypted with vault keys, and many integrated services, such as Storage, require it: an accidental purge of a key would then mean data loss."
+      - type: callout
+        kind: warning
+        text: "Через те що ім'я видаленого сховища зайняте на весь термін зберігання, скрипт, який «видалив і створив заново» сховище з тим самим іменем, у продакшені впаде. Для тестових стендів вибирають короткий термін або унікальні імена."
+        text_en: "Because the name of a deleted vault stays taken for the whole retention period, a script that «deleted and recreated» a vault with the same name will fail in production. For test environments a short retention or unique names are chosen."
+      - type: paragraph
+        text: "Окреме питання — як сховище розрізняє, хто що читає. Є дві моделі дозволів на рівні даних: legacy access policies і Azure RBAC. Модель перемикають налаштуванням сховища. Після ввімкнення RBAC дозволи з access policies перестають діяти, і якщо еквівалентних ролей не призначено, застосунки втрачають доступ до секретів, тобто стається аварія."
+        text_en: "A separate question is how the vault decides who reads what. There are two permission models at the data level: legacy access policies and Azure RBAC. The model is switched with a vault setting. After RBAC is turned on, access-policy permissions stop working, and if equivalent roles have not been assigned, applications lose access to secrets, which means an outage."
+      - type: paragraph
+        text: "Тому перехід готують: спершу призначають відповідні ролі на рівні сховища (наприклад `Key Vault Secrets User` для читання секретів), а модель перемикають лише потім. Змінити її може лише той, хто має необмежене право `Microsoft.Authorization/roleAssignments/write`, наприклад `Owner`. Ролі на окремих секретах призначати не радять: краще окреме сховище на застосунок і середовище з ролями на рівні сховища. Є й причина піти з access policies: хто має роль `Contributor` на площині керування сховищем, може через access policy видати собі доступ до даних, тому цю роль видають обережно."
+        text_en: "So the move is prepared: first assign the matching roles at the vault level (for example `Key Vault Secrets User` for reading secrets), and switch the model only afterwards. Only someone with the unrestricted `Microsoft.Authorization/roleAssignments/write` right, such as `Owner`, can change it. Assigning roles on individual secrets is not recommended: a separate vault per application and environment with roles at the vault level is better. There is also a reason to leave access policies: someone with the `Contributor` role on the vault's management plane can grant themselves data access through an access policy, so that role is handed out carefully."
+    interview:
+      - "Що таке soft-delete і purge protection у Key Vault і чим вони різняться?"
+      - "Чи можна створити сховище з тим самим іменем одразу після видалення?"
+      - "Що станеться, якщо перемкнути сховище з access policies на RBAC, не призначивши ролей?"
+    interview_en:
+      - "What are soft-delete and purge protection in Key Vault, and how do they differ?"
+      - "Can a vault with the same name be created right after deletion?"
+      - "What happens if a vault is switched from access policies to RBAC without assigning roles?"
+  - id: durable-edge
+    level: senior
+    title: "Durable Functions і глобальний балансувальник"
+    title_en: "Durable Functions and the global load balancer"
+    blocks:
+      - type: heading
+        text: "Детермінізм orchestrator"
+        text_en: "Orchestrator determinism"
+      - type: paragraph
+        text: "`Durable Functions` дозволяє писати довгі робочі процеси як код. Orchestrator-функцію виконують із початку знову й знову (`replay`), щоб відновити стан локальних змінних і надійно довести виконання до кінця. Звідси вимога: код orchestrator має бути детермінованим і давати той самий результат при кожному відтворенні."
+        text_en: "`Durable Functions` lets long workflows be written as code. An orchestrator function is executed from the beginning again and again (`replay`) in order to restore the state of local variables and carry the execution reliably to the end. Hence the requirement: orchestrator code must be deterministic and produce the same result on every replay."
+      - type: paragraph
+        text: "Практично це означає три правила. Поточний час береться з контексту (`CurrentUtcDateTime`), а не з `DateTime.UtcNow`, бо кожне відтворення дало б інше значення. Ідентифікатори створюють через `context.NewGuid()`, а не `Guid.NewGuid()`. Будь-яке введення-виведення (HTTP, база, прив'язки) виконується в activity-функціях: інакше воно повторювалося б при кожному відтворенні й давало дублі. Затримки роблять durable-таймером контексту (`CreateTimer`), а блокувальні виклики на кшталт sleep уникають."
+        text_en: "In practice this means three rules. The current time is taken from the context (`CurrentUtcDateTime`) and not from `DateTime.UtcNow`, since every replay would give a different value. Identifiers are created via `context.NewGuid()` and not `Guid.NewGuid()`. Any input-output (HTTP, a database, bindings) runs in activity functions: otherwise it would be repeated on each replay and produce duplicates. Delays are made with the context's durable timer (`CreateTimer`), and blocking calls such as sleep are avoided."
+      - type: code
+        lang: csharp
+        source: |
+          [Function(nameof(Orchestrate))]
+          public static async Task Orchestrate([OrchestrationTrigger] TaskOrchestrationContext context)
+          {
+              var started = context.CurrentUtcDateTime;               // not DateTime.UtcNow
+              var requestId = context.NewGuid();                      // not Guid.NewGuid()
+              await context.CallActivityAsync("SendEmail", requestId); // I/O lives in an activity
+          }
+      - type: heading
+        text: "Traffic Manager проти Front Door"
+        text_en: "Traffic Manager versus Front Door"
+      - type: paragraph
+        text: "`Traffic Manager` — DNS-балансувальник. Він лише відповідає на DNS-запити, вказуючи клієнтові кінцеву точку за обраним методом маршрутизації з урахуванням перевірок здоров'я. Далі клієнт з'єднується з цією точкою напряму, а трафік через Traffic Manager не проходить, тож HTTP-обмін він не бачить. Тому він не може термінувати TLS, застосовувати правила WAF чи кешувати відповіді: для цього потрібен проксі на шляху трафіку."
+        text_en: "`Traffic Manager` is a DNS-based load balancer. It only answers DNS queries, pointing the client to an endpoint by the chosen routing method with health checks taken into account. After that the client connects to this endpoint directly, and traffic does not pass through Traffic Manager, so it does not see the HTTP exchange. Therefore it cannot terminate TLS, apply WAF rules or cache responses: that needs a proxy in the traffic path."
+      - type: paragraph
+        text: "Для глобальної оптимізації вебтрафіку Microsoft пропонує `Front Door`, для балансування між серверами одного регіону на рівні застосунку — `Application Gateway`, для мережевого рівня — `Load Balancer`. Є й побічні наслідки DNS-підходу: відповіді кешуються за TTL, тож відмовлена точка продовжує отримувати клієнтів, доки кеш не оновиться, а липких сесій на ньому не реалізувати, бо Traffic Manager бачить адресу DNS-резолвера, а не клієнта."
+        text_en: "For global optimization of web traffic Microsoft offers `Front Door`, for balancing between servers of one region at the application level `Application Gateway`, and for the network level `Load Balancer`. The DNS approach also has side effects: responses are cached according to the TTL, so a failed endpoint keeps receiving clients until the cache refreshes, and sticky sessions cannot be implemented because Traffic Manager sees the address of the DNS resolver and not the client."
+    interview:
+      - "Чому orchestrator-функція Durable Functions має бути детермінованою і що з цього випливає для часу, GUID і HTTP?"
+      - "Чому Traffic Manager не підходить, щоб термінувати TLS і кешувати відповіді на краю?"
+      - "Які наслідки того, що Traffic Manager працює на рівні DNS?"
+    interview_en:
+      - "Why must a Durable Functions orchestrator be deterministic, and what follows for time, GUIDs and HTTP?"
+      - "Why is Traffic Manager unsuitable for terminating TLS and caching responses at the edge?"
+      - "What are the consequences of Traffic Manager working at the DNS level?"
+sources:
+  - https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/overview
+  - https://learn.microsoft.com/en-us/azure/role-based-access-control/overview
+  - https://learn.microsoft.com/en-us/azure/app-service/overview-hosting-plans
+  - https://learn.microsoft.com/en-us/azure/storage/blobs/access-tiers-overview
+  - https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview
+  - https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/credential-chains
+  - https://learn.microsoft.com/en-us/azure/app-service/app-service-key-vault-references
+  - https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots
+  - https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings
+  - https://learn.microsoft.com/en-us/azure/azure-functions/functions-premium-plan
+  - https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview
+  - https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-guide
+  - https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints
+  - https://learn.microsoft.com/en-us/azure/traffic-manager/traffic-manager-overview
+  - https://learn.microsoft.com/en-us/azure/traffic-manager/traffic-manager-faqs
