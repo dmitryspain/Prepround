@@ -7,7 +7,7 @@
 
 ## Готовність карток (2026-12-12, етап 12 «Теорія .NET»; етап 9 чекає власника)
 
-- **Етап 12 (розділ «Етап 12»):** ~~PRP-093~~ (done) ‖ PRP-094 (хвиля теорії: aspnet-core → ef-core → dotnet-clr → sql → architecture → messaging → azure → docker-k8s). Готово: —
+- **Етап 12 (розділ «Етап 12»):** ~~PRP-093~~ ‖ ~~PRP-094~~ — **етап 12 закрито 2026-12-12:** теорія .NET (13 статей) у проді, видна лише адміну (`theoryEnabled: false`). Далі: власник читає статті → рішення відкрити всім (`theoryEnabled: true`) або хвиля на інші стеки.
 
 - **Етап 11 «Теорія» (ADR 010 accepted 2026-12-12, картки — розділ «Етап 11»):**
   - **Перед стартом:** головна сесія вносить патч spec (3.4, 3.11, 5, 5.10) з `reports/stage11-plan-pm.md` (потрібен PRP-088 і tester).
@@ -2077,7 +2077,9 @@
 - **Поза скоупом:** бекенд-гейт, зміни сторінок теорії.
 
 ### PRP-094 · Хвиля теорії .NET: 8 тем, uk+en
-- **Статус:** ready
+- **Статус:** done
+- **Результат (2026-12-12):** PASS; 10 тем стеку `dotnet` мають теорію — 13 статей у проді (нові: aspnet-core, ef-core, dotnet-clr, sql, architecture, messaging, azure + azure-messaging, docker-k8s + docker-k8s-state). Коло 2 — aspnet-core, ef-core, dotnet-clr (факти без сторінок, хибне про FK у ef-core); правки близькості до джерела в architecture, azure-messaging — за готовим текстом tester. `dotnet test` 876 / 0 (CatalogEndpointTests — флейк «too many clients», окремо 8/0). Бриф: джерел 3–15, текст безособовий. `TheoryEndpointTests` тепер беруть лише 3 пілотні статті. Звіти: `reports/PRP-094-*.md`.
+- **Хвости:** (1) `sql` не покриває sql-003 (COUNT) і sql-022 (CREATE INDEX CONCURRENTLY) — прибрано через ліміт джерел; (2) explanation azure-001 («домени й сертифікати на рівні застосунку») не підтверджено його sources; (3) джерело `durable-functions-code-constraints` у azure.yaml редіректить на `durable-task/common/durable-task-code-constraints`; (4) messaging ~1700 слів uk — нижче орієнтиру.
 - **Виконавець:** content-author (sonnet; одна тема — один автор, до 2–3 паралельно), tester (sonnet, 2–4 теми на групу)
 - **Пріоритет:** P1
 - **Область:** content
