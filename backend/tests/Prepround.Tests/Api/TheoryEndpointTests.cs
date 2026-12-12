@@ -178,12 +178,20 @@ public class TheoryEndpointTests(PostgresFixture postgres)
         Assert.Equal(StatusCodes.Status400BadRequest, await SendFromAsync(factory.Server, first, "/api/questions", ""));
     }
 
-    /// <summary>The real content with every theory article published, whatever the status of the real files.</summary>
+    /// <summary>The three pilot articles of the real content (others removed, so new articles do not shift the
+    /// expected lists), each published whatever the status of the real file.</summary>
     private static RealContentCopy PublishedContent()
     {
+        string[] pilot = ["csharp-features.yaml", "csharp-types.yaml", "dotnet-async.yaml"];
         var content = new RealContentCopy();
         foreach (var file in Directory.GetFiles(Path.Combine(content.Root, "it", "theory"), "*.yaml"))
         {
+            if (!pilot.Contains(Path.GetFileName(file)))
+            {
+                File.Delete(file);
+                continue;
+            }
+
             var relative = Path.GetRelativePath(content.Root, file);
             content.Write(relative, System.Text.RegularExpressions.Regex.Replace(
                 content.Read(relative), @"^draft(_en)?: true\n", "", System.Text.RegularExpressions.RegexOptions.Multiline));

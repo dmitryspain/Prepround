@@ -1,0 +1,312 @@
+id: aspnet-core
+topic: aspnet-core
+order: 1
+title: ASP.NET Core
+title_en: ASP.NET Core
+summary: Як запит проходить конвеєр middleware, як працюють DI і конфігурація, де ламається автентифікація й що змінюється, коли застосунок масштабують і виносять у контейнер.
+summary_en: How a request travels through the middleware pipeline, how DI and configuration work, where authentication breaks, and what changes when the app is scaled out and containerized.
+sections:
+  - id: pipeline
+    level: junior
+    title: Конвеєр запиту і middleware
+    title_en: The request pipeline and middleware
+    blocks:
+      - type: paragraph
+        text: "Запит у ASP.NET Core проходить через ланцюжок компонентів, які називають middleware. Кожен із них отримує `HttpContext` і делегат `next`. Він може зробити щось до виклику `next`, передати керування далі, а після повернення дописати ще щось із боку відповіді. Тому конвеєр схожий на матрьошку: запит заходить усередину, а відповідь виходить назовні у зворотному порядку."
+        text_en: "A request in ASP.NET Core goes through a chain of components called middleware. Each one receives the `HttpContext` and a `next` delegate. It can do something before calling `next`, pass control further, and add more work on the response side after it returns. So the pipeline resembles nesting dolls: the request goes in, and the response comes out in reverse order."
+      - type: code
+        lang: csharp
+        source: |
+          var app = WebApplication.CreateBuilder(args).Build();
+
+          app.Use(async (context, next) =>
+          {
+              Console.Write("in1 ");
+              await next(context);
+              Console.Write("out1 ");
+          });
+
+          app.MapGet("/", () => "ok");   // prints: in1 out1
+          app.Run();
+      - type: paragraph
+        text: "Порядок викликів `Use...` у `Program.cs` і є порядком виконання. Тому, наприклад, обробник винятків ставлять якнайраніше, щоб він бачив помилки всіх наступних компонентів, а автентифікація має стояти до авторизації. Компонент може й не викликати `next`: тоді він замикає конвеєр (так роблять `Run` і ендпоінти), і решта середніх шарів не побачить запиту."
+        text_en: "The order of `Use...` calls in `Program.cs` is the execution order. That is why an exception handler goes as early as possible, so it sees errors from every later component, and authentication must come before authorization. A component may also skip `next`: then it short-circuits the pipeline (this is what `Run` and endpoints do), and the remaining components never see the request."
+      - type: callout
+        kind: warning
+        text: "Не змінюйте статус і заголовки після `await next(context)`. Коли ендпоінт уже почав писати тіло, заголовки відправлено, і спроба додати новий закінчиться `InvalidOperationException`. Заголовок ставте до `next` або в `context.Response.OnStarting`, а стан перевіряйте через `Response.HasStarted`."
+        text_en: "Do not change the status code or headers after `await next(context)`. Once the endpoint has started writing the body, the headers have been sent, and adding a new one ends with an `InvalidOperationException`. Set the header before `next` or in `context.Response.OnStarting`, and check the state with `Response.HasStarted`."
+      - type: paragraph
+        text: "`WebApplication` сам обгортає конвеєр у маршрутизацію й виконання ендпоінтів, тому код ендпоінта працює наприкінці ланцюжка, а не там, де у файлі стоїть `MapGet`. Типовий порядок такий: обробка винятків, HTTPS-редирект, статичні файли, маршрутизація, CORS, автентифікація, авторизація, ендпоінти."
+        text_en: "`WebApplication` itself wraps the pipeline in routing and endpoint execution, so endpoint code runs at the end of the chain, not where `MapGet` appears in the file. The typical order is: exception handling, HTTPS redirection, static files, routing, CORS, authentication, authorization, endpoints."
+      - type: paragraph
+        text: "Є три способи вбудувати компонент. `Use` отримує `next` і може передати керування далі. `Run` — термінальний: після нього конвеєр закінчується. `Map` відгалужує окрему гілку за префіксом шляху. Власні middleware зазвичай оформлюють окремим класом із методом `InvokeAsync` і підключають розширенням `UseXxx`, щоб `Program.cs` читався як перелік кроків, а не як гора лямбд."
+        text_en: "There are three ways to plug a component in. `Use` receives `next` and may pass control further. `Run` is terminal: the pipeline ends after it. `Map` branches off a separate path by a path prefix. Custom middleware is usually written as a separate class with an `InvokeAsync` method and attached through a `UseXxx` extension, so that `Program.cs` reads as a list of steps rather than a heap of lambdas."
+      - type: paragraph
+        text: "Помилка порядку — одна з найчастіших причин дивної поведінки. Якщо `UseAuthorization` стоїть раніше за `UseAuthentication`, авторизація бачить анонімного користувача й відмовляє всім. Якщо обробник винятків стоїть після компонента, що кидає помилку, він її просто не побачить. Діагностуйте порядок спершу, ще до того, як шукати помилку в самому коді компонента."
+        text_en: "An ordering mistake is one of the most frequent causes of odd behavior. If `UseAuthorization` stands before `UseAuthentication`, authorization sees an anonymous user and refuses everyone. If the exception handler stands after the component that throws, it simply never sees the error. Check the order first, before looking for a bug in the component's own code."
+    interview:
+      - Що таке middleware і в якому порядку вони виконуються?
+      - Чому не можна додавати заголовки відповіді після виклику `next`?
+      - Що станеться, якщо middleware не викличе `next`?
+    interview_en:
+      - What is middleware and in what order does it run?
+      - Why can you not add response headers after calling `next`?
+      - What happens if a middleware does not call `next`?
+  - id: dependency-injection
+    level: junior
+    title: Dependency injection і час життя сервісів
+    title_en: Dependency injection and service lifetimes
+    blocks:
+      - type: paragraph
+        text: "Контейнер залежностей будує об'єкти за вас: ви реєструєте інтерфейс і реалізацію, а клас просить потрібне в конструкторі. Реєстрація також визначає, як довго живе створений екземпляр. Є три варіанти: `Transient`, `Scoped` і `Singleton`."
+        text_en: "The dependency container builds objects for you: you register an interface and an implementation, and a class asks for what it needs in its constructor. The registration also decides how long a created instance lives. There are three options: `Transient`, `Scoped` and `Singleton`."
+      - type: list
+        items:
+          - "`Transient` — новий екземпляр на кожне звернення до контейнера. Два сервіси в одному запиті, що залежать від того самого transient, отримають різні об'єкти."
+          - "`Scoped` — один екземпляр на область, а у вебзастосунку область створюється на HTTP-запит. Це типовий вибір для того, що тримає стан запиту, наприклад `DbContext`."
+          - "`Singleton` — один екземпляр на весь застосунок, спільний для всіх запитів і потоків, тому він має бути потокобезпечним."
+        items_en:
+          - "`Transient` is a new instance on every request to the container. Two services in one request that depend on the same transient get different objects."
+          - "`Scoped` is one instance per scope, and in a web app a scope is created for each HTTP request. It is the usual choice for things that hold request state, such as a `DbContext`."
+          - "`Singleton` is one instance for the whole application, shared by all requests and threads, so it must be thread-safe."
+      - type: paragraph
+        text: "Складність починається, коли довгоживучий сервіс залежить від короткоживучого. Singleton створюється один раз, тож scoped-залежність з його конструктора фактично «застигає» і живе стільки, скільки застосунок. Це називають captive dependency: об'єкт, створений для одного запиту, обслуговує всіх. Контейнер ловить таку помилку лише при перевірці областей (scope validation), яка за замовчуванням увімкнена тільки в `Development`. У `Production` застосунок запуститься мовчки, а дані почнуть витікати між запитами."
+        text_en: "Trouble begins when a long-lived service depends on a short-lived one. A singleton is created once, so a scoped dependency in its constructor effectively gets frozen and lives as long as the app. This is called a captive dependency: an object made for one request serves everyone. The container catches this only with scope validation, which is on by default only in `Development`. In `Production` the app starts silently and data begins to leak between requests."
+      - type: paragraph
+        text: "Правильні виходи: зробити й сам сервіс scoped, або створювати область вручну через `IServiceScopeFactory.CreateScope()` усередині методу, або (для фонових сервісів) брати залежність у явно створеній області."
+        text_en: "The proper ways out: make the service itself scoped, or create a scope by hand with `IServiceScopeFactory.CreateScope()` inside a method, or (for background services) take the dependency in an explicitly created scope."
+      - type: paragraph
+        text: "Реєстрація складається з типу сервісу, реалізації й часу життя, наприклад `AddScoped<IOrderService, OrderService>()`. Конструкторна ін'єкція робить залежності явними: класу не треба знати, як створюється його партнер, і в тесті реалізацію легко підмінити. Альтернатива — просити сервіс у `IServiceProvider` зсередини методу (service locator), але так залежності ховаються, і цього зазвичай уникають."
+        text_en: "A registration consists of a service type, an implementation and a lifetime, for example `AddScoped<IOrderService, OrderService>()`. Constructor injection makes dependencies explicit: a class does not need to know how its partner is created, and in a test the implementation is easy to swap. The alternative is to ask `IServiceProvider` for a service from inside a method (service locator), but that hides dependencies and is usually avoided."
+      - type: paragraph
+        text: "Контейнер звільняє об'єкти, які створив: коли закінчується область, він викликає `Dispose` у всіх одноразових сервісів, розв'язаних у ній. Те, що ви створили самі через `new` і потім передали в контейнер готовим екземпляром, контейнер не звільняє. Тож ліпше довіряти створення контейнеру, а власне життя об'єктів не ускладнювати."
+        text_en: "The container disposes objects it created: when a scope ends, it calls `Dispose` on all disposable services resolved in it. What you created yourself with `new` and then handed to the container as a ready instance is not disposed by it. So it is better to leave creation to the container and not complicate the lifetime of objects yourself."
+    interview:
+      - Чим `Transient`, `Scoped` і `Singleton` відрізняються і що вибрати для `DbContext`?
+      - Що таке captive dependency і чому в `Production` її можна не помітити?
+      - Як отримати scoped-сервіс усередині singleton?
+    interview_en:
+      - How do `Transient`, `Scoped` and `Singleton` differ, and which one fits a `DbContext`?
+      - What is a captive dependency, and why can it go unnoticed in `Production`?
+      - How do you get a scoped service inside a singleton?
+  - id: routing-and-binding
+    level: junior
+    title: Маршрутизація, Minimal API і контролери
+    title_en: Routing, Minimal APIs and controllers
+    blocks:
+      - type: paragraph
+        text: "Маршрутизація зіставляє URL і HTTP-метод із ендпоінтом. У Minimal API ендпоінт — це лямбда, яку реєструють через `MapGet`, `MapPost` та інші. Групи (`MapGroup`) задають спільний префікс і спільні метадані, такі як вимога авторизації. Тому ендпоінт у групі `/api/v1` із маршрутом `/items/{id}` відповідає на `/api/v1/items/7`."
+        text_en: "Routing matches a URL and an HTTP method to an endpoint. In Minimal APIs an endpoint is a lambda registered with `MapGet`, `MapPost` and so on. Groups (`MapGroup`) set a shared prefix and shared metadata, such as an authorization requirement. So an endpoint in the `/api/v1` group with the route `/items/{id}` answers at `/api/v1/items/7`."
+      - type: code
+        lang: csharp
+        source: |
+          var app = WebApplication.CreateBuilder(args).Build();
+
+          var api = app.MapGroup("/api/v1");
+          api.MapGet("/items/{id:int}", (int id) => $"item {id}");
+
+          app.Run();   // GET /api/v1/items/abc -> 404, not 400
+      - type: paragraph
+        text: "Обмеження на кшталт `{id:int}` беруть участь у виборі ендпоінта. Якщо значення не підходить, шаблон просто не збігається, і клієнт бачить `404`. Без обмеження маршрут збігся б, а помилка прив'язки параметра дала б `400`. Тому обмеження маршруту не використовують як валідацію вводу."
+        text_en: "Constraints such as `{id:int}` take part in selecting the endpoint. If the value does not fit, the template simply does not match, and the client sees `404`. Without the constraint the route would match, and a parameter binding failure would give `400`. That is why route constraints are not used as input validation."
+      - type: paragraph
+        text: "Minimal API визначає джерело параметра сам. Ім'я з шаблону маршруту береться з маршруту, простий тип поза шаблоном — з рядка запиту, тип, зареєстрований у DI, — з контейнера, а складний тип, який ніде не знайшовся, — з JSON-тіла (неявно лише для POST, PUT і PATCH: для GET, HEAD, OPTIONS і DELETE тіло треба вказати явно через `[FromBody]`). Явні `[FromBody]`, `[FromServices]` і подібні потрібні лише для перевизначення цього правила."
+        text_en: "Minimal APIs determine the parameter source themselves. A name from the route template comes from the route, a simple type outside the template comes from the query string, a type registered in DI comes from the container, and a complex type found nowhere else comes from the JSON body (implicitly only for POST, PUT and PATCH: for GET, HEAD, OPTIONS and DELETE the body must be requested explicitly with `[FromBody]`). Explicit `[FromBody]`, `[FromServices]` and similar attributes are needed only to override this rule."
+      - type: paragraph
+        text: "Альтернатива — MVC-контролери: дії в класах, атрибути, багатий конвеєр фільтрів. Minimal API легші й швидше стартують, контролери дають конвенції для великих API."
+        text_en: "The alternative is MVC controllers: actions in classes, attributes, a rich filter pipeline. Minimal APIs are lighter and start faster, while controllers give conventions for large APIs."
+      - type: paragraph
+        text: "Вибір між двома підходами — не про «краще», а про потреби. Для маленьких сервісів і мікросервісів Minimal API дають менше церемоній і швидший старт. Для великого API з багатьма конвенціями, фільтрами й атрибутами контролери зручніші, бо дають усталену структуру. Обидва підходи можна змішувати в одному застосунку, і обидва працюють на тій самій маршрутизації та тому самому конвеєрі."
+        text_en: "Choosing between the two approaches is not about «better» but about needs. For small services and microservices Minimal APIs give less ceremony and faster startup. For a large API with many conventions, filters and attributes controllers are handier, because they give an established structure. Both can be mixed in one app, and both run on the same routing and the same pipeline."
+    interview:
+      - Яку відповідь дасть `GET /users/abc` на маршрут `/users/{id:int}` і чому?
+      - Звідки Minimal API бере значення параметрів обробника?
+      - Чим Minimal API відрізняються від контролерів?
+    interview_en:
+      - What response does `GET /users/abc` give for the route `/users/{id:int}`, and why?
+      - Where do Minimal APIs get handler parameter values from?
+      - How do Minimal APIs differ from controllers?
+  - id: configuration
+    level: junior
+    title: Конфігурація і середовища
+    title_en: Configuration and environments
+    blocks:
+      - type: paragraph
+        text: "`WebApplication.CreateBuilder` збирає конфігурацію з кількох джерел, і пізніше джерело перекриває раніше. За зростанням пріоритету: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (лише в `Development`), змінні середовища, аргументи командного рядка. Тому значення з `appsettings.json` легко підмінити в контейнері змінною середовища, не чіпаючи файл."
+        text_en: "`WebApplication.CreateBuilder` builds configuration from several sources, and a later one overrides an earlier one. In increasing priority: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (only in `Development`), environment variables, command-line arguments. So a value from `appsettings.json` is easy to replace in a container with an environment variable without touching the file."
+      - type: paragraph
+        text: "Ієрархічний ключ `ConnectionStrings:Default` у змінній середовища записують як `ConnectionStrings__Default`: двокрапка не працює на всіх платформах, тож подвійне підкреслення конфігурація сама перетворює на `:`. Секрети (паролі, ключі API) не кладуть у `appsettings.json`: локально це user secrets, на сервері — змінні середовища або сховище секретів."
+        text_en: "A hierarchical key `ConnectionStrings:Default` is written as `ConnectionStrings__Default` in an environment variable: the colon does not work on all platforms, so configuration converts the double underscore to `:` itself. Secrets (passwords, API keys) do not go into `appsettings.json`: locally they are user secrets, on a server they are environment variables or a secret store."
+      - type: paragraph
+        text: "Середовище визначають змінні `ASPNETCORE_ENVIRONMENT` і `DOTNET_ENVIRONMENT`. Якщо жодну не задано, застосунок вважає, що працює `Production`, тому сторінка винятків для розробника й інші налагоджувальні можливості вимкнені. `Development` задає, як правило, профіль запуску на машині розробника."
+        text_en: "The environment is defined by the `ASPNETCORE_ENVIRONMENT` and `DOTNET_ENVIRONMENT` variables. If neither is set, the app assumes it runs in `Production`, so the developer exception page and other debugging features are off. `Development` is usually set by a launch profile on a developer machine."
+      - type: callout
+        kind: note
+        text: "Запам'ятайте: `appsettings.json` — найнижчий за пріоритетом із типових джерел, а не найвищий. Аргументи командного рядка перекривають усе."
+        text_en: "Remember: `appsettings.json` has the lowest priority of the usual sources, not the highest. Command-line arguments override everything."
+    interview:
+      - У якому порядку читаються джерела конфігурації і яке перекриває яке?
+      - Як записати вкладений ключ у змінній середовища?
+      - Яке середовище отримає застосунок, якщо змінні середовища не задано?
+    interview_en:
+      - In what order are configuration sources read, and which one overrides which?
+      - How do you write a nested key in an environment variable?
+      - Which environment does an app get if no environment variables are set?
+  - id: options
+    level: middle
+    title: Шаблон Options і його валідація
+    title_en: The Options pattern and its validation
+    blocks:
+      - type: paragraph
+        text: "Замість читання конфігурації рядками застосунок зв'язує секцію з класом і просить у DI `IOptions<T>`. Інтерфейсів три, і вони відрізняються часом життя та реакцією на зміни файлу. `IOptions<T>` — singleton, значення фіксується при першому читанні й після цього не оновлюється. `IOptionsSnapshot<T>` — scoped: значення перераховується на кожен запит. `IOptionsMonitor<T>` — singleton, що дає актуальне значення через `CurrentValue` і повідомляє про зміни."
+        text_en: "Instead of reading configuration by string keys, the app binds a section to a class and asks DI for `IOptions<T>`. There are three interfaces, and they differ in lifetime and in how they react to file changes. `IOptions<T>` is a singleton: the value is fixed at the first read and never updated afterwards. `IOptionsSnapshot<T>` is scoped: the value is recomputed for each request. `IOptionsMonitor<T>` is a singleton that gives the current value through `CurrentValue` and notifies about changes."
+      - type: paragraph
+        text: "З цього випливає вибір для singleton-сервісу, який має бачити зміни без перезапуску: лише `IOptionsMonitor<T>`. `IOptionsSnapshot<T>` у singleton інжектити не можна, бо він scoped і це була б captive dependency. Файли `appsettings` за замовчуванням підключені з перечитуванням при зміні, тож нове значення дійде до монітора."
+        text_en: "This dictates the choice for a singleton service that must see changes without a restart: only `IOptionsMonitor<T>`. `IOptionsSnapshot<T>` cannot be injected into a singleton, because it is scoped and that would be a captive dependency. The `appsettings` files are added with reload on change by default, so a new value reaches the monitor."
+      - type: code
+        lang: csharp
+        source: |
+          builder.Services.AddOptions<MailOptions>()
+              .BindConfiguration("Mail")
+              .ValidateDataAnnotations()
+              .ValidateOnStart();   // fail at startup, not at first use
+
+          public class MailOptions
+          {
+              [Required] public string Host { get; set; } = "";
+          }
+      - type: paragraph
+        text: "Опції можна перевіряти правилами `DataAnnotations` або власним делегатом. Але перевірка за замовчуванням ледача: вона виконується, коли значення вперше створюється, тобто при першому зверненні до `Value`. Без `ValidateOnStart()` хост стартує успішно, а `OptionsValidationException` вилізе пізніше, в роботі, можливо, лише на рідкісній гілці коду. З `ValidateOnStart()` помилкова конфігурація зупиняє запуск одразу, і оркестратор не поверне такий под у ротацію."
+        text_en: "Options can be checked with `DataAnnotations` rules or a custom delegate. But validation is lazy by default: it runs when the value is first created, that is, on the first access to `Value`. Without `ValidateOnStart()` the host starts successfully and the `OptionsValidationException` surfaces later, at run time, possibly only on a rare code path. With `ValidateOnStart()` a faulty configuration stops startup immediately, and the orchestrator will not put such a pod into rotation."
+      - type: paragraph
+        text: "Варто пам'ятати й про межі шаблону. Options підходить для налаштувань, які не міняють форму під час роботи. Для чутливих даних, як-от паролі, він нічого не додає: вони так само беруться з конфігурації, тож їх ховають на рівні джерела (змінні середовища, сховище секретів). А якщо клас опцій потрібен лише одному сервісу, іноді простіше прив'язати секцію до звичайного об'єкта при старті, ніж тягнути весь механізм."
+        text_en: "The limits of the pattern are worth remembering too. Options suits settings that do not change shape at run time. For sensitive data such as passwords it adds nothing: they are taken from configuration all the same, so they are protected at the source level (environment variables, a secret store). And if an options class is needed by a single service, sometimes it is simpler to bind a section to a plain object at startup than to pull in the whole mechanism."
+    interview:
+      - Чим `IOptions`, `IOptionsSnapshot` і `IOptionsMonitor` відрізняються і що інжектити в singleton?
+      - Коли виконується валідація опцій і навіщо `ValidateOnStart`?
+    interview_en:
+      - How do `IOptions`, `IOptionsSnapshot` and `IOptionsMonitor` differ, and what do you inject into a singleton?
+      - When does options validation run, and what is `ValidateOnStart` for?
+  - id: auth-and-cors
+    level: middle
+    title: Автентифікація, авторизація і CORS
+    title_en: Authentication, authorization and CORS
+    blocks:
+      - type: paragraph
+        text: "Автентифікація відповідає на питання «хто це», авторизація — «що йому дозволено». Конфігурація автентифікації (наприклад `AddJwtBearer`) сама нічого не закриває. Ендпоінт без вимог авторизації лишається публічним, навіть якщо до запиту прикріплено недійсний токен. Закривають конкретні ендпоінти через `RequireAuthorization()` чи `[Authorize]`, а ролі й політики описують вимоги."
+        text_en: "Authentication answers «who is this», authorization answers «what may they do». Authentication configuration (for example `AddJwtBearer`) closes nothing by itself. An endpoint with no authorization requirements stays public even if an invalid token is attached to the request. Specific endpoints are closed through `RequireAuthorization()` or `[Authorize]`, and roles and policies describe the requirements."
+      - type: paragraph
+        text: "Відмови бувають двох видів, і клієнти їх розрізняють. Анонімному користувачу авторизація робить challenge: для JWT bearer це `401` із заголовком `WWW-Authenticate: Bearer`. Автентифікованому, але без потрібної ролі, вона робить forbid, тобто `403`. Типова помилка співбесіди: думати, що відсутність ролі дає `401`."
+        text_en: "Failures come in two kinds, and clients tell them apart. For an anonymous user, authorization issues a challenge: for JWT bearer that is `401` with a `WWW-Authenticate: Bearer` header. For an authenticated user without the required role, it issues a forbid, that is `403`. A typical interview mistake is to think a missing role gives `401`."
+      - type: paragraph
+        text: "Порядок у конвеєрі суттєвий: `UseAuthentication` має йти раніше за `UseAuthorization`, інакше авторизація побачить анонімного користувача. Щодо CORS, `UseCors` викликають після `UseRouting`, але до `UseAuthorization`, щоб політика діяла для ендпоінтів і preflight-запити не отримували `401`."
+        text_en: "Order in the pipeline matters: `UseAuthentication` must come before `UseAuthorization`, otherwise authorization sees an anonymous user. As for CORS, `UseCors` is called after `UseRouting` but before `UseAuthorization`, so the policy applies to endpoints and preflight requests do not get `401`."
+      - type: paragraph
+        text: "CORS — це послаблення політики одного походження в браузері, а не захист сервера. `curl` чи Postman ігнорують його повністю. Комбінація `AllowAnyOrigin` з `AllowCredentials` небезпечна, і CORS-сервіс не повертає для неї дійсної відповіді. Піддомени-шаблони на кшталт `https://*.example.com` потребують окремого `SetIsOriginAllowedToAllowWildcardSubdomains`. Preflight-запити `OPTIONS` middleware відповідає сам."
+        text_en: "CORS relaxes the browser's same-origin policy and is not server protection. `curl` or Postman ignore it entirely. Combining `AllowAnyOrigin` with `AllowCredentials` is insecure, and the CORS service does not return a valid response for it. Wildcard subdomains like `https://*.example.com` need a separate `SetIsOriginAllowedToAllowWildcardSubdomains`. The middleware answers preflight `OPTIONS` requests itself."
+    interview:
+      - Чим автентифікація відрізняється від авторизації і коли `401`, а коли `403`?
+      - Чи закриває `AddJwtBearer` ендпоінти сам по собі?
+      - Чи захищає CORS API від `curl` і чому порядок `UseCors` має значення?
+    interview_en:
+      - How does authentication differ from authorization, and when is it `401` versus `403`?
+      - Does `AddJwtBearer` protect endpoints by itself?
+      - Does CORS protect an API from `curl`, and why does the position of `UseCors` matter?
+  - id: scale-out
+    level: senior
+    title: "За балансувальником: ключі, проксі й health checks"
+    title_en: "Behind a load balancer: keys, proxies and health checks"
+    blocks:
+      - type: paragraph
+        text: "Коли застосунок працює у кількох екземплярах за балансувальником, з'являються проблеми, яких не було на одному вузлі. Перша — Data Protection. Cookie автентифікації й antiforgery-токени шифрує саме він, а за замовчуванням кожен вузол генерує й тримає власне кільце ключів. Запит, що потрапив на інший екземпляр, не розшифровується: користувача «викидає» з акаунта, а POST-форми падають на перевірці antiforgery, причому випадково. Лікують спільним сховищем ключів для всіх екземплярів (або прив'язкою користувача до одного вузла, що слабше рішення)."
+        text_en: "When an app runs as several instances behind a load balancer, problems appear that a single node never had. The first is Data Protection. It encrypts authentication cookies and antiforgery tokens, and by default every node generates and keeps its own key ring. A request that lands on a different instance cannot be decrypted: the user gets logged out, and POST forms fail antiforgery validation, at random. The cure is a shared key store for all instances (or pinning a user to one node, which is a weaker solution)."
+      - type: paragraph
+        text: "Друга проблема — проксі, що завершує TLS. Kestrel бачить лише HTTP-з'єднання від проксі, тому `UseHttpsRedirection` постійно переспрямовує на HTTPS, а проксі знову знімає шифрування, і виходить цикл. Forwarded headers middleware відновлює початкову схему з `X-Forwarded-Proto`. Він має стояти раніше за редирект і HSTS."
+        text_en: "The second problem is a proxy that terminates TLS. Kestrel sees only an HTTP connection from the proxy, so `UseHttpsRedirection` keeps redirecting to HTTPS while the proxy strips the encryption again, and a loop results. The forwarded headers middleware restores the original scheme from `X-Forwarded-Proto`. It must run before the redirect and HSTS."
+      - type: callout
+        kind: warning
+        text: "Не «виправляйте» це так: `ForwardLimit = null` разом із порожніми `KnownProxies` і `KnownNetworks`. Тоді заголовки приймаються від будь-якої адреси, і клієнт може підробити схему чи свою IP. Довіряйте лише відомим проксі."
+        text_en: "Do not «fix» it this way: `ForwardLimit = null` together with empty `KnownProxies` and `KnownNetworks`. Then headers are accepted from any address, and a client can forge the scheme or its own IP. Trust only known proxies."
+      - type: paragraph
+        text: "Третя — перевірки стану в Kubernetes. Liveness-проба має відповідати лише на питання «процес живий». Якщо в неї додати перевірку бази, то збій бази змусить оркестратор перезапускати здорові поди, а відновлення лише затягнеться. Залежності перевіряє readiness-проба: вона тимчасово виводить под із балансування й нікого не перезапускає. У ASP.NET Core це робиться тегами й `Predicate`."
+        text_en: "The third is health probes in Kubernetes. A liveness probe should answer only «is the process alive». If you add a database check to it, a database outage makes the orchestrator restart healthy pods, and recovery only drags on. Dependencies are checked by the readiness probe: it temporarily takes a pod out of load balancing and restarts no one. In ASP.NET Core this is done with tags and `Predicate`."
+      - type: code
+        lang: csharp
+        source: |
+          app.MapHealthChecks("/health/live", new HealthCheckOptions
+          {
+              Predicate = _ => false          // no checks: process is alive
+          });
+          app.MapHealthChecks("/health/ready", new HealthCheckOptions
+          {
+              Predicate = check => check.Tags.Contains("ready")   // db, cache...
+          });
+      - type: paragraph
+        text: "Спільне в усіх трьох випадках: поведінка одного вузла на ноутбуці не відтворює поведінки кластера. Тому перед масштабуванням корисно перелічити, що застосунок тримає в пам'яті процесу: ключі, кеш, сесії, фонові задачі. Кожен такий пункт — кандидат на спільне сховище, а не на «ну, працює ж локально»."
+        text_en: "What the three cases have in common: the behavior of one node on a laptop does not reproduce the behavior of a cluster. So before scaling it is useful to list what the app keeps in process memory: keys, cache, sessions, background jobs. Each such item is a candidate for a shared store rather than for «well, it works locally»."
+    interview:
+      - Користувачів викидає з акаунта після масштабування до кількох екземплярів. Що перевірити?
+      - Чому `UseHttpsRedirection` за проксі, що завершує TLS, зациклюється і як це виправити безпечно?
+      - Чому не можна ставити перевірку БД у liveness-пробу?
+    interview_en:
+      - Users get logged out after scaling to several instances. What do you check?
+      - Why does `UseHttpsRedirection` loop behind a TLS-terminating proxy, and how do you fix it safely?
+      - Why should you not put a database check in the liveness probe?
+  - id: runtime-pitfalls
+    level: senior
+    title: "Пастки часу виконання: HttpClient, фонові сервіси, Native AOT"
+    title_en: "Runtime pitfalls: HttpClient, background services, Native AOT"
+    blocks:
+      - type: heading
+        text: HttpClient
+        text_en: HttpClient
+      - type: paragraph
+        text: "Створювати новий `HttpClient` на кожен запит і звільняти його погано: кожен клієнт зі своїм обробником має власний пул з'єднань, а закрите TCP-з'єднання звільняє порт не одразу, тож під навантаженням порти вичерпуються. Один довгоживучий клієнт цього уникає, але DNS він перечитує лише для нових з'єднань, тому йому потрібен `PooledConnectionLifetime`. Зручніше брати клієнтів з `IHttpClientFactory`: вона повторно використовує обробники й сама їх ротує. Створеного клієнта фабрика вже не контролює, тож зберігати його в singleton назавжди не варто."
+        text_en: "Creating a new `HttpClient` for every request and disposing it is bad: each client with its own handler has its own connection pool, and a closed TCP connection does not release the port at once, so ports run out under load. A single long-lived client avoids this, but it re-reads DNS only for new connections, so it needs `PooledConnectionLifetime`. It is more convenient to take clients from `IHttpClientFactory`: it reuses handlers and rotates them itself. The factory no longer controls a client once it is created, so do not keep it in a singleton forever."
+      - type: heading
+        text: Одноразові сервіси з кореневого провайдера
+        text_en: Disposable services from the root provider
+      - type: paragraph
+        text: "Контейнер відстежує одноразові сервіси, які створив, і звільняє їх, коли завершується область, де їх розв'язано. Для кореневого провайдера це зупинка застосунку. Тому singleton, що на кожен виклик бере transient `IDisposable` з кореневого `IServiceProvider`, поступово накопичує об'єкти й відкриті ресурси. Лікує створення області на виклик (`CreateScope`) або власне керування `Dispose`."
+        text_en: "The container tracks the disposable services it created and disposes them when the scope they were resolved in ends. For the root provider that is application shutdown. So a singleton that takes a transient `IDisposable` from the root `IServiceProvider` on every call gradually accumulates objects and open resources. The cure is creating a scope per call (`CreateScope`) or managing `Dispose` yourself."
+      - type: heading
+        text: BackgroundService
+        text_en: BackgroundService
+      - type: paragraph
+        text: "Фоновий сервіс — це singleton, тож scoped-залежності він бере в явно створеній області. Hosted services за замовчуванням стартують послідовно в порядку реєстрації, тому довгий `StartAsync` одного затримує решту; важку роботу виносять в `ExecuteAsync`."
+        text_en: "A background service is a singleton, so it takes scoped dependencies in an explicitly created scope. Hosted services by default start sequentially in registration order, so a long `StartAsync` of one delays the rest; heavy work belongs in `ExecuteAsync`."
+      - type: heading
+        text: Native AOT
+        text_en: Native AOT
+      - type: paragraph
+        text: "Native AOT дає швидший старт і менше пам'яті, але забороняє рефлексію під час виконання. MVC-контролери з ним несумісні, тому API доводиться переписувати на Minimal API. Типи тіл запитів і відповідей описують у `JsonSerializerContext`, який створює source generator, інакше серіалізація впаде. Це справжня ціна рішення: вона торкається архітектури, а не одного перемикача."
+        text_en: "Native AOT gives faster startup and less memory, but it forbids runtime reflection. MVC controllers are incompatible with it, so the API has to be rewritten to Minimal APIs. The types of request and response bodies are described in a `JsonSerializerContext` created by a source generator, otherwise serialization will fail. This is the real cost of the decision: it affects architecture, not a single switch."
+      - type: paragraph
+        text: "Об'єднує всі ці пастки одне: вони не ламаються на старті й не ловляться в локальному тесті. Витік пам'яті з'являється за добу, фоновий сервіс падає на рідкісних даних, яких у тесті немає, а ротація DNS потрібна лише в оркестраторі. Тож ознакою сильного інженера є не знання API, а вміння передбачити, що саме зміниться при довгому навантаженні."
+        text_en: "One thing unites all these pitfalls: they do not break at startup and are not caught by a local test. A memory leak appears in a day, a background service fails on rare data a test never has, and DNS rotation matters only under an orchestrator. So a mark of a strong engineer is not knowing the API but being able to predict what will change under long-running load."
+    interview:
+      - Чому не слід створювати `HttpClient` на кожен запит і що робити натомість?
+      - Чому пам'ять росте, якщо singleton бере transient `IDisposable` із кореневого провайдера?
+      - Як отримати scoped-сервіс у фоновому сервісі і чому довгий `StartAsync` шкодить?
+      - Що доведеться змінити в API на контролерах, щоб опублікувати його як Native AOT?
+    interview_en:
+      - Why should you not create an `HttpClient` per request, and what do you do instead?
+      - Why does memory grow when a singleton takes a transient `IDisposable` from the root provider?
+      - How do you get a scoped service in a background service, and why is a long `StartAsync` harmful?
+      - What has to change in a controller-based API to publish it as Native AOT?
+sources:
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/
+  - https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes
+  - https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/guidelines
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/environments
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options
+  - https://learn.microsoft.com/en-us/aspnet/core/security/authentication/
+  - https://learn.microsoft.com/en-us/aspnet/core/security/cors
+  - https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/web-farm
+  - https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer
+  - https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks
+  - https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/http/httpclient-guidelines
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services
+  - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/native-aot

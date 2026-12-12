@@ -1,0 +1,392 @@
+id: dotnet-clr
+topic: dotnet-clr
+order: 1
+title: CLR, пам'ять і GC
+title_en: CLR, memory and GC
+summary: Як .NET виконує код, де живуть типи-значення й посилальні типи, як працює збирач сміття з поколіннями й чому це важливо для Dispose, Span і продуктивності сервісу.
+summary_en: How .NET runs code, where value and reference types live, how the garbage collector and its generations work, and why that matters for Dispose, Span and service performance.
+sections:
+  - id: runtime-and-types
+    level: junior
+    title: CLR, JIT і два види типів
+    title_en: The CLR, the JIT and two kinds of types
+    blocks:
+      - type: paragraph
+        text: "CLR (common language runtime) — це середовище, у якому виконується керований код. Компілятор C# перетворює вихідний код не на машинні інструкції, а на проміжну мову IL разом із метаданими. Під час запуску JIT-компілятор перекладає IL у нативний код для конкретного процесора, а решту сервісів — збирання сміття, перевірку типів, обробку винятків — надає сам рантайм."
+        text_en: "The CLR (common language runtime) is the environment in which managed code runs. The C# compiler turns source code not into machine instructions but into the intermediate language IL together with metadata. At run time the JIT compiler translates IL into native code for the specific processor, and the rest of the services (garbage collection, type checking, exception handling) come from the runtime itself."
+      - type: paragraph
+        text: "JIT працює ступінчасто (tiered compilation, увімкнена за замовчуванням із .NET Core 3.0). Перший рівень швидко генерує неоптимізований код або бере заздалегідь скомпільований, щоб застосунок стартував швидше, а другий у фоні перекомпільовує методи з оптимізаціями. Звідси типове спостереження: перші виклики повільніші, а далі код «розганяється»."
+        text_en: "The JIT works in steps (tiered compilation, enabled by default since .NET Core 3.0). The first tier quickly produces unoptimized code or takes precompiled code so that the application starts faster, and the second tier recompiles methods with optimizations in the background. Hence the familiar observation: the first calls are slower and then the code «warms up»."
+      - type: paragraph
+        text: "Є й альтернативи JIT. Формат ReadyToRun додає до збірки готовий нативний код поруч з IL: старт швидший, файли більші, а JIT усе одно лишається для того, що не передкомпільовано. Native AOT компілює все під час публікації, і під час роботи JIT уже немає. Ціна — обмеження: не можна завантажувати збірки динамічно (`Assembly.LoadFile`) і генерувати код у рантаймі (`System.Reflection.Emit`)."
+        text_en: "There are alternatives to the JIT. The ReadyToRun format adds ready native code to the assembly next to the IL: startup is faster, files are bigger, and the JIT still remains for whatever is not precompiled. Native AOT compiles everything at publish time and there is no JIT at run time. The price is restrictions: you cannot load assemblies dynamically (`Assembly.LoadFile`) or generate code at run time (`System.Reflection.Emit`)."
+      - type: paragraph
+        text: "У .NET два види типів. Тип-значення (`int`, `struct`, `enum`) зберігає дані безпосередньо у змінній, тому присвоєння й передача в метод копіюють усе значення. Посилальний тип (`class`, масиви, `string`, делегати) зберігає в змінній лише посилання на об'єкт у керованій купі, тож присвоєння копіює посилання, а об'єкт лишається один."
+        text_en: "There are two kinds of types in .NET. A value type (`int`, `struct`, `enum`) stores data directly in the variable, so assignment and passing to a method copy the whole value. A reference type (`class`, arrays, `string`, delegates) stores in the variable only a reference to an object on the managed heap, so assignment copies the reference and the object stays single."
+      - type: code
+        lang: csharp
+        source: |
+          var a = new PointStruct { X = 1 };
+          var b = a;            // copy of the value
+          b.X = 2;
+
+          var c = new PointClass { X = 1 };
+          var d = c;            // copy of the reference
+          d.X = 2;
+
+          Console.WriteLine($"{a.X} {c.X}");   // 1 2
+
+          struct PointStruct { public int X; }
+          class PointClass { public int X; }
+      - type: paragraph
+        text: "Міф «структури живуть у стеку, класи в купі» спрощує. Локальна змінна-структура справді може лежати в стеку, але поле структури всередині об'єкта лежить у купі разом із ним, а елементи `List<Point>` — у внутрішньому масиві в купі. Правильніше казати: тип-значення живе там, де його власник."
+        text_en: "The myth «structs live on the stack, classes on the heap» is a simplification. A local struct variable really can sit on the stack, but a struct field inside an object sits on the heap together with it, and the elements of `List<Point>` sit in an internal array on the heap. It is more accurate to say that a value type lives where its owner lives."
+      - type: paragraph
+        text: "Змінна посилального типу, передана в метод, теж передається за значенням: копіюється посилання. Тому метод може змінити вміст того самого списку, але присвоєння `items = new List<int>()` усередині методу змінює лише локальну копію посилання й викликач цього не побачить. Щоб метод міг підмінити саму змінну викликача, потрібен параметр `ref`, який діє як псевдонім змінної."
+        text_en: "A reference-type variable passed to a method is also passed by value: the reference is copied. So the method can change the contents of the same list, but the assignment `items = new List<int>()` inside the method changes only the local copy of the reference and the caller will not see it. For a method to replace the caller's variable itself you need a `ref` parameter, which acts as an alias of the variable."
+      - type: code
+        lang: csharp
+        source: |
+          int n = 1;
+          Add(n);          // copy: n stays 1
+          AddRef(ref n);   // alias: n becomes 2
+          Console.WriteLine(n);
+
+          static void Add(int x) { x++; }
+          static void AddRef(ref int x) { x++; }
+    interview:
+      - Що таке CLR, IL і JIT і як вони пов'язані?
+      - Чим тип-значення відрізняється від посилального при присвоєнні й передачі в метод?
+      - Чи правда, що структури завжди лежать у стеку?
+      - Чим Native AOT відрізняється від JIT і які в нього обмеження?
+    interview_en:
+      - What are the CLR, IL and the JIT, and how are they related?
+      - How does a value type differ from a reference type on assignment and when passed to a method?
+      - Is it true that structs always live on the stack?
+      - How does Native AOT differ from the JIT and what are its limits?
+  - id: gc-roots-and-disposal
+    level: junior
+    title: Що збирає GC і що мусите звільнити ви
+    title_en: What the GC collects and what you must release
+    blocks:
+      - type: paragraph
+        text: "Збирач сміття (GC) керує пам'яттю керованої купи: виділяє її під нові об'єкти й звільняє, коли вони більше не потрібні. Критерій «не потрібні» — недосяжність. GC виходить від коренів (статичні поля, локальні змінні в стеках потоків, регістри процесора, GC-хендли, черга фіналізації), обходить усі посилання й вважає сміттям усе, до чого дійти не вдалося."
+        text_en: "The garbage collector (GC) manages the memory of the managed heap: it allocates it for new objects and reclaims it when they are no longer needed. The criterion for «no longer needed» is unreachability. The GC starts from the roots (static fields, local variables on thread stacks, CPU registers, GC handles, the finalization queue), follows all the references and treats everything it could not reach as garbage."
+      - type: paragraph
+        text: "З цього випливають два наслідки. Перший: два об'єкти, що посилаються лише один на одного, але недосяжні від коренів, будуть зібрані: циклічні посилання GC не лякають, і лічильників посилань у нього немає. Другий: об'єкт, на який досі веде шлях від кореня, зберуть не раніше, ніж шлях зникне, хоч би ним ніхто й не користувався. Так виникають витоки в керованій пам'яті."
+        text_en: "Two consequences follow. First: two objects that reference only each other but are unreachable from the roots will be collected: circular references do not bother the GC, and it has no reference counters. Second: an object that still has a path from a root will not be collected until the path disappears, even if nobody uses it. This is how leaks in managed memory happen."
+      - type: paragraph
+        text: "GC опікується лише керованою пам'яттю. Файлові дескриптори, сокети, з'єднання з базою, блоки пам'яті з `Marshal.AllocHGlobal` чи ті, що повернула нативна бібліотека, лежать за межами купи, і збирач їх не бачить. Такі ресурси треба звільняти явно, зазвичай через інтерфейс `IDisposable`; рекомендований спосіб обгорнути сирий дескриптор — `SafeHandle`, а не поле `IntPtr`."
+        text_en: "The GC takes care only of managed memory. File handles, sockets, database connections, blocks of memory from `Marshal.AllocHGlobal` or those returned by a native library lie outside the heap and the collector does not see them. Such resources must be released explicitly, usually through the `IDisposable` interface; the recommended way to wrap a raw handle is `SafeHandle`, not an `IntPtr` field."
+      - type: code
+        lang: csharp
+        source: |
+          // The file is closed when the scope ends, even on an exception
+          using var stream = new FileStream("data.bin", FileMode.Create);
+          stream.WriteByte(1);
+
+          // Equivalent block form
+          using (var other = new MemoryStream())
+          {
+              other.WriteByte(2);
+          }   // Dispose is called here
+      - type: paragraph
+        text: "Конструкція `using` компілюється в `try`/`finally`, тож `Dispose` викликається за будь-якого виходу з блоку, включно з винятком. Оголошення `using var` звільняє змінну наприкінці її області видимості. Важливо розуміти, що `Dispose` звільняє ресурси, а не пам'ять самого об'єкта: пам'ять об'єкта, як і раніше, звільняє тільки GC, коли об'єкт стане недосяжним. GC теж сам `Dispose` не викликає."
+        text_en: "The `using` construct compiles to `try`/`finally`, so `Dispose` is called on any exit from the block, including an exception. The `using var` declaration disposes the variable at the end of its scope. It is important to understand that `Dispose` releases resources, not the memory of the object itself: the object's memory is still freed only by the GC once the object becomes unreachable. The GC does not call `Dispose` by itself either."
+      - type: callout
+        kind: warning
+        text: "Фраза «GC сам викликає `Dispose`» на співбесіді — помилка. GC викликає лише фіналізатор, і то в невизначений момент, а на завершення застосунку покладатися не можна. Звільняйте ресурси через `using`."
+        text_en: "The phrase «the GC calls `Dispose` itself» is a mistake in an interview. The GC calls only the finalizer, and at an undefined moment, and you cannot rely on it at application shutdown. Release resources with `using`."
+    interview:
+      - Які об'єкти може зібрати збирач сміття?
+      - Чи збере GC два об'єкти, що посилаються один на одного?
+      - Які ресурси GC не звільняє і чим їх звільняти?
+      - Що робить `using` і чи викликає `Dispose` сам GC?
+    interview_en:
+      - Which objects can the garbage collector reclaim?
+      - Will the GC collect two objects that reference each other?
+      - Which resources does the GC not release and how do you release them?
+      - What does `using` do, and does the GC call `Dispose` itself?
+  - id: generations
+    level: middle
+    title: Покоління GC
+    title_en: GC generations
+    blocks:
+      - type: paragraph
+        text: "Збирати всю купу при кожній збірці дорого, тому GC ділить об'єкти на покоління, спираючись на спостереження: нові об'єкти живуть коротко, а старі довго. Покоління 0 — найновіші об'єкти, у ньому створюється майже все. Об'єкт, який пережив збірку, переходить на покоління вище: з 0 у 1, з 1 у 2. Покоління 2 — довгожителі: кеші, статичні дані, довготривалі колекції."
+        text_en: "Collecting the whole heap on every collection is expensive, so the GC divides objects into generations, relying on an observation: new objects live briefly and old ones live long. Generation 0 holds the newest objects and almost everything is created there. An object that survives a collection moves one generation up: from 0 to 1, from 1 to 2. Generation 2 is for long-lived objects: caches, static data, long-lived collections."
+      - type: code
+        lang: csharp
+        source: |
+          var order = new object();
+          Console.Write(GC.GetGeneration(order));   // 0
+          GC.Collect();
+          Console.Write(GC.GetGeneration(order));   // 1
+          GC.Collect();
+          Console.Write(GC.GetGeneration(order));   // 2
+          GC.KeepAlive(order);
+      - type: paragraph
+        text: "Цей фрагмент виводить `012`. Чергова збірка покоління 0 швидка, бо покоління мале і більшість його об'єктів уже мертва, а збірка покоління 2 охоплює всю керовану купу й коштує найдорожче. Тому здоровий сервіс здебільшого проходить дешеві збірки покоління 0, а повні збірки трапляються рідко. Вручну викликати `GC.Collect()` у прикладному коді майже завжди помилка: збирач краще знає, коли збирати."
+        text_en: "This snippet prints `012`. An ordinary generation 0 collection is fast, because the generation is small and most of its objects are already dead, while a generation 2 collection covers the whole managed heap and costs the most. So a healthy service mostly goes through cheap generation 0 collections, and full collections are rare. Calling `GC.Collect()` manually in application code is almost always a mistake: the collector knows better when to collect."
+      - type: paragraph
+        text: "Об'єкти від 85 000 байтів (зазвичай великі масиви) потрапляють у купу великих об'єктів (LOH), яку обробляють разом із поколінням 2. Перемістити великий об'єкт дорого, тому LOH за замовчуванням не ущільнюють, а ведуть список вільних проміжків. Користувацький код може розміщувати об'єкти лише в поколінні 0 чи в LOH; решту поколінь заповнює лише сам GC, підвищуючи вцілілих."
+        text_en: "Objects of 85,000 bytes or more (usually large arrays) go to the large object heap (LOH), which is processed together with generation 2. Moving a large object is expensive, so the LOH is not compacted by default and is managed through a list of free gaps instead. User code can place objects only in generation 0 or in the LOH; the other generations are filled by the GC itself, promoting survivors."
+      - type: paragraph
+        text: "Для великого масиву `GC.GetGeneration` одразу повертає 2: `new byte[100_000]` лежить у поколінні 2, а `new byte[1000]` — у нульовому. Це й є пастка частих великих тимчасових алокацій, яку розбирає останній розділ."
+        text_en: "For a large array `GC.GetGeneration` returns 2 at once: `new byte[100_000]` is in generation 2 while `new byte[1000]` is in generation 0. This is exactly the trap of frequent large temporary allocations, which the last section covers."
+      - type: callout
+        kind: note
+        text: "Збірка покоління 0 чи 1 збирає й молодші покоління; збірка покоління 2 — повна, вона охоплює всю купу, включно з LOH."
+        text_en: "A generation 0 or 1 collection collects the younger generations as well; a generation 2 collection is full and covers the whole heap, including the LOH."
+    interview:
+      - Навіщо GC ділить купу на покоління?
+      - У якому поколінні опиниться новий об'єкт і що з ним станеться після збірок?
+      - Що таке LOH, з якого розміру об'єкт туди потрапляє і чому її не ущільнюють?
+      - Чи варто викликати `GC.Collect()` вручну?
+    interview_en:
+      - Why does the GC divide the heap into generations?
+      - In which generation does a new object land and what happens to it after collections?
+      - What is the LOH, from what size does an object go there and why is it not compacted?
+      - Should you call `GC.Collect()` manually?
+  - id: boxing-and-structs
+    level: middle
+    title: Boxing і підводні камені структур
+    title_en: Boxing and the pitfalls of structs
+    blocks:
+      - type: paragraph
+        text: "Упаковування (boxing) — це перетворення значення на `object` або на інтерфейс, який воно реалізує. Рантайм створює в купі новий об'єкт і копіює в нього значення. Розпаковування — зворотна явна операція. Кожне упаковування — алокація: тисяча упакованих `int` дає близько 24 000 байтів, тобто по 24 байти на значення (на 64-бітній платформі). У гарячому коді це тисячі зайвих об'єктів для GC."
+        text_en: "Boxing is converting a value to `object` or to an interface that it implements. The runtime creates a new object on the heap and copies the value into it. Unboxing is the reverse explicit operation. Every boxing is an allocation: a thousand boxed `int` values give about 24,000 bytes, that is 24 bytes per value (on a 64-bit platform). In hot code these are thousands of extra objects for the GC."
+      - type: paragraph
+        text: "Упакована копія незалежна від оригіналу. Тому змінювана структура, приведена до інтерфейсу, ламає інтуїцію: виклик методу через інтерфейс змінює копію в купі, а оригінальна змінна лишається як була."
+        text_en: "The boxed copy is independent of the original. That is why a mutable struct cast to an interface breaks intuition: a method call through the interface changes the copy on the heap while the original variable stays as it was."
+      - type: code
+        lang: csharp
+        source: |
+          var counter = new Counter();
+          ICounter boxed = counter;      // boxing: a copy on the heap
+          boxed.Increment();
+          Console.WriteLine($"{counter.Value} {((Counter)boxed).Value}");   // 0 1
+
+          interface ICounter { void Increment(); }
+
+          struct Counter : ICounter
+          {
+              public int Value;
+              public void Increment() => Value++;
+          }
+      - type: paragraph
+        text: "Розпаковувати можна лише в точний тип, який упаковано. Якщо в `object` лежить `int`, то `(long)boxed` кидає `InvalidCastException`, хоч `int` і неявно розширюється до `long`. Правильно спершу розпакувати в `int`, а потім розширити: `(long)(int)boxed`. Це частий каверзний приклад на співбесідах."
+        text_en: "You can unbox only to the exact type that was boxed. If an `object` holds an `int`, `(long)boxed` throws `InvalidCastException`, even though `int` widens to `long` implicitly. The right way is to unbox to `int` first and then widen: `(long)(int)boxed`. This is a common tricky example in interviews."
+      - type: paragraph
+        text: "Друга пастка — копії. Елемент масиву структур є змінною, тож `points[0].Bump()` змінює його на місці. А змінна `foreach` отримує копію елемента, тому виклик методу, що змінює структуру, змінить лише копію, і компілятор мовчить, бо виклик методу дозволений. Список теж вручну не змінити через індексатор: `list[0].X++` не скомпілюється саме тому, що індексатор повертає копію."
+        text_en: "The second trap is copies. An element of a struct array is a variable, so `points[0].Bump()` changes it in place. But the `foreach` variable receives a copy of the element, so a method call that mutates the struct changes only the copy, and the compiler says nothing because a method call is allowed. A list cannot be changed through its indexer either: `list[0].X++` does not compile precisely because the indexer returns a copy."
+      - type: paragraph
+        text: "Звідси рекомендації з настанов проєктування: обирати `struct` лише для невеликих (приблизно до 16 байтів), незмінних типів, які логічно є одним значенням і рідко упаковуються. Замінювати великий клас на структуру заради «економії алокацій» небезпечно: кожна передача копіюватиме всі байти, а приведення до інтерфейсу все одно алокуватиме. Зазвичай виграє той, хто змінює не тип, а кількість алокацій."
+        text_en: "Hence the design guideline recommendations: choose `struct` only for small (roughly up to 16 bytes), immutable types that are logically a single value and are rarely boxed. Replacing a large class with a struct to «save allocations» is dangerous: every pass will copy all the bytes, and casting to an interface will still allocate. Usually the winner is the one who changes not the type but the number of allocations."
+      - type: callout
+        kind: warning
+        text: "Змінювану структуру не варто ховати за інтерфейсом чи класти в `foreach` із викликом мутуючих методів: результат працює над копією. Для структур роблять поля `readonly`."
+        text_en: "Do not hide a mutable struct behind an interface or call mutating methods on it in a `foreach`: the result works on a copy. Make struct fields `readonly`."
+    interview:
+      - Що таке boxing і чому він шкодить продуктивності?
+      - Що виведе код, який викликає змінювальний метод структури через інтерфейс?
+      - Чому `(long)boxed` кидає виняток, якщо всередині `int`?
+      - Коли обирати `struct`, а коли `class`?
+    interview_en:
+      - What is boxing and why does it hurt performance?
+      - What does code print that calls a mutating struct method through an interface?
+      - Why does `(long)boxed` throw if there is an `int` inside?
+      - When do you choose `struct` and when `class`?
+  - id: finalizers-and-dispose
+    level: middle
+    title: Фіналізатори й шаблон Dispose
+    title_en: Finalizers and the Dispose pattern
+    blocks:
+      - type: paragraph
+        text: "Фіналізатор (`~Type()`) — метод, який GC викликає перед тим, як вивільнити недосяжний об'єкт. Його не можна оголосити в структурі й не можна викликати вручну. Момент запуску обирає GC: він настає не одразу після втрати посилання, а в невизначений час. У .NET 5 і новіших фіналізатори до того ж не запускаються при завершенні застосунку, тому на них не покладаються як на єдиний спосіб прибирання."
+        text_en: "A finalizer (`~Type()`) is a method that the GC calls before reclaiming an unreachable object. It cannot be declared in a struct and cannot be called manually. The GC chooses the moment: it comes not right after the reference is lost but at an undefined time. In .NET 5 and later finalizers are also not run at application shutdown, so they are not relied on as the only means of cleanup."
+      - type: paragraph
+        text: "Об'єкт із фіналізатором коштує дорожче: його заносять у чергу фіналізації, і для звільнення пам'яті потрібні додаткові кроки, тож він живе довше. Тому фіналізатор пишуть лише для класу, що напряму володіє неуправлюваним ресурсом, і то зазвичай уникають, обгортаючи ресурс у `SafeHandle`. Для керованих полів, як-от потік чи з'єднання, фіналізатор не потрібен."
+        text_en: "An object with a finalizer costs more: it is added to the finalization queue and freeing its memory needs extra steps, so it lives longer. So a finalizer is written only for a class that directly owns an unmanaged resource, and even then it is usually avoided by wrapping the resource in a `SafeHandle`. Managed fields such as a stream or a connection do not need a finalizer."
+      - type: paragraph
+        text: "Класичний шаблон складається з відкритого `Dispose()` і захищеного `Dispose(bool disposing)`. Публічний метод викликає `Dispose(true)` і `GC.SuppressFinalize(this)`: прибирання вже зроблено, тож GC не мусить запускати фіналізатор, і об'єкт не переживає зайву збірку. Фіналізатор, якщо він є, викликає `Dispose(false)`."
+        text_en: "The classic pattern consists of a public `Dispose()` and a protected `Dispose(bool disposing)`. The public method calls `Dispose(true)` and `GC.SuppressFinalize(this)`: the cleanup is done, so the GC need not run the finalizer and the object does not survive an extra collection. The finalizer, if there is one, calls `Dispose(false)`."
+      - type: code
+        lang: csharp
+        source: |
+          class Connection : IDisposable
+          {
+              private bool _disposed;
+              private readonly Stream _log = new MemoryStream();   // managed
+
+              public void Dispose()
+              {
+                  Dispose(true);
+                  GC.SuppressFinalize(this);
+              }
+
+              protected virtual void Dispose(bool disposing)
+              {
+                  if (_disposed) return;          // idempotent
+                  if (disposing) _log.Dispose();  // only managed objects here
+                  // release unmanaged resources here
+                  _disposed = true;
+              }
+          }
+      - type: paragraph
+        text: "Гілка `disposing == false` виконується з фіналізатора, а порядок фіналізації керованих об'єктів не визначений: поле на кшталт `_log` могло вже бути звільнене. Тому в ній зачіпають лише неуправлювані ресурси. Керовані об'єкти звільняють у гілці `true`. Окрім того, `Dispose` має бути ідемпотентним: повторний виклик (явний плюс `using`) нічого не робить і не кидає винятку, для чого й служить прапорець `_disposed`. Виняток `ObjectDisposedException` кидають інші члени, коли ними користуються після звільнення."
+        text_en: "The `disposing == false` branch runs from the finalizer, and the finalization order of managed objects is undefined: a field such as `_log` may already be disposed. So only unmanaged resources are touched there. Managed objects are released in the `true` branch. In addition, `Dispose` must be idempotent: a repeated call (an explicit one plus `using`) does nothing and throws no exception, which is what the `_disposed` flag is for. `ObjectDisposedException` is thrown by other members when they are used after disposal."
+      - type: callout
+        kind: note
+        text: "`GC.SuppressFinalize` не прискорює збірку й не забороняє повторний `Dispose`. Він лише знімає об'єкт із черги фіналізації. Якщо у типу фіналізатора немає, виклик нічого не робить."
+        text_en: "`GC.SuppressFinalize` does not speed up collection and does not forbid a second `Dispose`. It only removes the object from the finalization queue. If the type has no finalizer, the call does nothing."
+    interview:
+      - Чим фіналізатор відрізняється від `Dispose` і чому на нього не можна покладатися?
+      - Навіщо `Dispose()` викликає `GC.SuppressFinalize(this)`?
+      - Для чого параметр `disposing` і що не можна робити в гілці `false`?
+      - Що має робити `Dispose`, якщо його викликали двічі?
+    interview_en:
+      - How does a finalizer differ from `Dispose` and why can it not be relied on?
+      - Why does `Dispose()` call `GC.SuppressFinalize(this)`?
+      - What is the `disposing` parameter for and what must you not do in the `false` branch?
+      - What should `Dispose` do if it is called twice?
+  - id: span-and-memory
+    level: middle
+    title: Span, stackalloc і ref struct
+    title_en: Span, stackalloc and ref struct
+    blocks:
+      - type: paragraph
+        text: "`Span<T>` — це «вікно» на неперервний шматок пам'яті: масив, його частину, рядок, стекову чи неуправлювану пам'ять. Він сам нічого не копіює. Тому зріз `numbers.AsSpan(1, 3)` не створює новий масив, а запис через зріз змінює вихідний масив. Така безалокаційна робота з частинами даних і є головним призначенням типу, наприклад під час розбору рядків і буферів."
+        text_en: "`Span<T>` is a «window» onto a contiguous piece of memory: an array, a part of it, a string, stack or unmanaged memory. It copies nothing itself. So the slice `numbers.AsSpan(1, 3)` does not create a new array, and a write through the slice changes the source array. Allocation-free work with parts of data is the main purpose of the type, for example when parsing strings and buffers."
+      - type: code
+        lang: csharp
+        source: |
+          int[] numbers = [1, 2, 3, 4, 5];
+          Span<int> middle = numbers.AsSpan(1, 3);
+          middle[0] = 42;
+          Console.WriteLine(string.Join(",", numbers));   // 1,42,3,4,5
+      - type: paragraph
+        text: "`Span<T>` оголошено як `ref struct`: екземпляр може вказувати на пам'ять стеку, тому компілятор не дозволяє йому потрапити в керовану купу. Звідси заборони: не можна зробити поле звичайного класу, захопити в лямбду, упакувати в `object`, тримати через межу `await`. Локальні змінні, параметри, зрізи в синхронних методах дозволені. Якщо дані треба зберегти в полі чи передати в async-метод, беруть `Memory<T>`, який є звичайною структурою і може жити в купі."
+        text_en: "`Span<T>` is declared as a `ref struct`: an instance may point to stack memory, so the compiler does not let it reach the managed heap. Hence the bans: it cannot be a field of an ordinary class, be captured in a lambda, boxed into `object`, held across an `await` boundary. Locals, parameters and slices in synchronous methods are allowed. If the data must be stored in a field or passed to an async method, use `Memory<T>`, which is an ordinary struct and can live on the heap."
+      - type: paragraph
+        text: "`stackalloc` виділяє масив прямо в стеку поточного виклику. Це не навантажує GC, а пам'ять зникає разом із методом. Результат записують у `Span<T>`, і безпечний код обходиться без `unsafe`. Розмір може бути змінною, але стек обмежений, і його переповнення завершує процес `StackOverflowException`, який перехопити не можна."
+        text_en: "`stackalloc` allocates an array right on the stack of the current call. This puts no load on the GC and the memory disappears with the method. The result is assigned to a `Span<T>`, so safe code does without `unsafe`. The size can be a variable, but the stack is limited, and overflowing it ends the process with a `StackOverflowException` that cannot be caught."
+      - type: code
+        lang: csharp
+        source: |
+          static int Sum(ReadOnlySpan<byte> data)
+          {
+              const int Limit = 256;
+              // small data on the stack, big data on the heap
+              Span<byte> buffer = data.Length <= Limit
+                  ? stackalloc byte[Limit]
+                  : new byte[data.Length];
+              data.CopyTo(buffer);
+              int sum = 0;
+              foreach (var b in buffer[..data.Length]) sum += b;
+              return sum;
+          }
+      - type: paragraph
+        text: "Тому на практиці використовують умову: малі буфери беруть зі стеку, великі виділяють у купі. `Span<byte>` однаково працює з обома джерелами пам'яті, і решта коду від вибору не залежить."
+        text_en: "That is why in practice a condition is used: small buffers come from the stack and large ones are allocated on the heap. `Span<byte>` works equally with both sources of memory, and the rest of the code does not depend on the choice."
+    interview:
+      - Що таке `Span<T>` і чому зріз не копіює дані?
+      - Чому `Span<T>` не можна зробити полем класу чи захопити в лямбду?
+      - Чим `Memory<T>` відрізняється від `Span<T>`?
+      - Навіщо перед `stackalloc` перевіряють розмір?
+    interview_en:
+      - What is `Span<T>` and why does a slice not copy data?
+      - Why can `Span<T>` not be a class field or be captured in a lambda?
+      - How does `Memory<T>` differ from `Span<T>`?
+      - Why is the size checked before `stackalloc`?
+  - id: memory-pressure
+    level: senior
+    title: "Тиск на GC: LOH, пули й витоки"
+    title_en: "GC pressure: the LOH, pools and leaks"
+    blocks:
+      - type: paragraph
+        text: "Типовий інцидент: сервіс на кожен запит створює тимчасовий `byte[]` на мегабайт, у профайлері часті збірки покоління 2 і фрагментація. Причина в LOH. Масив більший за 85 000 байтів потрапляє туди, а LOH збирають лише під час збірки покоління 2 і за замовчуванням не ущільнюють. Кожен мегабайтний буфер наближає повну збірку, а дірки між мертвими буферами фрагментують купу. Виклик `GC.Collect()` після запиту проблему лише посилить, бо додасть ще повних збірок."
+        text_en: "A typical incident: on every request a service creates a temporary 1 MB `byte[]`, and the profiler shows frequent generation 2 collections and fragmentation. The cause is the LOH. An array larger than 85,000 bytes lands there, and the LOH is collected only during a generation 2 collection and is not compacted by default. Each megabyte buffer brings a full collection closer, and gaps between dead buffers fragment the heap. Calling `GC.Collect()` after a request would only make the problem worse by adding more full collections."
+      - type: paragraph
+        text: "Лікує повторне використання буферів: `ArrayPool<byte>.Shared`. `Rent(n)` повертає масив довжиною щонайменше `n`, а не рівно `n`, тож довжину даних тримають окремо. Вміст масиву може лишитися від попереднього власника, тому на нулі розраховувати не можна. Після `Return` масивом користуватися не можна, бо його може отримати інший виклик, а `Return` кладуть у `finally`. Параметр `clearArray: true` обнуляє масив при поверненні; із `false` вміст лишається як є. Якщо масив не повернути, нічого страшного не станеться: його збере GC, пул лише втратить нагоду його перевикористати."
+        text_en: "The cure is reusing buffers: `ArrayPool<byte>.Shared`. `Rent(n)` returns an array of at least `n` length, not exactly `n`, so the data length is kept separately. The array contents may be left over from a previous owner, so you cannot count on zeros. After `Return` you must not use the array, because another call may get it, and `Return` goes into `finally`. The `clearArray: true` parameter zeroes the array on return; with `false` the contents stay as they are. If you do not return the array nothing terrible happens: the GC collects it and the pool only loses the chance to reuse it."
+      - type: code
+        lang: csharp
+        source: |
+          var pool = ArrayPool<byte>.Shared;
+          byte[] buffer = pool.Rent(1_000_000);   // length may be larger
+          try
+          {
+              int used = FillBuffer(buffer);       // our own method, returns data length
+              Process(buffer.AsSpan(0, used));     // work only with what is filled
+          }
+          finally
+          {
+              pool.Return(buffer, clearArray: true);   // never use buffer after this
+          }
+      - type: paragraph
+        text: "Другий класичний клас проблем — витоки пам'яті керованого коду. Дамп показує тисячі екземплярів `OrderSession`, і шлях до кореня в кожного йде крізь статичну подію. Підписка `+=` кладе в делегат подієвого джерела сильне посилання на підписника. Поки живе статичне джерело, живуть і всі сесії, які на нього підписалися й забули відписатися. Це звичайна досяжність від кореня, а не збій GC, тому ліки — симетричний `-=`, наприклад у `Dispose` сесії. Слабкі посилання дає лише окремий шаблон weak event."
+        text_en: "The second classic class of problems is memory leaks in managed code. A dump shows thousands of `OrderSession` instances, and for each the path to the root goes through a static event. A `+=` subscription puts a strong reference to the subscriber into the event source's delegate. As long as the static source lives, all the sessions that subscribed and forgot to unsubscribe live too. This is ordinary reachability from a root, not a GC failure, so the cure is a symmetric `-=`, for example in the session's `Dispose`. Weak references come only from the separate weak event pattern."
+      - type: paragraph
+        text: "Типові джерела витоків такого роду: статичні події й колекції, кеші без обмеження розміру чи терміну, довгоживучі синглтони, що збирають посилання на об'єкти запитів. Загальне правило діагностики таке: спершу з'ясуйте, хто тримає об'єкти (шлях до кореня), і лише потім міркуйте про збірку."
+        text_en: "Typical sources of leaks of this kind are static events and collections, caches without a size or time limit, and long-lived singletons that gather references to request objects. The general diagnostic rule is: first find out who holds the objects (the path to the root) and only then think about collection."
+    interview:
+      - Сервіс створює мегабайтний `byte[]` на кожен запит, і є часті збірки покоління 2. Що відбувається і як виправити?
+      - Які правила користування `ArrayPool<T>`?
+      - Чому `GC.Collect()` після запиту не допоможе?
+      - Дамп показує тисячі живих об'єктів зі шляхом через статичну подію. Що це і як виправити?
+    interview_en:
+      - A service creates a megabyte `byte[]` on every request and there are frequent generation 2 collections. What is happening and how do you fix it?
+      - What are the rules for using `ArrayPool<T>`?
+      - Why will `GC.Collect()` after a request not help?
+      - A dump shows thousands of live objects with a path through a static event. What is it and how do you fix it?
+  - id: gc-config-diagnostics
+    level: senior
+    title: Режими GC, контейнери та діагностика
+    title_en: GC modes, containers and diagnostics
+    blocks:
+      - type: paragraph
+        text: "Workstation GC збирає сміття на потоці користувача, який спричинив збірку. Server GC створює купу й виділений потік GC на кожен логічний процесор, і купи збираються одночасно. Це збільшує пропускну здатність на багатоядерних машинах. Тому Server GC обирають для пакетних і серверних навантажень, де важлива пропускна здатність, а не затримка одного виклику. Пауз він не усуває, а покоління 2 збирає так само."
+        text_en: "Workstation GC collects garbage on the user thread that triggered the collection. Server GC creates a heap and a dedicated GC thread for each logical processor, and the heaps are collected at the same time. This raises throughput on multicore machines. So Server GC is chosen for batch and server workloads where throughput matters more than the latency of a single call. It does not remove pauses, and it collects generation 2 in the same way."
+      - type: paragraph
+        text: "Окремо від режиму діє фонове збирання (background GC): воно за замовчуванням увімкнене й стосується збірок покоління 2. Молоді покоління можуть збиратися, поки триває збірка покоління 2, що скорочує паузи для користувача. Налаштування `System.GC.Concurrent` це вимикає."
+        text_en: "Separately from the mode there is background GC: it is enabled by default and applies to generation 2 collections. The young generations can be collected while a generation 2 collection is in progress, which shortens pauses for the user. The `System.GC.Concurrent` setting turns it off."
+      - type: paragraph
+        text: "У контейнері з обмеженням пам'яті рантайм вважає цей ліміт загальною фізичною пам'яттю. Якщо нічого не налаштовано, типова жорстка межа купи становить 75 % ліміту (`GCHeapHardLimitPercent`). Для контейнера на 1 ГБ купа обмежена приблизно 768 МБ: решта лишається для неуправлюваної пам'яті, стеків потоків і самого рантайму. Помилка думати, що купа може зайняти весь ліміт: процес використовує не лише купу. Межу змінюють налаштуваннями `GCHeapHardLimit` чи `GCHeapHardLimitPercent`."
+        text_en: "In a container with a memory limit the runtime treats that limit as the total physical memory. If nothing is configured, the default hard heap limit is 75 percent of the limit (`GCHeapHardLimitPercent`). For a 1 GB container the heap is capped at about 768 MB: the rest remains for unmanaged memory, thread stacks and the runtime itself. It is a mistake to think the heap can take the whole limit: a process uses more than the heap. The limit is changed with the `GCHeapHardLimit` or `GCHeapHardLimitPercent` settings."
+      - type: paragraph
+        text: "Діагностику пам'яті починають зі спостереження. `dotnet-counters monitor` показує метрики живого процесу: розмір купи, кількість збірок по поколіннях, швидкість алокацій. Зростання кількості збірок покоління 2 разом із розміром купи вказує на тиск LOH або витік. Далі `dotnet-gcdump` знімає знімок керованої купи: кількість об'єктів за типами, порівняння двох знімків у різні моменти й корені, що утримують об'єкти, тобто відповідь на питання «хто тримає цей тип». Увага: для обходу купи `dotnet-gcdump` примусово запускає повну збірку покоління 2, яка може надовго зупинити застосунок, особливо при великій купі, тож у чутливому до затримок проді його запускають обережно."
+        text_en: "Memory diagnostics start with observation. `dotnet-counters monitor` shows the metrics of a live process: heap size, the number of collections per generation, the allocation rate. A growing number of generation 2 collections together with heap size points to LOH pressure or a leak. Next `dotnet-gcdump` takes a snapshot of the managed heap: object counts per type, a comparison of two snapshots at different moments, and the roots that retain objects, that is, the answer to «who holds this type». Caution: to walk the heap `dotnet-gcdump` triggers a full generation 2 collection, which can suspend the application for a long time, especially with a large heap, so run it carefully in a latency-sensitive production."
+      - type: paragraph
+        text: "Типовий порядок дій для повільного зростання пам'яті: переконатися, що це справді зростання після збірок покоління 2, а не просто великий розмір купи; зняти два знімки з інтервалом; порівняти типи, кількість яких росте; знайти шлях до кореня. Найчастіше він веде до статичної події, кешу чи синглтона, як у попередньому розділі."
+        text_en: "The typical sequence for slowly growing memory: make sure it is real growth after generation 2 collections and not just a large heap size; take two snapshots with an interval; compare the types whose counts are growing; find the path to the root. Most often it leads to a static event, a cache or a singleton, as in the previous section."
+      - type: callout
+        kind: warning
+        text: "Не плутайте «багато пам'яті в процесі» з витоком. GC збирає не одразу і може тримати велику купу, якщо пам'яті вистачає. Про витік свідчить зростання об'єктів, що лишаються досяжними після збірок покоління 2."
+        text_en: "Do not confuse «a lot of memory in the process» with a leak. The GC does not collect at once and may keep a large heap if memory is plentiful. A leak is shown by growth of objects that stay reachable after generation 2 collections."
+    interview:
+      - Чим Server GC відрізняється від Workstation GC і коли обирають кожен?
+      - Яку межу купи має .NET у контейнері на 1 ГБ без налаштувань?
+      - Які інструменти ви використаєте, щоб знайти витік пам'яті в .NET?
+      - Як відрізнити витік від великого розміру купи?
+    interview_en:
+      - How does Server GC differ from Workstation GC and when do you choose each?
+      - What heap limit does .NET have in a 1 GB container with no settings?
+      - Which tools do you use to find a memory leak in .NET?
+      - How do you tell a leak from a large heap size?
+sources:
+  - https://learn.microsoft.com/en-us/dotnet/standard/managed-execution-process
+  - https://learn.microsoft.com/en-us/dotnet/core/runtime-config/compilation
+  - https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/
+  - https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals
+  - https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/implementing-dispose
+  - https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/large-object-heap
+  - https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/types/boxing-and-unboxing
+  - https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/choosing-between-class-and-struct
+  - https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/ref-struct
+  - https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/workstation-server-gc
+  - https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector
+  - https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-gcdump
+  - https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-counters
+  - https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1.rent
+  - https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1.return

@@ -1,0 +1,341 @@
+id: sql
+topic: sql
+order: 1
+title: SQL і PostgreSQL для співбесіди
+title_en: SQL and PostgreSQL for interviews
+summary: Як запит виконується логічно, чому NULL і JOIN дивують, як працюють індекси, ізоляція транзакцій і блокування в PostgreSQL 18 та як діагностувати повільний запит.
+summary_en: How a query is evaluated logically, why NULL and JOIN surprise people, how indexes, transaction isolation and locking work in PostgreSQL 18, and how to diagnose a slow query.
+sections:
+  - id: query-basics
+    level: junior
+    title: Як читається запит
+    title_en: How a query is read
+    blocks:
+      - type: paragraph
+        text: "Пишемо ми `SELECT` першим, але виконується він логічно не першим. Спершу береться `FROM` (з'єднання таблиць), потім `WHERE` відсіює окремі рядки, `GROUP BY` збирає решту в групи, `HAVING` відсіює вже цілі групи, і лише наприкінці обчислюється список `SELECT`, після чого працюють `ORDER BY` та `LIMIT`. Ця послідовність пояснює більшість «чому так не можна»."
+        text_en: "We write `SELECT` first, but logically it is not evaluated first. `FROM` (joining tables) comes first, then `WHERE` discards individual rows, `GROUP BY` collects the rest into groups, `HAVING` discards whole groups, and only at the end is the `SELECT` list computed, after which `ORDER BY` and `LIMIT` apply. This order explains most of the «why can't I write that» questions."
+      - type: paragraph
+        text: "Звідси різниця між `WHERE` і `HAVING`. `WHERE` працює до групування, тож агрегатів у ньому бути не може: груп ще немає. `HAVING` працює над готовими групами й саме там пишуть умови на кшталт `COUNT(*) > 5`. Те, що можна відфільтрувати в `WHERE`, фільтруйте там: чим менше рядків дійде до групування, тим менше роботи."
+        text_en: "That is the difference between `WHERE` and `HAVING`. `WHERE` runs before grouping, so it cannot contain aggregates: there are no groups yet. `HAVING` works on the finished groups, and that is where conditions like `COUNT(*) > 5` belong. Whatever can be filtered in `WHERE` should be filtered there: the fewer rows reach grouping, the less work is done."
+      - type: code
+        lang: sql
+        source: |
+          SELECT department, COUNT(*) AS staff
+          FROM employees
+          WHERE active                -- rows are filtered first
+          GROUP BY department
+          HAVING COUNT(*) > 5         -- then whole groups
+          ORDER BY staff DESC;
+      - type: paragraph
+        text: "Після `GROUP BY` у `SELECT` можна брати лише згруповані колонки й агрегати. Якщо написати `SELECT department, name, COUNT(*) … GROUP BY department`, PostgreSQL відмовить: у групі багато імен, і незрозуміло, яке показати. Виняток — колонки, що функціонально залежать від згрупованого первинного ключа."
+        text_en: "After `GROUP BY`, the `SELECT` list may contain only grouped columns and aggregates. If you write `SELECT department, name, COUNT(*) … GROUP BY department`, PostgreSQL rejects it: a group holds many names and it is unclear which one to show. The exception is columns that functionally depend on a grouped primary key."
+      - type: paragraph
+        text: "`UNION` складає результати двох запитів (колонки мусять збігатися за кількістю й сумісністю типів) і ще прибирає повторювані рядки. `UNION ALL` повторів не чіпає, тому швидший: прибирання дублікатів потребує додаткової роботи. Беріть `ALL`, коли дублікати неможливі або не заважають."
+        text_en: "`UNION` stacks the results of two queries (the columns must match in count and have compatible types) and also removes duplicate rows. `UNION ALL` leaves duplicates alone, which makes it faster: removing duplicates costs extra work. Use `ALL` when duplicates are impossible or harmless."
+      - type: callout
+        kind: warning
+        text: "`LIMIT` без `ORDER BY` повертає непередбачувану вибірку: порядок залежить від плану й фізичного розташування рядків і може змінитися між запусками. Для повторюваного результату сортуйте за однозначним ключем, наприклад `ORDER BY created_at, id`."
+        text_en: "`LIMIT` without `ORDER BY` returns an unpredictable subset: the order depends on the plan and the physical layout of rows and can change between runs. For a repeatable result, sort by a unique key, for example `ORDER BY created_at, id`."
+    interview:
+      - Чим `WHERE` відрізняється від `HAVING`?
+      - Чому не можна вибрати незгруповану колонку разом з `COUNT(*)` після `GROUP BY`?
+      - Чим `UNION` відрізняється від `UNION ALL`?
+      - Що гарантує `SELECT … LIMIT 3` без `ORDER BY`?
+    interview_en:
+      - How is `WHERE` different from `HAVING`?
+      - Why can't you select an ungrouped column next to `COUNT(*)` after `GROUP BY`?
+      - How is `UNION` different from `UNION ALL`?
+      - What does `SELECT … LIMIT 3` guarantee without `ORDER BY`?
+  - id: null-logic
+    level: junior
+    title: NULL і трійкова логіка
+    title_en: NULL and three-valued logic
+    blocks:
+      - type: paragraph
+        text: "`NULL` означає «значення невідоме», а не нуль чи порожній рядок. Тому будь-яке звичайне порівняння, де один бік `NULL`, дає не `TRUE` і не `FALSE`, а `NULL` (невідомо). Навіть `NULL = NULL` — це `NULL`, бо дві невідомості не обов'язково рівні."
+        text_en: "`NULL` means «the value is unknown», not zero and not an empty string. So any ordinary comparison with a `NULL` on one side yields neither `TRUE` nor `FALSE` but `NULL` (unknown). Even `NULL = NULL` is `NULL`, because two unknowns are not necessarily equal."
+      - type: paragraph
+        text: "`WHERE` пропускає лише рядки, для яких умова дала `TRUE`; і `FALSE`, і `NULL` рядок відкидають. Тому `WHERE phone = NULL` не поверне нічого. Для перевірки є окремі предикати: `IS NULL` та `IS NOT NULL`. А `IS NOT DISTINCT FROM` порівнює значення, вважаючи два `NULL` рівними."
+        text_en: "`WHERE` keeps only rows for which the condition came out `TRUE`; both `FALSE` and `NULL` discard the row. That is why `WHERE phone = NULL` returns nothing. There are dedicated predicates: `IS NULL` and `IS NOT NULL`. And `IS NOT DISTINCT FROM` compares values while treating two `NULL`s as equal."
+      - type: code
+        lang: sql
+        source: |
+          -- users: ids 1, 2, 3;  blocked.user_id: 1, NULL
+          SELECT id FROM users
+          WHERE id NOT IN (SELECT user_id FROM blocked);   -- 0 rows
+
+          SELECT id FROM users u
+          WHERE NOT EXISTS (
+              SELECT 1 FROM blocked b WHERE b.user_id = u.id);   -- 2, 3
+      - type: paragraph
+        text: "Найвідоміша пастка — `NOT IN` з підзапитом, що повертає `NULL`. `id NOT IN (1, NULL)` розкривається в `id <> 1 AND id <> NULL`; для `id = 2` друга частина `NULL`, тож увесь вираз не `TRUE`, і рядок зникає. Один `NULL` у підзапиті обнуляє весь результат. Безпечні варіанти: `NOT EXISTS` або фільтр `WHERE user_id IS NOT NULL` у підзапиті."
+        text_en: "The best-known trap is `NOT IN` with a subquery that returns a `NULL`. `id NOT IN (1, NULL)` expands to `id <> 1 AND id <> NULL`; for `id = 2` the second part is `NULL`, so the whole expression is not `TRUE` and the row disappears. A single `NULL` in the subquery wipes out the result. Safe options: `NOT EXISTS`, or a `WHERE user_id IS NOT NULL` filter inside the subquery."
+      - type: callout
+        kind: note
+        text: "Логіка трійкова: `NULL AND FALSE` дає `FALSE`, а `NULL OR TRUE` дає `TRUE`. Невідомість «перемагає» лише там, де результат справді залежить від невідомого."
+        text_en: "The logic is three-valued: `NULL AND FALSE` gives `FALSE` and `NULL OR TRUE` gives `TRUE`. Unknown wins only where the result really depends on the unknown."
+    interview:
+      - Чому `WHERE col = NULL` нічого не повертає і як правильно?
+      - Чому `NOT IN` з підзапитом, що містить `NULL`, повертає порожній результат?
+    interview_en:
+      - Why does `WHERE col = NULL` return nothing, and what is the right way?
+      - Why does `NOT IN` with a subquery containing a `NULL` return an empty result?
+  - id: keys-joins
+    level: junior
+    title: Ключі та з'єднання таблиць
+    title_en: Keys and joins
+    blocks:
+      - type: paragraph
+        text: "`PRIMARY KEY` — це унікальний ідентифікатор рядка: значення мусять бути і унікальними, і ненульовими (по суті `UNIQUE` разом із `NOT NULL`). Первинний ключ у таблиці лише один, а для його підтримки PostgreSQL сам будує унікальний індекс. Порядку рядків і автонумерації він не дає: значення генерують окремо, наприклад колонкою `GENERATED ALWAYS AS IDENTITY`."
+        text_en: "A `PRIMARY KEY` is the unique identifier of a row: values must be both unique and non-null (essentially `UNIQUE` together with `NOT NULL`). A table can have only one primary key, and PostgreSQL builds a unique index to enforce it. It gives neither row order nor auto-numbering: values are generated separately, for example by a `GENERATED ALWAYS AS IDENTITY` column."
+      - type: paragraph
+        text: "`FOREIGN KEY` тримає посилальну цілісність: значення в підлеглій таблиці мусить існувати в батьківській, а цільові колонки батька повинні бути `PRIMARY KEY` або `UNIQUE`. Якщо значення зовнішнього ключа `NULL`, перевірка не запускається: це означає «зв'язку немає». Індекс на підлеглій колонці PostgreSQL автоматично не створює, і його варто додати самому: без нього видалення чи зміна батька змушує скануувати всю підлеглу таблицю."
+        text_en: "A `FOREIGN KEY` maintains referential integrity: a value in the child table must exist in the parent, and the parent's target columns must be a `PRIMARY KEY` or `UNIQUE`. If the foreign key value is `NULL`, no check runs: it means «no relationship». PostgreSQL does not automatically create an index on the referencing column, and you should add it yourself: without it, deleting or changing a parent forces a scan of the whole child table."
+      - type: paragraph
+        text: "`INNER JOIN` лишає лише пари рядків, що відповідають умові. `LEFT JOIN` зберігає всі рядки лівої таблиці: якщо пари справа немає, праві колонки заповнюються `NULL`. Коли клієнт має два замовлення, він з'являється в результаті двічі, по рядку на кожне; клієнт без замовлень — один раз, з `NULL`."
+        text_en: "`INNER JOIN` keeps only the pairs of rows that satisfy the condition. `LEFT JOIN` keeps every row of the left table: if there is no partner on the right, the right-hand columns are filled with `NULL`. A customer with two orders appears twice, once per order; a customer without orders appears once, with `NULL`s."
+      - type: paragraph
+        text: "Є ще дві родини з'єднань. `RIGHT JOIN` — це дзеркало `LEFT JOIN`: зберігаються всі рядки правої таблиці. `FULL JOIN` лишає всі рядки з обох боків, і де пари немає, там з'являються `NULL`. На практиці `RIGHT JOIN` майже не пишуть: достатньо поміняти таблиці місцями й узяти `LEFT JOIN`, а читається так простіше."
+        text_en: "There are two more kinds of joins. `RIGHT JOIN` is the mirror of `LEFT JOIN`: every row of the right table is kept. `FULL JOIN` keeps every row from both sides, and wherever a partner is missing, `NULL`s appear. In practice `RIGHT JOIN` is rarely written: swapping the tables and using a `LEFT JOIN` is enough, and it reads more simply."
+      - type: code
+        lang: sql
+        source: |
+          -- customers: Ann, Bob, Eve;  orders: Ann x2 (50, 70), Bob x1 (30)
+          SELECT c.name, o.id
+          FROM customers c
+          LEFT JOIN orders o ON o.customer_id = c.id
+          WHERE o.amount > 40;       -- Bob and Eve disappear: an INNER JOIN in disguise
+
+          -- keep every customer: move the condition into ON
+          --   LEFT JOIN orders o ON o.customer_id = c.id AND o.amount > 40
+      - type: callout
+        kind: warning
+        text: "Умова на праву таблицю у `WHERE` після `LEFT JOIN` відкидає рядки з `NULL` (для них порівняння не `TRUE`) і перетворює запит на `INNER JOIN`. Щоб зберегти всіх із лівої таблиці, переносьте таку умову в `ON`: вона застосовується до пари ще до того, як додаються «порожні» рядки."
+        text_en: "A condition on the right table in `WHERE` after a `LEFT JOIN` discards the `NULL` rows (the comparison is not `TRUE` for them) and turns the query into an `INNER JOIN`. To keep everyone from the left table, move such a condition into `ON`: it is applied to the pair before the «empty» rows are added."
+    interview:
+      - Що гарантує `PRIMARY KEY` і чи створює він індекс?
+      - Чи створює PostgreSQL індекс на колонці зовнішнього ключа, і чому це важливо?
+      - Скільки рядків поверне `LEFT JOIN`, якщо в лівій таблиці є рядки без пари?
+      - Чому `LEFT JOIN` із умовою на праву таблицю у `WHERE` поводиться як `INNER JOIN`?
+    interview_en:
+      - What does a `PRIMARY KEY` guarantee, and does it create an index?
+      - Does PostgreSQL create an index on a foreign key column, and why does it matter?
+      - How many rows does a `LEFT JOIN` return when the left table has rows without a partner?
+      - Why does a `LEFT JOIN` with a condition on the right table in `WHERE` behave like an `INNER JOIN`?
+  - id: window-functions
+    level: middle
+    title: Віконні функції
+    title_en: Window functions
+    blocks:
+      - type: paragraph
+        text: "Звичайний агрегат зі `GROUP BY` стискає рядки групи в один. Віконна функція рахує щось над групою («вікном») рядків, але кожен рядок лишає на місці. Вікно задає `OVER (PARTITION BY … ORDER BY …)`: `PARTITION BY` ділить рядки на незалежні частини, `ORDER BY` визначає порядок усередині частини."
+        text_en: "An ordinary aggregate with `GROUP BY` squeezes the rows of a group into one. A window function computes something over a group (the «window») of rows but keeps every row in place. The window is defined by `OVER (PARTITION BY … ORDER BY …)`: `PARTITION BY` splits rows into independent parts, `ORDER BY` sets the order inside a part."
+      - type: paragraph
+        text: "Три функції нумерації відрізняються тим, як ставляться до однакових значень сортування. `ROW_NUMBER()` нумерує рядки підряд, навіть коли значення рівні, тож ранги `1, 2, 3` довільно розрізняють рівних. `RANK()` дає рівним однаковий номер і пропускає наступні: `1, 1, 3`. `DENSE_RANK()` теж дає рівним однаковий номер, але без пропусків: `1, 1, 2`."
+        text_en: "Three numbering functions differ in how they treat equal sort values. `ROW_NUMBER()` numbers rows consecutively even when values are equal, so `1, 2, 3` arbitrarily tells equals apart. `RANK()` gives equals the same number and skips the following ones: `1, 1, 3`. `DENSE_RANK()` also gives equals the same number but without gaps: `1, 1, 2`."
+      - type: code
+        lang: sql
+        source: |
+          -- salaries in one department: 100, 100, 80
+          SELECT name, salary,
+                 ROW_NUMBER() OVER w AS rn,      -- 1, 2, 3
+                 RANK()       OVER w AS rnk,     -- 1, 1, 3
+                 DENSE_RANK() OVER w AS dense    -- 1, 1, 2
+          FROM employees
+          WINDOW w AS (PARTITION BY department ORDER BY salary DESC);
+      - type: paragraph
+        text: "Віконні функції обчислюються після `WHERE`, `GROUP BY` і `HAVING`, тому використати їх у `WHERE` не можна. Щоб відфільтрувати за результатом (наприклад, залишити перший рядок кожної групи), обгорніть запит у підзапит чи `WITH` і відфільтруйте зовні, за `rn = 1`."
+        text_en: "Window functions are evaluated after `WHERE`, `GROUP BY` and `HAVING`, so they cannot be used in `WHERE`. To filter by their result (say, keep the first row of every group), wrap the query in a subquery or `WITH` and filter outside, on `rn = 1`."
+      - type: callout
+        kind: note
+        text: "Задача «топ N у кожній групі» майже завжди розв'язується `ROW_NUMBER()` (рівно N рядків) або `RANK()` / `DENSE_RANK()` (якщо рівні мають лишитися разом)."
+        text_en: "The «top N per group» task is almost always solved with `ROW_NUMBER()` (exactly N rows) or `RANK()` / `DENSE_RANK()` (when ties must stay together)."
+    interview:
+      - Чим віконна функція відрізняється від агрегата зі `GROUP BY`?
+      - Які значення дадуть `ROW_NUMBER`, `RANK` і `DENSE_RANK` для зарплат 100, 100, 80?
+      - Чому віконну функцію не можна поставити у `WHERE` і як відфільтрувати за нею?
+    interview_en:
+      - How is a window function different from an aggregate with `GROUP BY`?
+      - What do `ROW_NUMBER`, `RANK` and `DENSE_RANK` return for salaries 100, 100, 80?
+      - Why can't a window function go in `WHERE`, and how do you filter by it?
+  - id: indexes-explain
+    level: middle
+    title: Індекси й EXPLAIN
+    title_en: Indexes and EXPLAIN
+    blocks:
+      - type: paragraph
+        text: "Типовий індекс у PostgreSQL — B-дерево. Він зберігає значення колонки впорядковано, тож допомагає умовам `=`, `<`, `>`, `BETWEEN`, сортуванню за цією колонкою і `LIKE` із закріпленим початком шаблону (`'term%'`), але не `LIKE '%term'`. Для `LIKE` у базі з не-C локаллю потрібен ще й спеціальний клас операторів, інакше навіть префіксний шаблон індексом не піде."
+        text_en: "The typical index in PostgreSQL is a B-tree. It stores column values in sorted order, so it helps `=`, `<`, `>`, `BETWEEN`, sorting by that column and `LIKE` with an anchored start (`'term%'`), but not `LIKE '%term'`. For `LIKE` in a database with a non-C locale you also need a special operator class, otherwise even a prefix pattern will not use the index."
+      - type: paragraph
+        text: "Індекс прив'язаний до того, що в ньому збережено. Індекс на `email` містить самі адреси, а умова `WHERE lower(email) = 'ann@example.com'` порівнює результат функції, тому такий індекс їй не підходить. Рішення: індекс за виразом, `CREATE INDEX ON users (lower(email))`. Він зберігає вже обчислене `lower(email)`, і запит із тим самим виразом скористається ним. Те саме з приведенням типів: `WHERE id::text = '5'` індекс на `id` не використає."
+        text_en: "An index is tied to what it stores. An index on `email` contains the addresses themselves, while `WHERE lower(email) = 'ann@example.com'` compares a function result, so that index does not fit. The fix is an expression index, `CREATE INDEX ON users (lower(email))`. It stores the already computed `lower(email)`, and a query with the same expression can use it. The same goes for type casts: `WHERE id::text = '5'` will not use an index on `id`."
+      - type: paragraph
+        text: "Дивитися, що робить база, треба через `EXPLAIN`. Він показує план і оцінки планувальника (вартість, очікувану кількість рядків) і запит не виконує. `EXPLAIN ANALYZE` запит справді виконує й додає фактичні час і кількість рядків, тож порівнюючи «очікувано» з «фактично», видно, де планувальник помилився."
+        text_en: "To see what the database does, use `EXPLAIN`. It shows the plan and the planner's estimates (cost, expected row count) and does not run the query. `EXPLAIN ANALYZE` really runs the query and adds actual time and row counts, so comparing «expected» with «actual» shows where the planner was wrong."
+      - type: code
+        lang: sql
+        source: |
+          BEGIN;
+          EXPLAIN (ANALYZE)
+          UPDATE accounts SET balance = balance - 10 WHERE id = 1;
+          ROLLBACK;   -- ANALYZE really changed the row, so undo it
+      - type: callout
+        kind: warning
+        text: "`EXPLAIN ANALYZE` над `INSERT`, `UPDATE` чи `DELETE` справді змінює дані. Щоб подивитися план без наслідків, обгорніть його в `BEGIN … ROLLBACK`."
+        text_en: "`EXPLAIN ANALYZE` on an `INSERT`, `UPDATE` or `DELETE` really changes data. To look at the plan without consequences, wrap it in `BEGIN … ROLLBACK`."
+      - type: paragraph
+        text: "Вузли плану, які варто впізнавати: `Seq Scan` читає всю таблицю, `Index Scan` іде за індексом до рядків таблиці, `Bitmap Heap Scan` збирає позиції з індексу й читає таблицю пакетом, `Index Only Scan` віддає дані прямо з індексу. Індекс не безкоштовний: він займає місце й сповільнює кожну вставку та зміну індексованих колонок."
+        text_en: "Plan nodes worth recognizing: `Seq Scan` reads the whole table, `Index Scan` follows the index to table rows, `Bitmap Heap Scan` collects positions from the index and reads the table in a batch, `Index Only Scan` returns data straight from the index. An index is not free: it takes space and slows down every insert and every change of indexed columns."
+    interview:
+      - Чому запит з `WHERE lower(email) = …` не використовує звичайний індекс на `email` і що робити?
+      - Чим `EXPLAIN ANALYZE` відрізняється від `EXPLAIN`?
+      - Для яких умов B-дерево допомагає, а для яких ні?
+    interview_en:
+      - Why does a query with `WHERE lower(email) = …` not use a plain index on `email`, and what to do?
+      - How is `EXPLAIN ANALYZE` different from `EXPLAIN`?
+      - Which conditions does a B-tree help, and which not?
+  - id: transactions-isolation
+    level: middle
+    title: Транзакції, MVCC та рівні ізоляції
+    title_en: Transactions, MVCC and isolation levels
+    blocks:
+      - type: paragraph
+        text: "PostgreSQL використовує MVCC (багатоверсійність): зміна рядка створює його нову версію, а старі лишаються для тих запитів, яким вони ще потрібні. Завдяки цьому кожен запит бачить знімок даних, а звичайне читання не чекає на блокування рядків і не заважає змінам. Платиш за це місцем: застарілі версії накопичуються, доки `VACUUM` не прибере ті, що вже ніхто не бачить."
+        text_en: "PostgreSQL uses MVCC (multiversion concurrency control): changing a row creates a new version of it, while old versions stay for the queries that still need them. Because of this, every query sees a snapshot of the data, and a plain read neither waits for row locks nor hinders changes. You pay in space: stale versions pile up until `VACUUM` removes the ones nobody can see anymore."
+      - type: paragraph
+        text: "Рівень ізоляції визначає, які аномалії можливі. Рівень за замовчуванням, `READ COMMITTED`, дає кожній команді свіжий знімок на момент її початку. Тому два однакові `SELECT` в одній транзакції можуть повернути різне, якщо між ними хтось зафіксував зміни: це неповторюване читання і фантоми. Незафіксованих чужих змін PostgreSQL не показує на жодному рівні, тож брудного читання тут немає: `READ UNCOMMITTED` поводиться як `READ COMMITTED`."
+        text_en: "The isolation level determines which anomalies are possible. The default level, `READ COMMITTED`, gives each statement a fresh snapshot taken when it starts. So two identical `SELECT`s in one transaction can return different results if someone committed changes between them: that is a nonrepeatable read and phantoms. PostgreSQL never shows uncommitted changes of others at any level, so there are no dirty reads: `READ UNCOMMITTED` behaves like `READ COMMITTED`."
+      - type: paragraph
+        text: "`REPEATABLE READ` бере один знімок на всю транзакцію, тому повторне читання завжди дає те саме, навіть фантомів немає (хоча стандарт SQL на цьому рівні їх дозволяє). Якщо ж така транзакція пробує змінити рядок, який уже встиг змінити хтось інший, вона отримає помилку `could not serialize access due to concurrent update` і мусить бути повторена цілком."
+        text_en: "`REPEATABLE READ` takes one snapshot for the whole transaction, so re-reading always gives the same result, and there are no phantoms either (although the SQL standard allows them at this level). If such a transaction tries to modify a row that someone else has already changed, it gets the error `could not serialize access due to concurrent update` and must be retried as a whole."
+      - type: code
+        lang: sql
+        source: |
+          BEGIN ISOLATION LEVEL REPEATABLE READ;
+          SELECT balance FROM accounts WHERE id = 1;   -- snapshot is fixed here
+          -- another session commits an UPDATE of this row
+          UPDATE accounts SET balance = balance - 10 WHERE id = 1;
+          -- ERROR: could not serialize access due to concurrent update
+          ROLLBACK;
+      - type: paragraph
+        text: "Взаємне блокування (deadlock) виникає, коли транзакція A змінила рядок 1 і чекає рядок 2, а транзакція B змінила рядок 2 і чекає рядок 1. PostgreSQL сам виявляє такий цикл і перериває одну з транзакцій з помилкою, а інші можуть завершитися. Найкращий захист — брати блокування в однаковому порядку скрізь: тоді цикл утворитися не може."
+        text_en: "A deadlock happens when transaction A has changed row 1 and waits for row 2, while transaction B has changed row 2 and waits for row 1. PostgreSQL detects such a cycle itself and aborts one of the transactions with an error, so the others can finish. The best defense is to take locks in the same order everywhere: then no cycle can form."
+      - type: callout
+        kind: note
+        text: "Довга відкрита транзакція шкодить подвійно: тримає свій знімок, тож `VACUUM` не може прибрати версії, які вона ще може бачити, і таблиці розпухають."
+        text_en: "A long open transaction hurts twice: it holds its snapshot, so `VACUUM` cannot remove the versions it may still see, and tables bloat."
+    interview:
+      - Що таке MVCC і чому звичайне читання не чекає на блокування рядків?
+      - Які аномалії можливі на `READ COMMITTED` у PostgreSQL?
+      - Чому в PostgreSQL на `REPEATABLE READ` немає фантомів і що буде, якщо оновити рядок, змінений іншою транзакцією?
+      - Як виникає deadlock і як його уникати?
+    interview_en:
+      - What is MVCC and why does a plain read not wait for row locks?
+      - Which anomalies are possible at `READ COMMITTED` in PostgreSQL?
+      - Why are there no phantoms at `REPEATABLE READ` in PostgreSQL, and what happens if you update a row changed by another transaction?
+      - How does a deadlock arise and how do you avoid it?
+  - id: planner-and-paging
+    level: senior
+    title: Чому індекс не використовується і як пагінувати
+    title_en: Why an index is not used, and how to paginate
+    blocks:
+      - type: paragraph
+        text: "Планувальник PostgreSQL обирає план за оцінкою вартості, а не за правилом «індекс є, отже використати». Якщо умова вибирає значну частину таблиці, послідовне читання дешевше, ніж стрибати за індексом до тисяч сторінок. Тому на колонці з малою селективністю (прапорець, статус) індекс часто справедливо ігнорується, і це не помилка."
+        text_en: "The PostgreSQL planner picks a plan by estimated cost, not by the rule «an index exists, so use it». If the condition selects a large part of the table, a sequential read is cheaper than jumping through the index to thousands of pages. So on a low-selectivity column (a flag, a status) an index is often ignored rightfully, and this is not a bug."
+      - type: paragraph
+        text: "Оцінки беруться зі статистики, яку збирає `ANALYZE` (autovacuum робить це сам). Після масового завантаження або великої зміни даних статистика застаріває, планувальник думає, що рядків мало, і обирає неправильний план. Лікується `ANALYZE` і порівнянням «очікувано / фактично» в `EXPLAIN ANALYZE`. Інші типові причини ігнорування індексу: функція чи приведення типу над колонкою в умові, `LIKE '%…'` з шаблоном не з початку рядка, не той порядок колонок у складеному індексі."
+        text_en: "Estimates come from statistics gathered by `ANALYZE` (autovacuum does it for you). After a bulk load or a big change in data, the statistics go stale, the planner thinks there are few rows and picks a wrong plan. The cure is `ANALYZE` and comparing «estimated / actual» in `EXPLAIN ANALYZE`. Other common reasons for an ignored index: a function or type cast over the column in the condition, `LIKE '%…'` with a pattern not anchored at the start, a wrong column order in a composite index."
+      - type: paragraph
+        text: "`Index Only Scan` віддає дані з індексу без звернення до таблиці, але лише для сторінок, які карта видимості позначає як повністю видимі. Позначки ставить `VACUUM` і скидають зміни даних. Якщо таблицю багато оновлювали, а `VACUUM` не встигав, у `EXPLAIN (ANALYZE)` побачите `Heap Fetches` майже за кількістю рядків: кожен рядок довелося перевіряти в таблиці. Виправляє це `VACUUM`, а не ще один індекс."
+        text_en: "An `Index Only Scan` returns data from the index without touching the table, but only for pages that the visibility map marks as fully visible. Marks are set by `VACUUM` and cleared by data changes. If the table was updated heavily and `VACUUM` could not keep up, `EXPLAIN (ANALYZE)` shows `Heap Fetches` close to the number of rows: every row had to be checked in the table. `VACUUM` fixes this, not one more index."
+      - type: paragraph
+        text: "Тепер пагінація. `LIMIT 20 OFFSET 100000` змушує сервер обчислити й викинути сто тисяч рядків, тож вартість зростає з номером сторінки, навіть коли індекс є. Альтернатива — keyset-пагінація: клієнт передає ключ останнього показаного рядка, а запит продовжує з нього. Вона читає лише потрібні 20 рядків за будь-якої глибини."
+        text_en: "Now pagination. `LIMIT 20 OFFSET 100000` forces the server to compute and throw away a hundred thousand rows, so the cost grows with the page number even when an index exists. The alternative is keyset pagination: the client passes the key of the last row shown, and the query continues from it. It reads only the 20 needed rows at any depth."
+      - type: code
+        lang: sql
+        source: |
+          CREATE INDEX posts_feed_idx ON posts (created_at DESC, id DESC);
+
+          -- :last_created_at, :last_id come from the last row of the previous page
+          SELECT id, created_at, title
+          FROM posts
+          WHERE (created_at, id) < (:last_created_at, :last_id)
+          ORDER BY created_at DESC, id DESC
+          LIMIT 20;
+      - type: paragraph
+        text: "Ключ мусить однозначно впорядковувати рядки, тому до `created_at` додають унікальний `id`: без цього рядки з однаковим часом можуть загубитися чи повторитися між сторінками. Ціна підходу — немає довільного переходу на сторінку N, лише «далі» й «назад»."
+        text_en: "The key must order the rows uniquely, which is why a unique `id` is added to `created_at`: without it, rows with equal timestamps can be lost or repeated between pages. The price of the approach is no random jump to page N, only «next» and «previous»."
+      - type: callout
+        kind: warning
+        text: "Фраза «додам індекс, і все прискориться» без `EXPLAIN` на співбесіді — слабка відповідь. Спершу покажіть план: чи є `Seq Scan`, де розійшлися оцінка й факт, скільки рядків відкинуто."
+        text_en: "Saying «I'll add an index and it will speed up» without `EXPLAIN` is a weak interview answer. First show the plan: is there a `Seq Scan`, where estimate and actual diverge, how many rows were thrown away."
+    interview:
+      - Чому PostgreSQL може не використати індекс на колонці з умови `WHERE`?
+      - Що означає великий `Heap Fetches` в `Index Only Scan` і що з цим робити?
+      - Чому `OFFSET` повільний на далеких сторінках і що таке keyset-пагінація?
+    interview_en:
+      - Why might PostgreSQL not use an index on a column from the `WHERE` condition?
+      - What does a large `Heap Fetches` in an `Index Only Scan` mean, and what do you do about it?
+      - Why is `OFFSET` slow on later pages, and what is keyset pagination?
+  - id: locking-serializable
+    level: senior
+    title: Блокування рядків, upsert і SERIALIZABLE
+    title_en: Row locks, upsert and SERIALIZABLE
+    blocks:
+      - type: paragraph
+        text: "`SELECT … FOR UPDATE` блокує вибрані рядки так, ніби їх збираються змінювати. Блокування тримається до кінця транзакції (`COMMIT` чи `ROLLBACK`), а не до кінця запиту. Воно заважає лише тим, хто теж змінює або блокує ці рядки; звичайний `SELECT` на них не чекає і блокування не помічає. Класичне застосування — прочитати стан, прийняти рішення й записати результат так, щоб ніхто не втрутився між читанням і записом."
+        text_en: "`SELECT … FOR UPDATE` locks the selected rows as if they were about to be modified. The lock is held until the end of the transaction (`COMMIT` or `ROLLBACK`), not until the end of the statement. It hinders only those who also modify or lock these rows; a plain `SELECT` does not wait for it and does not notice the lock. The classic use is to read a state, decide, and write the result so that nobody sneaks in between reading and writing."
+      - type: paragraph
+        text: "Дві опції керують поведінкою, коли рядок уже заблоковано. `NOWAIT` не чекає й одразу повертає помилку. `SKIP LOCKED` мовчки пропускає заблоковані рядки. Саме `SKIP LOCKED` дає змогу будувати чергу завдань у таблиці: кілька воркерів беруть різні рядки й не стають у чергу один за одним."
+        text_en: "Two options control what happens when a row is already locked. `NOWAIT` does not wait and returns an error at once. `SKIP LOCKED` silently skips locked rows. `SKIP LOCKED` is what lets you build a job queue in a table: several workers take different rows and do not line up behind each other."
+      - type: code
+        lang: sql
+        source: |
+          -- a worker claims one pending job; other workers skip it
+          BEGIN;
+          SELECT id FROM jobs
+          WHERE status = 'pending'
+          ORDER BY id
+          LIMIT 1
+          FOR UPDATE SKIP LOCKED;
+          -- ... process the job, then UPDATE its status ...
+          COMMIT;
+      - type: paragraph
+        text: "Для «вставити або оновити» є `INSERT … ON CONFLICT (колонка) DO UPDATE`. Документація гарантує атомарний результат: або вставка, або оновлення, навіть за високої конкуренції. Тому лічильник `SET hits = counters.hits + 1` зі ста паралельних сесій не губить приростів: сесія, що натрапила на конфлікт, чекає на блокування рядка й додає до свіжого значення. Ручна схема «`SELECT`, а потім `INSERT` чи `UPDATE`» такої гарантії не має."
+        text_en: "For «insert or update» there is `INSERT … ON CONFLICT (column) DO UPDATE`. The documentation guarantees an atomic outcome: either an insert or an update, even under high concurrency. That is why a counter `SET hits = counters.hits + 1` from a hundred parallel sessions loses no increments: a session that hits a conflict waits for the row lock and adds to the fresh value. A manual «`SELECT`, then `INSERT` or `UPDATE`» scheme has no such guarantee."
+      - type: paragraph
+        text: "`REPEATABLE READ` не виключає аномалій серіалізації, наприклад write skew. Дві транзакції читають одну сукупність рядків (скажімо, сума двох рахунків має лишатися невід'ємною), кожна змінює інший рядок, і разом вони порушують інваріант, хоч конфліктів за рядками не було. Це виключає тільки `SERIALIZABLE`: PostgreSQL не блокує наперед, а відстежує залежності читання й запису між транзакціями та скасовує ту, що зробила б результат несеріалізовним."
+        text_en: "`REPEATABLE READ` does not exclude serialization anomalies such as write skew. Two transactions read the same set of rows (say, the sum of two accounts must stay non-negative), each modifies a different row, and together they break the invariant although there was no row conflict. Only `SERIALIZABLE` rules this out: PostgreSQL does not block in advance but tracks read-write dependencies between transactions and cancels the one that would make the result non-serializable."
+      - type: paragraph
+        text: "Тому на `SERIALIZABLE` застосунок мусить бути готовий до помилки `could not serialize access due to read/write dependencies among transactions` і повторити транзакцію цілком, а не лише останню команду. Короткі транзакції зменшують імовірність таких конфліктів. Та сама вимога стосується й `REPEATABLE READ`."
+        text_en: "So at `SERIALIZABLE` the application must be ready for the error `could not serialize access due to read/write dependencies among transactions` and retry the transaction as a whole, not just the last statement. Short transactions reduce the chance of such conflicts. The same requirement applies to `REPEATABLE READ`."
+      - type: callout
+        kind: note
+        text: "Вибір рівня — компроміс: `READ COMMITTED` найпростіший, але вимагає явних блокувань там, де є «прочитав-вирішив-записав»; `SERIALIZABLE` бере це на себе, але ціною повторів."
+        text_en: "Choosing a level is a trade-off: `READ COMMITTED` is the simplest but needs explicit locks wherever there is «read, decide, write»; `SERIALIZABLE` takes this on itself, at the price of retries."
+    interview:
+      - Що робить `SELECT … FOR UPDATE` і як довго тримається блокування?
+      - Для чого `SKIP LOCKED` і чим він відрізняється від `NOWAIT`?
+      - Чому `INSERT … ON CONFLICT DO UPDATE` безпечний для лічильника за високої конкуренції?
+      - Що таке write skew і чому `SERIALIZABLE` вимагає повторів?
+    interview_en:
+      - What does `SELECT … FOR UPDATE` do and how long is the lock held?
+      - What is `SKIP LOCKED` for and how does it differ from `NOWAIT`?
+      - Why is `INSERT … ON CONFLICT DO UPDATE` safe for a counter under high concurrency?
+      - What is write skew and why does `SERIALIZABLE` require retries?
+sources:
+  - https://www.postgresql.org/docs/18/sql-select.html
+  - https://www.postgresql.org/docs/18/queries-table-expressions.html
+  - https://www.postgresql.org/docs/18/queries-limit.html
+  - https://www.postgresql.org/docs/18/functions-comparison.html
+  - https://www.postgresql.org/docs/18/functions-subquery.html
+  - https://www.postgresql.org/docs/18/ddl-constraints.html
+  - https://www.postgresql.org/docs/18/functions-window.html
+  - https://www.postgresql.org/docs/18/indexes-types.html
+  - https://www.postgresql.org/docs/18/indexes-expressional.html
+  - https://www.postgresql.org/docs/18/sql-explain.html
+  - https://www.postgresql.org/docs/18/indexes-index-only-scans.html
+  - https://www.postgresql.org/docs/18/transaction-iso.html
+  - https://www.postgresql.org/docs/18/explicit-locking.html
+  - https://www.postgresql.org/docs/18/sql-insert.html
+  - https://www.postgresql.org/docs/18/routine-vacuuming.html

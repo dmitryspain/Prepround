@@ -1,0 +1,243 @@
+id: messaging
+topic: messaging
+order: 1
+title: Брокери повідомлень
+title_en: Message brokers
+summary: Як працюють Kafka і RabbitMQ, що насправді означають гарантії доставки та як не втратити й не задвоїти повідомлення за допомогою outbox та ідемпотентних споживачів.
+summary_en: How Kafka and RabbitMQ work, what delivery guarantees really mean, and how to avoid losing or duplicating messages with an outbox and idempotent consumers.
+sections:
+  - id: why-broker
+    level: junior
+    title: Навіщо потрібен брокер повідомлень
+    title_en: Why a message broker exists
+    blocks:
+      - type: paragraph
+        text: "Брокер повідомлень — це проміжний сервіс, через який один застосунок передає дані іншому, не викликаючи його напряму. Той, хто надсилає, називається видавцем (producer), той, хто отримує, — споживачем (consumer). Видавцю не треба знати, скільки споживачів є, де вони працюють і чи вони взагалі зараз запущені: повідомлення почекає в брокері."
+        text_en: "A message broker is an intermediate service through which one application passes data to another without calling it directly. The sender is called a producer and the receiver a consumer. The producer does not need to know how many consumers there are, where they run or whether they are running at the moment: the message waits in the broker."
+      - type: paragraph
+        text: "Це дає три практичні речі. По-перше, розв'язку в часі: якщо сервіс-споживач перезапускається, видавець продовжує працювати. По-друге, згладжування піків: повідомлення накопичуються, а споживачі обробляють їх у власному темпі. По-третє, масштабування: обробку можна розділити між багатьма екземплярами споживача."
+        text_en: "This gives three practical benefits. First, decoupling in time: if the consuming service restarts, the producer keeps working. Second, smoothing of peaks: messages accumulate while consumers process them at their own pace. Third, scaling: the processing can be split among many consumer instances."
+      - type: paragraph
+        text: "Цінова сторона така: система стає асинхронною й евентуально узгодженою. Відповідь «усе гаразд» видавець отримує тоді, коли брокер прийняв повідомлення, а не коли воно оброблене. Тому для кожного повідомлення треба думати, що станеться при збої, повторі чи зміні порядку. Решта статті саме про це."
+        text_en: "The price is that the system becomes asynchronous and eventually consistent. The producer gets «all fine» when the broker has accepted the message, not when it has been processed. So for every message you have to think about what happens on a failure, a retry or a change of order. The rest of the article is about exactly that."
+      - type: paragraph
+        text: "Два найпоширеніші брокери влаштовані по-різному. RabbitMQ — це класичний брокер зі чергами й маршрутизацією: повідомлення потрапляє в чергу, доставляється споживачеві й після підтвердження зникає. Kafka — це розподілений журнал подій: запис лишається в ньому, а споживачі самі пам'ятають, до якого місця прочитали. Далі розбираємо обидва. Відомі патерни поверх черг (Competing Consumers, Queue-Based Load Leveling, Saga) докладно описані в статті про архітектуру."
+        text_en: "The two most common brokers are built differently. RabbitMQ is a classic broker with queues and routing: a message lands in a queue, is delivered to a consumer and disappears after acknowledgement. Kafka is a distributed event log: a record stays in it, and consumers remember on their own how far they have read. We cover both below. The well-known patterns on top of queues (Competing Consumers, Queue-Based Load Leveling, Saga) are described in the architecture article."
+    interview:
+      - Навіщо ставити брокер між двома сервісами замість прямого HTTP-виклику?
+      - Яка принципова різниця між чергою (RabbitMQ) і журналом (Kafka)?
+    interview_en:
+      - Why put a broker between two services instead of a direct HTTP call?
+      - What is the fundamental difference between a queue (RabbitMQ) and a log (Kafka)?
+  - id: kafka-log
+    level: junior
+    title: Kafka — топіки, партиції, офсети й групи
+    title_en: Kafka — topics, partitions, offsets and groups
+    blocks:
+      - type: paragraph
+        text: "Записи в Kafka складають у топіки (topic). Кожен топік поділено на партиції, а партиція — це впорядкований журнал, у який записи лише дописують у кінець. Кожен запис у партиції має порядковий номер — офсет (offset). Офсети рахуються окремо в кожній партиції, тож унікальною адресою запису є трійка «топік, партиція, офсет»."
+        text_en: "Kafka stores records in topics. Each topic is split into partitions, and a partition is an ordered log to which records are only appended at the end. Every record in a partition has a sequence number called an offset. Offsets are counted separately in each partition, so the unique address of a record is the triple «topic, partition, offset»."
+      - type: paragraph
+        text: "Споживач сам вирішує, що читати, і запам'ятовує свою позицію — зафіксований (закомічений) офсет. Читання нічого не видаляє. Записи лишаються в топіку, доки не спливе налаштований час зберігання чи не буде досягнуто ліміт розміру, а тоді старі записи відкидаються. Тому ті самі події можна прочитати вдруге, наприклад щоб відновити стан після помилки в коді."
+        text_en: "A consumer decides what to read and remembers its position, the committed offset. Reading deletes nothing. Records stay in the topic until the configured retention time passes or a size limit is reached, and then old records are discarded. So the same events can be read a second time, for example to restore state after a bug in the code."
+      - type: paragraph
+        text: "Щоб читати паралельно, споживачі об'єднуються в групу (consumer group). У межах групи кожну партицію читає один споживач, тому шість партицій і три споживачі означають по дві партиції на кожного. Якщо споживачів стане більше за партицій, зайві простоюватимуть, тож кількість партицій — це верхня межа паралелізму групи. Інша група споживачів читає той самий топік незалежно й отримує всі записи, з власними офсетами."
+        text_en: "To read in parallel, consumers join a consumer group. Within a group each partition is read by one consumer, so six partitions and three consumers mean two partitions per consumer. If there are more consumers than partitions, the extra ones sit idle, so the number of partitions is the upper limit of a group's parallelism. Another consumer group reads the same topic independently and gets all the records, with its own offsets."
+      - type: callout
+        kind: warning
+        text: "Нова група, у якої ще немає закоміченого офсету, починає з місця, яке задає `auto.offset.reset`. Значення за замовчуванням — `latest`: група бачитиме лише нові записи й не прочитає наявну історію. Для повного читання ставлять `earliest`, а значення `none` замість старту дає помилку."
+        text_en: "A new group that has no committed offset yet starts from the place set by `auto.offset.reset`. The default is `latest`: the group sees only new records and does not read the existing history. To read everything you set `earliest`, and the value `none` gives an error instead of a start."
+    interview:
+      - Що таке офсет у Kafka і чи унікальний він у межах топіка?
+      - Як розподіляються партиції між споживачами групи і що буде, якщо споживачів більше за партицій?
+      - Що станеться із записом після того, як його прочитали?
+      - Що прочитає нова група споживачів на топіку з мільйоном записів за налаштувань за замовчуванням?
+    interview_en:
+      - What is an offset in Kafka, and is it unique within a topic?
+      - How are partitions distributed among the consumers of a group, and what happens if there are more consumers than partitions?
+      - What happens to a record after it has been read?
+      - What does a new consumer group read on a topic with a million records under default settings?
+  - id: rabbitmq-routing
+    level: junior
+    title: RabbitMQ — exchange, binding і черги
+    title_en: RabbitMQ — exchanges, bindings and queues
+    blocks:
+      - type: paragraph
+        text: "У RabbitMQ видавець зазвичай пише не в чергу, а в exchange. Exchange не зберігає повідомлень: він лише вирішує, у які черги їх скопіювати, а зберігають повідомлення самі черги. Правила маршрутизації називаються прив'язками (binding): вони зв'язують exchange з чергою й можуть мати ключ прив'язки (binding key). Повідомлення, своєю чергою, несе routing key, який видавець ставить при публікації."
+        text_en: "In RabbitMQ a producer usually writes not to a queue but to an exchange. An exchange stores no messages: it only decides which queues to copy them into, and the queues themselves store the messages. The routing rules are called bindings: they connect an exchange to a queue and may carry a binding key. The message, in turn, carries a routing key that the producer sets when publishing."
+      - type: paragraph
+        text: "Поведінку визначає тип exchange. `direct` доставляє в черги, чий ключ прив'язки точно дорівнює routing key. `fanout` копіює повідомлення в усі прив'язані черги й взагалі не дивиться на ключ. `topic` зіставляє ключ зі зразком, де слова розділено крапками: `*` замінює рівно одне слово, а `#` — нуль або більше слів. Тож зразок `orders.#` пропустить `orders`, `orders.eu` і `orders.eu.paid`, але не `archived.orders`. Є ще `headers`, що маршрутизує за заголовками."
+        text_en: "The exchange type defines the behavior. `direct` delivers to queues whose binding key exactly equals the routing key. `fanout` copies the message to every bound queue and ignores the key altogether. `topic` matches the key against a pattern whose words are separated by dots: `*` stands for exactly one word and `#` for zero or more words. So the pattern `orders.#` lets through `orders`, `orders.eu` and `orders.eu.paid`, but not `archived.orders`. There is also `headers`, which routes by headers."
+      - type: paragraph
+        text: "Окремий випадок — exchange за замовчуванням (з порожньою назвою). Він є в кожному брокері, і кожну створену чергу автоматично прив'язано до нього з ключем, що збігається з назвою черги. Тому публікація з routing key `invoices` в цей exchange йде в чергу `invoices`. Якщо такої черги немає, повідомлення мовчки відкидається."
+        text_en: "A special case is the default exchange (with an empty name). It exists in every broker, and every queue you create is automatically bound to it with a key equal to the queue name. So publishing with routing key `invoices` to this exchange goes to the queue `invoices`. If there is no such queue, the message is silently dropped."
+      - type: paragraph
+        text: "Якщо кілька споживачів читають одну чергу, кожне повідомлення дістається лише одному з них, за замовчуванням по колу. Це спосіб розподілити роботу. Щоб кожен споживач отримав копію, потрібні окремі черги, прив'язані до одного `fanout`-exchange."
+        text_en: "If several consumers read one queue, each message goes to only one of them, round-robin by default. This is a way to distribute work. For every consumer to get a copy, you need separate queues bound to one `fanout` exchange."
+    interview:
+      - Яку роль відіграє exchange у RabbitMQ і де насправді зберігаються повідомлення?
+      - Куди потраплять повідомлення в `fanout`-exchange з трьома чергами?
+      - Які ключі пропустить прив'язка `orders.#`?
+      - Куди піде повідомлення, опубліковане в exchange за замовчуванням із routing key `invoices`?
+    interview_en:
+      - What role does an exchange play in RabbitMQ, and where are messages actually stored?
+      - Where do messages go in a `fanout` exchange with three queues?
+      - Which keys does the binding `orders.#` let through?
+      - Where does a message go that is published to the default exchange with routing key `invoices`?
+  - id: delivery-semantics
+    level: middle
+    title: Гарантії доставки й порядок комітів
+    title_en: Delivery guarantees and the order of commits
+    blocks:
+      - type: paragraph
+        text: "Гарантії доставки описують, що станеться з повідомленням при збої. At-most-once означає, що повідомлення обробляється не більше одного разу: його можна втратити, але задвоєння не буде. At-least-once означає, що воно обробляється хоча б раз: втрат немає, зате можливі повтори. Exactly-once — рівно один раз — найбажаніше, але й найдорожче, і діє не скрізь."
+        text_en: "Delivery guarantees describe what happens to a message on failure. At-most-once means the message is processed no more than once: it can be lost, but there will be no duplication. At-least-once means it is processed at least once: nothing is lost, but repeats are possible. Exactly-once, exactly one time, is the most desirable and also the most expensive, and it does not work everywhere."
+      - type: paragraph
+        text: "Різницю між перших двох задає те, коли споживач підтверджує, що впорався. Якщо підтвердження надійшло до обробки, а застосунок упав під час неї, брокер уважає повідомлення оброблене, і воно втрачене: це at-most-once. Якщо підтвердити після успішної обробки, а упасти між обробкою й підтвердженням, брокер вирішить, що повідомлення не оброблене, і надішле знову: це at-least-once, і дублікати можливі."
+        text_en: "The difference between the first two is set by when the consumer confirms that it coped. If the confirmation arrives before processing and the application crashes during it, the broker considers the message handled and it is lost: that is at-most-once. If you confirm after successful processing and crash between processing and confirmation, the broker decides the message was not handled and sends it again: that is at-least-once, and duplicates are possible."
+      - type: code
+        lang: text
+        source: |
+          # at-least-once: commit after the work
+          while true:
+              records = consumer.poll()
+              for r in records:
+                  process(r)
+              consumer.commitSync()   # a crash before this line = reprocessing
+      - type: paragraph
+        text: "У Kafka підтвердження — це коміт офсету. Коміт перед `process` дає at-most-once, коміт після — at-least-once. У RabbitMQ роль коміту виконує `basic.ack` від споживача. Тому на практиці за замовчуванням вибирають at-least-once, а споживачів роблять стійкими до повторів (про це в розділі про outbox і ідемпотентність)."
+        text_en: "In Kafka the confirmation is an offset commit. A commit before `process` gives at-most-once, a commit after gives at-least-once. In RabbitMQ the role of the commit is played by the consumer's `basic.ack`. So in practice at-least-once is the default choice, and consumers are made resilient to repeats (more on this in the section about the outbox and idempotency)."
+      - type: callout
+        kind: note
+        text: "Запам'ятай: at-least-once = «не загубимо, але можемо задвоїти». Якщо повторна обробка небезпечна, проблему розв'язує не брокер, а ідемпотентний споживач."
+        text_en: "Remember: at-least-once = «we will not lose it, but we may duplicate it». If reprocessing is dangerous, the problem is solved not by the broker but by an idempotent consumer."
+    interview:
+      - Що означає гарантія at-least-once і яку ціну за неї платять?
+      - Як порядок «обробка, потім коміт» чи «коміт, потім обробка» впливає на гарантію при збої?
+      - Чому при at-least-once споживач має бути готовий до дублікатів?
+    interview_en:
+      - What does the at-least-once guarantee mean, and what is the price?
+      - How does the order «process, then commit» or «commit, then process» affect the guarantee on a crash?
+      - Why must a consumer be ready for duplicates under at-least-once?
+  - id: kafka-ordering
+    level: middle
+    title: Kafka — ключ, порядок і повтори продюсера
+    title_en: Kafka — the key, ordering and producer retries
+    blocks:
+      - type: paragraph
+        text: "Kafka гарантує порядок записів лише всередині однієї партиції. Між партиціями жодного загального порядку немає. Партицію, у яку потрапить запис, визначає ключ: записи з однаковим ключем (наприклад, ідентифікатором замовлення) потрапляють у ту саму партицію й читаються в тому порядку, у якому були записані. Тож якщо потрібен порядок подій одного замовлення, ключем ставлять id замовлення."
+        text_en: "Kafka guarantees record order only inside one partition. There is no overall order between partitions. The partition a record lands in is determined by the key: records with the same key (for example, an order id) land in the same partition and are read in the order they were written. So if you need the order of events of one order, you set the order id as the key."
+      - type: callout
+        kind: warning
+        text: "Збільшення кількості партицій у наявного топіка змінює відображення ключів на партиції. Нові записи з тим самим ключем можуть піти в іншу партицію, і порядок між старими й новими подіями втратиться. Кількість партицій краще планувати наперед."
+        text_en: "Increasing the number of partitions of an existing topic changes the mapping of keys to partitions. New records with the same key may go to another partition, and the order between old and new events is lost. It is better to plan the number of partitions in advance."
+      - type: paragraph
+        text: "Порядок можуть зіпсувати й повтори продюсера. Якщо продюсер надсилає кілька запитів одночасно (`max.in.flight.requests.per.connection` більше 1), а перший запит упав і був повторений, то його повтор може лягти в журнал після другого запиту. Є два виходи: обмежити кількість запитів у польоті до одного або ввімкнути ідемпотентного продюсера (`enable.idempotence=true`). Він зберігає порядок навіть із повторами, якщо запитів у польоті не більше п'яти."
+        text_en: "Order can also be spoiled by producer retries. If the producer sends several requests at once (`max.in.flight.requests.per.connection` above 1) and the first request fails and is retried, its retry may land in the log after the second request. There are two ways out: limit in-flight requests to one, or turn on the idempotent producer (`enable.idempotence=true`). It keeps order even with retries as long as there are no more than five requests in flight."
+      - type: paragraph
+        text: "Одну партицію читає один споживач групи, тому її не пришвидшити додаванням нових споживачів. Якщо на одній із дванадцяти партицій lag (відставання споживача від кінця журналу) росте, а решта близькі до нуля, то винні зазвичай перекошені ключі: на цю партицію припадає забагато записів. Лікують зміною ключування або прискоренням обробки саме цієї партиції, а не збільшенням кількості споживачів."
+        text_en: "One partition is read by one consumer of the group, so it cannot be sped up by adding more consumers. If lag (how far the consumer is behind the end of the log) grows on one of twelve partitions while the rest are near zero, the usual culprit is skewed keys: too many records land on that partition. The cure is changing the keying or speeding up processing of that very partition, not adding consumers."
+    interview:
+      - Як у Kafka гарантувати порядок подій одного замовлення?
+      - Чому збільшення кількості партицій може зламати порядок?
+      - Що ламає порядок записів при повторах продюсера і як це виправити?
+      - Lag росте лише на одній партиції з дванадцяти. Що робити?
+    interview_en:
+      - How do you guarantee the order of events of one order in Kafka?
+      - Why can increasing the number of partitions break ordering?
+      - What breaks record order when the producer retries, and how do you fix it?
+      - Lag grows on only one of twelve partitions. What do you do?
+  - id: rabbitmq-acks
+    level: middle
+    title: RabbitMQ — підтвердження, prefetch і dead letter
+    title_en: RabbitMQ — acknowledgements, prefetch and dead letters
+    blocks:
+      - type: paragraph
+        text: "Підтверджень у RabbitMQ є два види, і їх плутають. Підтвердження споживача (`basic.ack`) повідомляє брокеру, що повідомлення оброблене й чергу можна його забути. Підтвердження видавця (publisher confirm) іде в протилежний бік: брокер повідомляє видавцю, що прийняв повідомлення. Без confirm видавець не знає, чи дійшло воно до брокера."
+        text_en: "RabbitMQ has two kinds of acknowledgement, and they get confused. A consumer acknowledgement (`basic.ack`) tells the broker that the message has been processed and the queue can forget it. A publisher confirm goes the opposite way: the broker tells the producer that it has accepted the message. Without a confirm the producer does not know whether the message reached the broker."
+      - type: paragraph
+        text: "Відхилити повідомлення можна через `basic.nack` або `basic.reject`. Параметр `requeue=true` повертає його в чергу, а `requeue=false` відкидає або, якщо налаштовано dead letter exchange, відправляє туди. Якщо споживач із кожного винятку повертає повідомлення в чергу, то «отруйне» повідомлення, яке завжди падає, піде по колу нескінченно, марно витрачаючи процесор і мережу. Тому повторні доставки лічать і після кількох невдач відхиляють повідомлення без повернення, щоб воно потрапило в dead-letter-чергу."
+        text_en: "A message can be rejected with `basic.nack` or `basic.reject`. The parameter `requeue=true` returns it to the queue, while `requeue=false` discards it or, if a dead letter exchange is configured, sends it there. If a consumer requeues on every exception, a «poison» message that always fails will cycle forever, wasting CPU and network. So redeliveries are counted and after a few failures the message is rejected without requeue so that it lands in a dead-letter queue."
+      - type: paragraph
+        text: "Dead letter exchange (DLX) спрацьовує за кількох подій: повідомлення відхилено без повернення, минув його TTL, черга переповнилась, а для quorum-черг ще й перевищено delivery-limit. Видалення самої черги за її TTL повідомлень у DLX не відправляє."
+        text_en: "A dead letter exchange (DLX) kicks in on several events: the message was rejected without requeue, its TTL expired, the queue overflowed, and for quorum queues also when the delivery limit was exceeded. Deleting the queue itself because of its TTL does not send messages to the DLX."
+      - type: paragraph
+        text: "Остання річ — розподіл навантаження. Без обмежень брокер роздає повідомлення воркерам по колу, не дивлячись, скільки непідтверджених у кого висить. Якщо тривалість завдань сильно різниться, один воркер тоне, а інший простоює. Ліміт, що встановлюється через `basic.qos` (prefetch), не дає воркеру нового повідомлення, доки в нього є вказана кількість непідтверджених. Зі значенням 1 розподіл найсправедливіший, а великий prefetch лише збільшує перекіс."
+        text_en: "The last thing is load distribution. With no limit the broker hands messages to workers round-robin regardless of how many unacknowledged ones each holds. If task durations vary a lot, one worker drowns while another sits idle. A limit set through `basic.qos` (prefetch) stops the broker from giving a worker a new message while it holds the given number of unacknowledged ones. With the value 1 the distribution is the fairest, and a large prefetch only increases the skew."
+    interview:
+      - Чим підтвердження споживача відрізняється від publisher confirm?
+      - Що станеться, якщо обробник завжди робить `nack` з `requeue=true`, а повідомлення щоразу падає?
+      - За яких подій повідомлення потрапляє в dead letter exchange?
+      - Як вирівняти навантаження двох воркерів, чиї завдання різні за тривалістю?
+    interview_en:
+      - How does a consumer acknowledgement differ from a publisher confirm?
+      - What happens if a handler always does `nack` with `requeue=true` and the message fails every time?
+      - On which events does a message go to a dead letter exchange?
+      - How do you even out the load of two workers whose tasks differ in duration?
+  - id: outbox-idempotency
+    level: senior
+    title: Outbox та ідемпотентний споживач
+    title_en: Outbox and the idempotent consumer
+    blocks:
+      - type: paragraph
+        text: "Типова проблема: сервіс зберігає замовлення в базу, а потім публікує подію в брокер. Це дві різні системи, і спільної транзакції в них немає. Якщо процес упаде між двома кроками, замовлення буде, а події не буде, тож інші сервіси про нього ніколи не дізнаються. Поміняти кроки місцями не допоможе: тоді виникне зворотний збій, подія без замовлення."
+        text_en: "A typical problem: a service saves an order to the database and then publishes an event to the broker. These are two different systems with no shared transaction. If the process crashes between the two steps, the order exists but the event does not, so other services never learn about it. Swapping the steps does not help: then a reverse failure appears, an event without an order."
+      - type: paragraph
+        text: "Патерн transactional outbox розв'язує це так. У тій самій локальній транзакції, що зберігає замовлення, у таблицю outbox дописують і рядок із подією. Запис у бізнес-таблицю й в outbox атомарний: або є обидва, або жоден. Окремий процес (ретранслятор, relay) читає outbox і публікує події в брокер, а потім позначає їх надісланими. Читати таблицю можна опитуванням (polling) або з журналу транзакцій бази."
+        text_en: "The transactional outbox pattern solves it like this. In the same local transaction that saves the order, a row with the event is also written to an outbox table. The write to the business table and to the outbox is atomic: either both exist or neither. A separate process (a relay) reads the outbox and publishes the events to the broker, then marks them as sent. The table can be read by polling or from the database's transaction log."
+      - type: paragraph
+        text: "Ціна — знову at-least-once. Ретранслятор може опублікувати подію й упасти до того, як позначить її надісланою, тож після перезапуску надішле вдруге. Тому outbox не працює без другої половини: споживач має бути ідемпотентним, тобто повторна обробка тієї самої події не має давати зайвого ефекту."
+        text_en: "The price is at-least-once again. The relay may publish an event and crash before marking it sent, so after a restart it sends it a second time. That is why the outbox does not work without the second half: the consumer must be idempotent, meaning that processing the same event again must not cause an extra effect."
+      - type: paragraph
+        text: "Типова реалізація ідемпотентного споживача — зберігати ідентифікатори вже оброблених повідомлень і перевіряти їх перед обробкою. Критично, щоб перевірка, побічний ефект і запис ідентифікатора були атомарними, зазвичай в одній транзакції бази. Інакше збій між ними знову дасть дублікат або втрату. Пам'ять процесу для цього не годиться, бо зникає при перезапуску, а підтвердження повідомлення до обробки просто повертає нас до at-most-once."
+        text_en: "The typical implementation of an idempotent consumer is to store the ids of already processed messages and check them before processing. It is critical that the check, the side effect and the recording of the id are atomic, usually in one database transaction. Otherwise a failure between them gives a duplicate or a loss again. Process memory does not fit, because it vanishes on restart, and acknowledging the message before processing just brings us back to at-most-once."
+      - type: callout
+        kind: warning
+        text: "Типова відповідь «просто змінимо порядок: спершу брокер, потім база» не розв'язує нічого: збій між кроками лишається, змінюється лише його наслідок."
+        text_en: "The typical answer «just swap the order: broker first, then the database» solves nothing: the failure between the steps remains, only its consequence changes."
+    interview:
+      - Сервіс зберігає замовлення й публікує подію двома викликами. Як розв'язує проблему transactional outbox?
+      - Яку гарантію доставки дає outbox і що з цього випливає для споживача?
+      - Як зробити споживача безпечним до дублікатів, якщо обробник збільшує баланс рахунку?
+    interview_en:
+      - A service saves an order and publishes an event with two calls. How does the transactional outbox solve the problem?
+      - What delivery guarantee does the outbox give, and what follows for the consumer?
+      - How do you make a consumer safe against duplicates when the handler increases an account balance?
+  - id: kafka-durability
+    level: senior
+    title: Kafka — довговічність, exactly-once, компактація й poll
+    title_en: Kafka — durability, exactly-once, compaction and poll
+    blocks:
+      - type: paragraph
+        text: "Довговічність запису в Kafka залежить від реплікації. Продюсер із `acks=all` чекає підтвердження від усіх реплік, що зараз входять до набору синхронних (ISR). Але ISR може стиснутися до одного лідера. Нижню межу розміру ISR для успішного запису задає `min.insync.replicas`. Якщо вона дорівнює 1, а ISR складається лише з лідера, то підтвердження дає сам лідер, і втрата його диска стирає запис. Тому для надійності `acks=all` поєднують із `min.insync.replicas`, більшим за 1, наприклад 2 при `replication.factor=3`."
+        text_en: "The durability of a record in Kafka depends on replication. A producer with `acks=all` waits for confirmation from all replicas that are currently in the in-sync set (ISR). But the ISR can shrink to the leader alone. The lower bound of ISR size for a successful write is set by `min.insync.replicas`. If it equals 1 and the ISR consists only of the leader, the leader itself gives the confirmation, and losing its disk erases the record. So for reliability `acks=all` is combined with `min.insync.replicas` above 1, for example 2 with `replication.factor=3`."
+      - type: paragraph
+        text: "Exactly-once у Kafka діє для схеми «прочитати з Kafka, обробити, записати в Kafka» і спирається на ідемпотентність продюсера та транзакції. Щойно побічний ефект виходить за межі Kafka (запис у зовнішню БД, виклик API), гарантія не поширюється на нього. Тоді результат і офсет зберігають разом в одній транзакції цієї системи або роблять сам запис ідемпотентним. Тобто «exactly-once» — це не чарівна властивість брокера, а межі, у яких вона доведена."
+        text_en: "Exactly-once in Kafka works for the pattern «read from Kafka, process, write to Kafka» and relies on the idempotent producer and transactions. As soon as a side effect goes beyond Kafka (a write to an external database, an API call), the guarantee does not extend to it. Then the result and the offset are stored together in one transaction of that system, or the write itself is made idempotent. So «exactly-once» is not a magic property of the broker but the boundaries within which it is proven."
+      - type: paragraph
+        text: "Журнал можна налаштувати не лише за часом, а й за ключами: `cleanup.policy=compact` залишає щонайменше останнє значення для кожного ключа. Це зручно для топіків, що описують поточний стан (профілі, налаштування): споживач, який читає журнал із початку, відновлює повну картину. Компактація не переставляє записів і не змінює офсетів, тож у журналі з'являються прогалини. Запис із ключем і порожнім значенням (tombstone) позначає видалення ключа й сам теж зрештою вилучається через налаштований час."
+        text_en: "A log can be configured not only by time but also by keys: `cleanup.policy=compact` keeps at least the last value for each key. This suits topics that describe current state (profiles, settings): a consumer reading the log from the start restores the full picture. Compaction does not reorder records or change offsets, so gaps appear in the log. A record with a key and an empty value (a tombstone) marks the deletion of the key and itself is eventually removed after a configured time."
+      - type: paragraph
+        text: "Нарешті, споживач мусить регулярно викликати `poll()`. Якщо обробка пачки триває довше за `max.poll.interval.ms`, споживача виключають із групи, а його партиції передають іншим. Нова позиція береться із закоміченого офсету, тому частину записів обробляють двічі. Лікують це меншими пачками (`max.poll.records`), більшим інтервалом або ідемпотентною обробкою. Така ж ситуація, до речі, є ще одним джерелом дублікатів при at-least-once."
+        text_en: "Finally, a consumer must call `poll()` regularly. If processing a batch takes longer than `max.poll.interval.ms`, the consumer is removed from the group and its partitions are handed to others. The new position comes from the committed offset, so some records are processed twice. The cure is smaller batches (`max.poll.records`), a larger interval or idempotent processing. This situation is, by the way, one more source of duplicates under at-least-once."
+    interview:
+      - Що гарантує `acks=all` і чому його недостатньо без `min.insync.replicas`?
+      - Де діє exactly-once у Kafka і де вона закінчується?
+      - Що дає `cleanup.policy=compact` і чого вона не змінює?
+      - Що станеться, якщо споживач обробляє пачку довше за `max.poll.interval.ms`?
+    interview_en:
+      - What does `acks=all` guarantee, and why is it not enough without `min.insync.replicas`?
+      - Where does exactly-once work in Kafka, and where does it end?
+      - What does `cleanup.policy=compact` give, and what does it not change?
+      - What happens if a consumer processes a batch longer than `max.poll.interval.ms`?
+sources:
+  - https://kafka.apache.org/intro/
+  - https://kafka.apache.org/44/design/design/
+  - https://kafka.apache.org/44/configuration/producer-configs/
+  - https://kafka.apache.org/44/configuration/consumer-configs/
+  - https://www.rabbitmq.com/docs/exchanges
+  - https://www.rabbitmq.com/docs/confirms
+  - https://www.rabbitmq.com/docs/dlx
+  - https://www.rabbitmq.com/tutorials/tutorial-two-python
+  - https://microservices.io/patterns/data/transactional-outbox.html
+  - https://microservices.io/patterns/communication-style/idempotent-consumer.html

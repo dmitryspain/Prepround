@@ -1,0 +1,306 @@
+id: architecture
+topic: architecture
+order: 1
+title: Архітектура й патерни
+title_en: Architecture and patterns
+summary: Від SOLID і базових патернів до Clean Architecture, DDD, CQRS, стійкості мікросервісів, саг і масштабування, з відповідями на типові питання співбесіди.
+summary_en: From SOLID and basic patterns to Clean Architecture, DDD, CQRS, microservice resilience, sagas and scaling, with answers to typical interview questions.
+sections:
+  - id: solid-basics
+    level: junior
+    title: SOLID без догм
+    title_en: SOLID without dogma
+    blocks:
+      - type: paragraph
+        text: "SOLID — п'ять правил проєктування класів, які допомагають коду витримувати зміни. На співбесіді їх рідко просять продекламувати: частіше дають шматок коду й питають, що з ним не так. Тому для кожного принципу корисно мати одну фразу й один приклад порушення."
+        text_en: "SOLID is five class-design rules that help code survive change. Interviewers rarely ask you to recite them: more often they show a piece of code and ask what is wrong with it. So for each principle it helps to have one phrase and one example of a violation."
+      - type: paragraph
+        text: "Принцип єдиної відповідальності (SRP) говорить, що в класу має бути одна причина для змін. Мірило тут не кількість методів, а те, скільки різних сил можуть змусити клас змінитися. Якщо один клас міняється і коли змінюється формат звіту, і коли змінюються правила розрахунку, то ці дві відповідальності слід розділити: тоді правка однієї не зачепить іншу."
+        text_en: "The single responsibility principle (SRP) says a class should have one reason to change. The measure is not the number of methods but how many different forces can make the class change. If one class changes both when the report format changes and when the calculation rules change, those two responsibilities should be split, so that editing one does not touch the other."
+      - type: paragraph
+        text: "Принцип відкритості/закритості (OCP) вимагає розширювати поведінку без правки вже працюючого коду. Нову можливість додають новими реалізаціями абстракції, а не ще однією гілкою `if` у старому методі. Це не про приватні поля чи права доступу: «закритий» тут означає, що перевірений код не доводиться чіпати."
+        text_en: "The open/closed principle (OCP) asks you to extend behavior without editing code that already works. A new capability arrives as a new implementation of an abstraction, not as one more `if` branch in an old method. It is not about private fields or access rights: «closed» here means the tested code does not have to be touched."
+      - type: paragraph
+        text: "Принцип розділення інтерфейсів (ISP) радить тримати інтерфейси малими, щоб клієнт не залежав від методів, яких не використовує. Великий інтерфейс розбивають на вужчі під потреби різних клієнтів, і тоді зміна одного методу зачіпає менше споживачів. Це не означає «один метод на інтерфейс»: один клас спокійно реалізує кілька вузьких інтерфейсів."
+        text_en: "The interface segregation principle (ISP) advises keeping interfaces small so that a client does not depend on methods it does not use. A large interface is split into narrower ones for the needs of different clients, and then a change to one method affects fewer consumers. It does not mean «one method per interface»: one class can happily implement several narrow interfaces."
+      - type: paragraph
+        text: "Принцип інверсії залежностей (DIP) каже, що залежність має йти в бік абстракції, а не деталей. Сервіс, який сам виконує `new SqlOrderRepository()`, жорстко прив'язаний до SQL: його не перевірити без бази й не переключити на інше сховище. Достатньо отримати абстракцію ззовні, найчастіше через конструктор."
+        text_en: "The dependency inversion principle (DIP) says a dependency should point toward an abstraction, not toward details. A service that runs `new SqlOrderRepository()` itself is welded to SQL: you cannot test it without a database or switch it to another store. It is enough to receive an abstraction from outside, most often through the constructor."
+      - type: code
+        lang: csharp
+        source: |
+          interface IOrderRepository { void Save(string id); }
+
+          class OrderService(IOrderRepository repo)   // abstraction comes from outside
+          {
+              public void Place(string id) => repo.Save(id);
+          }
+
+          // production: new OrderService(new SqlOrderRepository(...))
+          // test:       new OrderService(new InMemoryRepo())
+      - type: callout
+        kind: note
+        text: "Принцип Лісков (LSP) розбираємо в розділі про Clean Architecture, бо його перевіряють на прикладах із підтипами."
+        text_en: "The Liskov substitution principle (LSP) is covered in the Clean Architecture section, because it is checked on examples with subtypes."
+    interview:
+      - Що стверджує принцип єдиної відповідальності?
+      - Як ви розумієте принцип відкритості/закритості на прикладі?
+      - Що не так із сервісом, який сам створює `new SqlOrderRepository()`, і як це виправити?
+    interview_en:
+      - What does the single responsibility principle state?
+      - How do you understand the open/closed principle, with an example?
+      - What is wrong with a service that creates `new SqlOrderRepository()` itself, and how do you fix it?
+  - id: patterns-basics
+    level: junior
+    title: Observer, Repository і Cache-Aside
+    title_en: Observer, Repository and Cache-Aside
+    blocks:
+      - type: paragraph
+        text: "Observer — це спосіб сповістити багатьох зацікавлених, не знаючи, хто вони. Є видавець (provider, subject) і нуль, один або кілька спостерігачів, які на нього підписуються. Коли стан змінюється, видавець викликає кожного підписника. Він знає лише загальний контракт підписника, а не його тип. Події та делегати в C# — це вбудована форма цього патерна."
+        text_en: "Observer is a way to notify many interested parties without knowing who they are. There is a provider (subject) and zero, one or more observers that subscribe to it. When state changes, the provider calls every subscriber. It knows only the general subscriber contract, not its type. Events and delegates in C# are a built-in form of this pattern."
+      - type: paragraph
+        text: "Не плутайте його з патернами, що відповідають на інші питання. Створенням об'єктів займаються фабрики, обгортанням поведінки — Decorator, єдиним екземпляром — Singleton. Observer лише про підписку й розсилку."
+        text_en: "Do not confuse it with patterns that answer other questions. Object creation belongs to factories, wrapping behavior to Decorator, a single instance to Singleton. Observer is only about subscription and broadcast."
+      - type: paragraph
+        text: "Repository ховає доступ до даних за абстракцією, щоб доменна модель не залежала від технології зберігання. Інтерфейс репозиторію оголошують у домені, а реалізацію з конкретною базою кладуть в інфраструктуру. Зазвичай роблять один репозиторій на агрегат (про нього далі). Кешування, індекси й транзакції — окремі механізми, а не мета репозиторію."
+        text_en: "Repository hides data access behind an abstraction so that the domain model does not depend on the storage technology. The repository interface is declared in the domain, while the implementation tied to a specific database lives in infrastructure. Usually there is one repository per aggregate (more on that later). Caching, indexes and transactions are separate mechanisms, not the point of a repository."
+      - type: paragraph
+        text: "Cache-Aside — найпоширеніший спосіб кешування читання. Застосунок сам керує кешем: спершу дивиться туди, а при промаху читає базу й кладе результат у кеш. Під час оновлення він записує зміну в сховище й вилучає елемент із кешу, а наступне читання завантажить свіже значення. Варіанти read-through і write-through відрізняються тим, що цю роботу бере на себе сам компонент кешу."
+        text_en: "Cache-Aside is the most common way to cache reads. The application manages the cache itself: it looks there first and, on a miss, reads the database and puts the result into the cache. On an update it writes the change to the store and removes the item from the cache, and the next read loads the fresh value. The read-through and write-through variants differ in that the cache component itself does this work."
+      - type: code
+        lang: csharp
+        source: |
+          string Get(int id)
+          {
+              if (cache.TryGetValue(id, out var hit)) return hit;   // cache hit
+              var item = db[id];                                    // miss: read the store
+              cache[id] = item;                                     // fill the cache
+              return item;
+          }
+
+          void Update(int id, string v) { db[id] = v; cache.TryRemove(id, out _); }
+    interview:
+      - Яку задачу розв'язує патерн Observer?
+      - Навіщо потрібен Repository і де живе його інтерфейс?
+      - Як працює Cache-Aside, і чим він відрізняється від read-through?
+    interview_en:
+      - What problem does the Observer pattern solve?
+      - What is Repository for, and where does its interface live?
+      - How does Cache-Aside work, and how does it differ from read-through?
+  - id: monolith-microservices
+    level: junior
+    title: Моноліт чи мікросервіси
+    title_en: Monolith or microservices
+    blocks:
+      - type: paragraph
+        text: "Моноліт — це застосунок, що розгортається як одне ціле: усі модулі збирають і випускають разом, а дані зазвичай лежать в одній базі. У мікросервісній архітектурі застосунок складається з малих слабко зв'язаних сервісів. Кожен має власну кодову базу, може розгортатися незалежно від інших і сам відповідає за свої дані."
+        text_en: "A monolith is an application deployed as a single unit: all modules are built and released together and the data usually sits in one database. In a microservice architecture the application consists of small loosely coupled services. Each has its own codebase, can be deployed independently of the others and owns its data."
+      - type: paragraph
+        text: "Незалежне розгортання дає автономію команд: одну службу можна оновити, не перезбираючи решту, а навантажену частину масштабувати окремо. Зміна схеми зачіпає лише один сервіс, а не всіх, хто читає ту саму таблицю."
+        text_en: "Independent deployment gives teams autonomy: one service can be updated without rebuilding the rest, and a loaded part can be scaled on its own. A schema change affects only one service, not everyone who reads the same table."
+      - type: paragraph
+        text: "Ціна цього теж відчутна. Замість викликів у пам'яті з'являються мережеві, а разом із ними затримки й часткові збої. Дані розподіляються, тож узгодженість і транзакції між сервісами стають окремою складною задачею. Додаються пошук сервісів, спостережуваність, оркестрація та операційна дисципліна. Окремий сервіс легше зрозуміти, зате розуміти й експлуатувати всю систему стає важче."
+        text_en: "The price is just as real. In-memory calls turn into network calls, and with them come latency and partial failures. Data is distributed, so consistency and transactions across services become a hard problem of their own. Service discovery, observability, orchestration and operational discipline are added. Any single service is easier to grasp, but understanding and operating the whole system gets harder."
+      - type: callout
+        kind: warning
+        text: "Якщо кілька «мікросервісів» читають одну спільну базу, автономії немає: схема стає спільним контрактом, і змінити її без узгодження не можна. Це розподілений моноліт із мережевою складністю без вигод незалежності."
+        text_en: "If several «microservices» read one shared database, there is no autonomy: the schema becomes a shared contract and cannot be changed without coordination. That is a distributed monolith: network complexity without the benefits of independence."
+    interview:
+      - Чим мікросервісна архітектура відрізняється від монолітної?
+      - Які проблеми з'являються при переході на мікросервіси?
+      - Чому спільна база даних між сервісами — поганий знак?
+    interview_en:
+      - How does a microservice architecture differ from a monolithic one?
+      - What problems appear when moving to microservices?
+      - Why is a database shared between services a bad sign?
+  - id: clean-ddd
+    level: middle
+    title: Підстановка Лісков, Clean Architecture й агрегати
+    title_en: Liskov substitution, Clean Architecture and aggregates
+    blocks:
+      - type: paragraph
+        text: "LSP стверджує, що код, написаний для базового типу, має працювати з будь-яким його підтипом, не дізнаючись про підміну. Класична ілюстрація: `Penguin` успадковує `Bird` із методом `Fly` і кидає виняток. Метод, що обходить колекцію птахів і викликає `Fly`, на пінгвіні падає, тож підтип не підставляється замість базового."
+        text_en: "LSP states that code written for a base type must work with any of its subtypes without noticing the substitution. The classic illustration: `Penguin` inherits `Bird` with a `Fly` method and throws an exception. A method that walks a collection of birds and calls `Fly` crashes on the penguin, so the subtype is not substitutable for the base."
+      - type: code
+        lang: csharp
+        source: |
+          abstract class Bird { }
+          class FlyingBird : Bird { public virtual void Fly() { } }
+          class Penguin : Bird { }                 // no Fly to break
+
+          static void Migrate(IEnumerable<FlyingBird> birds)
+          {
+              foreach (var b in birds) b.Fly();    // safe for every FlyingBird
+          }
+      - type: paragraph
+        text: "Лікують це не перевизначенням методу з винятком, а правильною ієрархією: політ виносять в окремий інтерфейс чи підклас. LSP стосується не лише успадкування, а будь-якої реалізації інтерфейсу: клієнт інтерфейсу не повинен дивуватися, яка реалізація йому дісталася."
+        text_en: "The cure is not to override the method with an exception but to build the right hierarchy: flying goes into a separate interface or subclass. LSP concerns not only inheritance but any implementation of an interface: the client of an interface should not be surprised by which implementation it received."
+      - type: paragraph
+        text: "Clean Architecture (вона ж onion чи hexagonal) тримається на правилі залежностей: залежності спрямовані всередину. У центрі лежить ядро застосунку з сутностями й інтерфейсами, і воно не залежить від інших шарів. Зовнішні шари, як-от база даних, UI чи фреймворк, залежать від ядра. Коли ядру потрібне сховище, воно оголошує інтерфейс, а реалізує його інфраструктурний шар. Це та сама інверсія залежностей, застосована до цілого застосунку."
+        text_en: "Clean Architecture (also called onion or hexagonal) rests on the dependency rule: dependencies point inward. The application core with entities and interfaces sits in the center and does not depend on other layers. Outer layers such as the database, UI or framework depend on the core. When the core needs storage it declares an interface, and the infrastructure layer implements it. This is the same dependency inversion applied to the whole application."
+      - type: paragraph
+        text: "У DDD агрегат — це група пов'язаних сутностей, які змінюються як одне ціле й разом оберігають інваріанти, що мають триматися в одній транзакції. Одна з них — корінь: зовнішній код знаходить агрегат за ідентифікатором кореня й працює лише через нього, а внутрішніх сутностей напряму не чіпає."
+        text_en: "In DDD an aggregate is a group of related entities that change as one unit and together protect invariants that must hold within a single transaction. One of them is the root: outside code finds the aggregate by the root's identifier and works only through it, never touching the inner entities directly."
+      - type: paragraph
+        text: "Звідси практичні правила. Агрегати проєктують малими, лише з даних, що мусять бути узгодженими разом. Якщо зліпити в один агрегат незалежні сутності, їхні оновлення почнуть змагатися за ті самі блокування. На інші агрегати посилаються за ідентифікатором, а не прямим посиланням на об'єкт, а між агрегатами вистачає кінцевої узгодженості. Репозиторій, як і сказано раніше, береться на агрегат, а не на таблицю."
+        text_en: "Hence the practical rules. Aggregates are designed small, with only the data that must be consistent together. If you glue independent entities into one aggregate, their updates start competing for the same locks. Other aggregates are referenced by identifier, not by a direct object reference, and between aggregates eventual consistency is enough. As said earlier, a repository is taken per aggregate, not per table."
+    interview:
+      - Який принцип порушує підклас `Penguin` з методом `Fly`, що кидає виняток, і як це виправити?
+      - Що вимагає правило залежностей у Clean Architecture?
+      - Що таке агрегат у DDD і чому їх проєктують малими?
+    interview_en:
+      - Which principle does a `Penguin` subclass with a throwing `Fly` method break, and how do you fix it?
+      - What does the dependency rule in Clean Architecture require?
+      - What is an aggregate in DDD and why are they designed small?
+  - id: cqrs-migration
+    level: middle
+    title: CQRS, Strangler Fig, ACL і BFF
+    title_en: CQRS, Strangler Fig, ACL and BFF
+    blocks:
+      - type: paragraph
+        text: "CQRS розділяє операції запису (команди) й читання (запити) на різні моделі. Команди змінюють дані й виражають бізнес-намір, наприклад «забронювати номер», а не низькорівневе «виставити статус». Запити повертають дані, зазвичай у формі, зручній для екрана. Моделі можна оптимізувати незалежно: запис дбає про цілісність і бізнес-правила, читання про швидкість."
+        text_en: "CQRS separates write operations (commands) from read operations (queries) into different models. Commands change data and express business intent, for example «book a room» rather than the low-level «set status». Queries return data, usually in a shape convenient for a screen. The models can be optimized independently: writing cares about integrity and business rules, reading about speed."
+      - type: paragraph
+        text: "Розділення може бути м'яким: дві моделі над однією базою. Може й жорстким: окреме сховище для читання з матеріалізованими представленнями, що синхронізується з сайдом запису, і тоді з'являється затримка, адже читання бачить зміни не одразу. CQRS не вимагає ні Event Sourcing, ні двох СУБД, ні черг. Їх часто поєднують, але вони незалежні. Для простого CRUD цей патерн зайвий і лише додає складності."
+        text_en: "The separation can be soft: two models over one database. It can also be hard: a separate read store with materialized views, synchronized from the write side, and then a delay appears because reads do not see changes at once. CQRS requires neither Event Sourcing, nor two databases, nor queues. They are often combined but independent. For simple CRUD the pattern is overkill and only adds complexity."
+      - type: paragraph
+        text: "Strangler Fig відповідає на питання, як замінити старий застосунок без зупинки. Перед старою й новою системами ставлять фасад (проксі). Спершу він пересилає майже все до старої системи. З кожною ітерацією дедалі більше функцій перенаправляється на нову, поки стара не стане непотрібною й її не вимкнуть. Це відрізняє патерн від «великого вибуху» з одноразовим перемиканням."
+        text_en: "Strangler Fig answers how to replace an old application without downtime. A facade (proxy) is placed in front of the old and new systems. At first it forwards almost everything to the old system. With each iteration more functions are redirected to the new one, until the old one is no longer needed and is switched off. That is what distinguishes the pattern from a «big bang» with a one-time cutover."
+      - type: paragraph
+        text: "Anti-corruption layer (ACL) стоїть між двома підсистемами з різною семантикою, наприклад між вашим доменом і застарілою ERP. Це адаптер, який перекладає запити й моделі в обидва боки, тож чужі терміни та структури не просочуються у ваш домен, а стара система лишається без змін. ACL корисний і під час Strangler Fig: нова частина говорить зі старою через нього."
+        text_en: "An anti-corruption layer (ACL) stands between two subsystems with different semantics, for example your domain and a legacy ERP. It is an adapter that translates requests and models in both directions, so foreign terms and structures do not leak into your domain, while the old system stays unchanged. ACL is also useful during a Strangler Fig migration: the new part talks to the old one through it."
+      - type: paragraph
+        text: "Backends for Frontends (BFF) радить окремий бекенд для кожного типу клієнта. Мобільному застосунку й вебу потрібні різні обсяги й форми даних. Єдиний універсальний бекенд обростає умовною логікою для кожного з них і стає вузьким місцем, а параметр «тип пристрою» лишає ту саму спільну логіку з гілками. BFF дозволяє налаштовувати й розвивати кожен бекенд окремо під свого клієнта."
+        text_en: "Backends for Frontends (BFF) recommends a separate backend for each type of client. A mobile app and the web need different amounts and shapes of data. A single general-purpose backend grows conditional logic for each of them and becomes a bottleneck, and a «device type» parameter leaves the same shared logic full of branches. BFF lets each backend be tuned and evolved separately for its client."
+    interview:
+      - Що означає CQRS і чи обов'язково він іде разом з Event Sourcing?
+      - Як замінити старий монолітний застосунок без зупинки роботи?
+      - Яку роль виконує anti-corruption layer?
+      - Яку проблему розв'язує Backends for Frontends?
+    interview_en:
+      - What does CQRS mean, and does it necessarily come with Event Sourcing?
+      - How do you replace an old monolithic application without downtime?
+      - What role does an anti-corruption layer play?
+      - What problem does Backends for Frontends solve?
+  - id: resilience
+    level: senior
+    title: "Стійкість: Circuit Breaker, retry storm, Bulkhead"
+    title_en: "Resilience: Circuit Breaker, retry storm, Bulkhead"
+    blocks:
+      - type: paragraph
+        text: "У розподілених системах залежності гальмують і падають, і поведінка клієнта вирішує, чи збій залишиться локальним. Три патерни працюють разом: Retry переживає короткі збої, Circuit Breaker зупиняє виклики, що ймовірно не вдадуться, а Bulkhead не дає одній залежності з'їсти ресурси, потрібні іншим."
+        text_en: "In distributed systems dependencies slow down and fail, and the client's behavior decides whether the failure stays local. Three patterns work together: Retry survives short faults, Circuit Breaker stops calls that are likely to fail, and Bulkhead keeps one dependency from eating resources the others need."
+      - type: paragraph
+        text: "Circuit Breaker — це проксі зі станами. У Closed виклики проходять, а проксі рахує недавні помилки. Коли їх більше за поріг за певний час, він переходить в Open: запити одразу завершуються помилкою, не доходячи до залежності. Після таймауту проксі переходить у Half-Open і пропускає обмежену кількість запитів. Якщо вони вдалися, він повертається в Closed і скидає лічильник, а якщо ні, знову відкривається."
+        text_en: "A Circuit Breaker is a proxy with states. In Closed, calls pass through and the proxy counts recent failures. When they exceed a threshold within a time window it moves to Open: requests fail immediately without reaching the dependency. After a timeout the proxy moves to Half-Open and lets a limited number of requests through. If they succeed it returns to Closed and resets the counter, and if not it opens again."
+      - type: paragraph
+        text: "Retry і Circuit Breaker не конкурують. Retry вирішує іншу задачу: перечекати тимчасову помилку. Тому їх поєднують, але логіка повторів має припиняти спроби, коли брейкер розімкнено, інакше вона марно бомбардує залежність, яку вже вирішили не чіпати."
+        text_en: "Retry and Circuit Breaker do not compete. Retry solves a different task: waiting out a transient error. So they are combined, but the retry logic must stop trying when the breaker is open, otherwise it pointlessly hammers a dependency that was already decided to be left alone."
+      - type: paragraph
+        text: "Retry storm виникає, коли багато клієнтів повторюють запити до перевантаженої залежності негайно й безкінечно. Кожна спроба додає навантаження сервісу, який і так не справляється, і не дає йому відновитися. Захист складається з кількох правил: обмежити кількість спроб і загальний час, робити паузи між ними й збільшувати їх (експоненційний backoff), поважати заголовок `Retry-After`, якщо сервер його надіслав, і поставити Circuit Breaker."
+        text_en: "A retry storm happens when many clients retry against an overloaded dependency immediately and endlessly. Each attempt adds load to a service that is already struggling and keeps it from recovering. Protection is a few rules: limit the number of attempts and the total time, pause between them and lengthen the pauses (exponential backoff), honor the `Retry-After` header if the server sent it, and add a Circuit Breaker."
+      - type: code
+        lang: csharp
+        source: |
+          static async Task<T> RetryAsync<T>(Func<CancellationToken, Task<T>> op,
+              CancellationToken ct, int max = 4)
+          {
+              var delay = TimeSpan.FromMilliseconds(200);
+              for (var attempt = 1; ; attempt++)
+              {
+                  try { return await op(ct); }
+                  catch (HttpRequestException) when (attempt < max)
+                  {
+                      await Task.Delay(delay, ct);   // pause between attempts
+                      delay *= 2;                    // exponential backoff
+                  }
+              }
+          }
+      - type: paragraph
+        text: "Bulkhead (перебірка, як у корпусі корабля) ізолює ресурси на окремі пули. Якщо клієнт викликає кілька сервісів через один пул з'єднань, то один завислий сервіс вичерпає пул, і запити до решти теж застрягнуть. Окремий пул для кожного сервісу, який викликають, обмежує шкоду: постраждають лише задачі, що користуються пулом цього сервісу. Так само можна розділити екземпляри самого сервісу на групи за навантаженням і вимогами до доступності споживачів."
+        text_en: "Bulkhead (named after the partitions in a ship's hull) isolates resources into separate pools. If a client calls several services through one connection pool, a single hung service exhausts the pool and requests to the others get stuck too. A separate pool for each service being called limits the damage: only tasks using that service's pool suffer. In the same way, the instances of a service itself can be split into groups by load and by the availability needs of its consumers."
+      - type: callout
+        kind: warning
+        text: "Не плутайте патерни за відповідями. Припинення викликів після серії помилок — це Circuit Breaker, повтори з паузою — Retry, окремі пули ресурсів — Bulkhead."
+        text_en: "Do not mix the patterns up by their answers. Stopping calls after a series of failures is Circuit Breaker, repeating with a pause is Retry, separate resource pools are Bulkhead."
+    interview:
+      - Як працює Circuit Breaker і що відбувається в станах Open та Half-Open?
+      - Сервіс масово повторює запити до перевантаженої залежності. Що це за проблема і як її зменшити?
+      - Як патерн Bulkhead захищає від каскадних збоїв?
+    interview_en:
+      - How does a Circuit Breaker work, and what happens in the Open and Half-Open states?
+      - A service retries massively against an overloaded dependency. What is this problem and how do you reduce it?
+      - How does the Bulkhead pattern protect against cascading failures?
+  - id: distributed-data
+    level: senior
+    title: "Узгодженість даних: Saga, Event Sourcing і застарілий кеш"
+    title_en: "Data consistency: Saga, Event Sourcing and a stale cache"
+    blocks:
+      - type: paragraph
+        text: "Коли замовлення, склад і платежі мають власні бази, одна транзакція на всіх неможлива. Розподілені транзакції погано масштабуються й зменшують автономію сервісів, а спільна база руйнує межі. Тому процес розбивають за патерном Saga: послідовність локальних транзакцій, де кожен сервіс оновлює свою базу й запускає наступний крок подією чи повідомленням."
+        text_en: "When orders, stock and payments each have their own database, one transaction across all of them is not possible. Distributed transactions scale poorly and reduce service autonomy, while a shared database destroys the boundaries. So the process is split by the Saga pattern: a sequence of local transactions, where each service updates its own database and triggers the next step through an event or message."
+      - type: paragraph
+        text: "Якщо крок упав, сага виконує компенсувальні транзакції, що скасовують наслідки вже виконаних кроків: склад зарезервував товар, платіж не пройшов, тож резерв скасовують. Відкотити зафіксовані зміни неможливо, адже кожен учасник уже зробив commit у своїй базі, тому скасування має бути окремою бізнес-дією. Після pivot-транзакції, точки неповернення, компенсації вже не застосовують, а наступні кроки ідемпотентні й мають довести сагу до кінця."
+        text_en: "If a step fails, the saga runs compensating transactions that undo the effects of the steps already done: stock reserved the goods, payment failed, so the reservation is cancelled. Committed changes cannot be rolled back, because each participant has already committed in its own database, so the undo has to be a separate business action. After the pivot transaction, the point of no return, compensations no longer apply, and the following steps are idempotent and must carry the saga to the end."
+      - type: paragraph
+        text: "Є два способи координації. У хореографії сервіси обмінюються подіями без центрального керування, що просто для малих процесів, але складно відстежувати. В оркестрації центральний координатор розпоряджається, що кому робити, і сам запускає компенсації. Незалежно від способу сагу треба моніторити, а кожен крок має витримувати повторну доставку."
+        text_en: "There are two ways to coordinate. In choreography, services exchange events with no central control, which is simple for small processes but hard to trace. In orchestration a central coordinator tells each participant what to do and runs the compensations itself. Either way the saga must be monitored, and every step must tolerate redelivery."
+      - type: paragraph
+        text: "Event Sourcing зберігає не поточний стан, а повну послідовність подій, що відбулися з об'єктом, у сховищі лише для додавання. Події незмінні, і стан відновлюють їх відтворенням. Тож якщо в потоці з'явилась помилкова подія, `OrderPriceSet`, її не редагують і не видаляють. Виправлення виражають новою подією, що скасовує або виправляє наслідки. Журнал зберігає історію помилки, а правка самої проєкції зникла б при наступному відтворенні з журналу. Для довгих потоків роблять знімки (snapshots) стану, щоб не програвати все з початку."
+        text_en: "Event Sourcing stores not the current state but the full sequence of events that happened to an object, in an append-only store. Events are immutable, and state is rebuilt by replaying them. So if a wrong event such as `OrderPriceSet` shows up in a stream, you do not edit or delete it. The fix is expressed as a new event that cancels or corrects its effects. The journal keeps the history of the mistake, whereas editing only the projection would vanish on the next replay from the journal. For long streams, snapshots of the state are taken so that you need not replay everything from the beginning."
+      - type: paragraph
+        text: "Тепер повернімося до Cache-Aside. Запис змінює сховище й вилучає елемент із кешу, а наново його заповнює вже наступне читання. Тому між цими двома подіями читач може побачити промах або застаріле значення, і для більшості систем це прийнятно. Якщо свіжість одразу після запису критична, беруть write-through: сховище й кеш оновлюються в одній операції запису. Подовження TTL нічого не виправляє, воно лише збільшує вікно застарілості."
+        text_en: "Now back to Cache-Aside. A write changes the store and removes the item from the cache, and it is the next read that refills it. So between these two events a reader may see a miss or a stale value, which is acceptable for most systems. If freshness right after a write is critical, use write-through: the store and the cache are updated in one write operation. Extending the TTL fixes nothing, it only widens the window of staleness."
+    interview:
+      - "Склад зарезервував товар, платіж не пройшов, у кожного сервісу своя БД. Як узгодити стан?"
+      - Чим хореографія саги відрізняється від оркестрації?
+      - Як виправити помилкову подію в уже збереженому потоці Event Sourcing?
+      - Чому після оновлення при Cache-Aside користувач може побачити старе значення і що робити, якщо це неприпустимо?
+    interview_en:
+      - "Stock reserved the goods, the payment failed, and each service has its own database. How do you reconcile the state?"
+      - How does saga choreography differ from orchestration?
+      - How do you fix a wrong event in an already stored Event Sourcing stream?
+      - Why can a user see the old value after an update under Cache-Aside, and what do you do if that is unacceptable?
+  - id: scaling-load
+    level: senior
+    title: "Масштабування: шардування, черги й конкуруючі споживачі"
+    title_en: "Scaling: sharding, queues and competing consumers"
+    blocks:
+      - type: paragraph
+        text: "Шардування ділить дані між кількома сховищами за ключем шарда. Від ключа залежить і розподіл навантаження, і зручність запитів. Рекомендація така: уникати ключів, що монотонно ростуть (автоінкремент, послідовні мітки часу), бо вони створюють hotspot, шард із непропорційним навантаженням."
+        text_en: "Sharding splits data across several stores by a shard key. The key determines both the load distribution and how convenient queries are. The recommendation is to avoid monotonically increasing keys (auto-increment, sequential timestamps), because they create a hotspot, a shard with a disproportionate load."
+      - type: paragraph
+        text: "У діапазонній стратегії поряд лежать елементи з близькими ключами, тож добре працюють запити за діапазоном. Але якщо тенанти реєструються послідовно (1, 2, 3, …), а найновіші найактивніші, то весь пік потрапить на кілька останніх шардів. Хеш-стратегія обчислює шард із хеша ключа, розкидає послідовні id по різних шардах і зменшує ймовірність hotspot. Платить вона зручністю діапазонних запитів: сусідні ключі тепер лежать далеко один від одного."
+        text_en: "In the range strategy, items with close keys sit together, so range queries work well. But if tenants register sequentially (1, 2, 3, …) and the newest are the most active, the whole peak lands on a few last shards. The hash strategy computes the shard from a hash of the key, spreads sequential ids across different shards and reduces the chance of a hotspot. It pays with the convenience of range queries: neighboring keys now lie far apart."
+      - type: paragraph
+        text: "Queue-Based Load Leveling вставляє чергу між тим, хто створює роботу, і сервісом, що її виконує. Піки навантаження згладжуються: черга збирає повідомлення, а сервіс забирає їх у власному темпі, тож достатньо екземплярів під середнє навантаження, а не під пік. Патерн асинхронний і односпрямований, тому відповідь не повертається в тій самій відповіді, а якщо вона потрібна, її доставляють окремим механізмом."
+        text_en: "Queue-Based Load Leveling inserts a queue between whoever creates the work and the service that performs it. Load peaks are smoothed: the queue collects messages and the service takes them at its own pace, so you need enough instances for the average load, not for the peak. The pattern is asynchronous and one-way, so the result does not come back in the same response, and if a reply is needed it is delivered by a separate mechanism."
+      - type: paragraph
+        text: "Але черга згладжує лише тимчасові піки. Якщо продюсери в середньому пишуть швидше, ніж споживачі встигають читати, черга зростає, а затримка збільшується, тому глибину черги моніторять. Масштабувати споживачів без обмеження їхньої сукупної швидкості теж небезпечно: перевантаження просто переходить на залежності нижче за ланцюгом. Масштабують у безпечних межах або обмежують потік на стороні продюсера."
+        text_en: "But a queue only smooths temporary peaks. If producers on average write faster than consumers can read, the queue keeps growing and latency increases, so queue depth is monitored. Scaling consumers without bounding their aggregate rate is also dangerous: the overload simply moves to the dependencies further down the chain. You scale within safe limits or limit the flow on the producer side."
+      - type: paragraph
+        text: "Competing Consumers — це кілька екземплярів споживача, що читають одну чергу, щоб розподілити навантаження. Порядок, у якому вони отримують повідомлення, не гарантований і не обов'язково збігається з порядком створення. Тому обробку роблять ідемпотентною чи незалежною від порядку. Там, де порядок потрібен, наприклад для подій одного замовлення, використовують сесії чи групи повідомлень, що віддають усе з групи одному споживачу."
+        text_en: "Competing Consumers are several consumer instances reading one queue to spread the load. The order in which they receive messages is not guaranteed and does not necessarily match the order of creation. So processing is made idempotent or independent of order. Where order is needed, for example for the events of one order, sessions or message groups are used, which hand everything from a group to a single consumer."
+      - type: callout
+        kind: note
+        text: "Запам'ятайте пару: черга згладжує піки, але не лікує постійний надлишок; кілька споживачів прискорюють обробку, але ламають порядок."
+        text_en: "Remember the pair: a queue smooths peaks but does not cure a permanent excess; several consumers speed up processing but break ordering."
+    interview:
+      - Мультитенантний сервіс шардує за послідовним `tenant_id`. Що станеться за діапазонної стратегії і що змінить хеш?
+      - Що дає Queue-Based Load Leveling і за яких умов черга перестає допомагати?
+      - Десять споживачів читають одну чергу, а події замовлення треба обробляти за порядком. Як вчинити?
+    interview_en:
+      - A multi-tenant service shards by a sequential `tenant_id`. What happens under the range strategy and what does a hash change?
+      - What does Queue-Based Load Leveling give, and under what conditions does a queue stop helping?
+      - Ten consumers read one queue, but the events of an order must be processed in order. What do you do?
+sources:
+  - https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html
+  - https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+  - https://learn.microsoft.com/en-us/azure/architecture/microservices/
+  - https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures
+  - https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-ddd
+  - https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs
+  - https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+  - https://learn.microsoft.com/en-us/azure/architecture/antipatterns/retry-storm/
+  - https://learn.microsoft.com/en-us/azure/architecture/patterns/saga
+  - https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling

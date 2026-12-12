@@ -1,0 +1,314 @@
+id: ef-core
+topic: ef-core
+order: 1
+title: Entity Framework Core
+title_en: Entity Framework Core
+summary: Як працюють DbContext і відстеження змін, коли EF Core ходить до бази, звідки береться N+1, як вести міграції й конкурентність та що робити, коли запити повільні.
+summary_en: How DbContext and change tracking work, when EF Core talks to the database, where N+1 comes from, how to handle migrations and concurrency, and what to do when queries are slow.
+sections:
+  - id: context-basics
+    level: junior
+    title: DbContext, DbSet і SaveChanges
+    title_en: DbContext, DbSet and SaveChanges
+    blocks:
+      - type: paragraph
+        text: "`DbContext` — це сесія роботи з базою: через нього ви читаєте дані, додаєте нові об'єкти й зберігаєте зміни. Таблиці в ньому представлені властивостями `DbSet<T>`, а рядки — звичайними C#-класами, які називають сутностями. Контекст поєднує дві ролі: він будує SQL-запити за LINQ і водночас стежить за сутностями, які через нього пройшли."
+        text_en: "`DbContext` is a session of work with the database: through it you read data, add new objects and save changes. Tables are represented in it by `DbSet<T>` properties and rows by ordinary C# classes called entities. The context plays two roles: it builds SQL queries from LINQ and it tracks the entities that passed through it."
+      - type: paragraph
+        text: "Зміни лишаються в пам'яті, доки ви не викличете `SaveChanges()`. Тоді EF Core бере все, що додано, змінено чи видалено, і виконує відповідні `INSERT`, `UPDATE` та `DELETE`. Якщо провайдер підтримує транзакції, увесь цей набір іде в одній транзакції: застосується все або нічого. Тому не варто викликати `SaveChanges` після кожного рядка: зібрали одиницю роботи — зберегли один раз."
+        text_en: "Changes stay in memory until you call `SaveChanges()`. Then EF Core takes everything that was added, modified or deleted and runs the matching `INSERT`, `UPDATE` and `DELETE` commands. If the provider supports transactions, the whole set goes in a single transaction: everything is applied or nothing. So do not call `SaveChanges` after every row: collect a unit of work and save once."
+      - type: code
+        lang: csharp
+        source: |
+          var user = new User { Name = "Ann" };
+          db.Users.Add(user);              // state Added, no SQL yet
+          await db.SaveChangesAsync();     // INSERT runs here
+          // after saving, the state is Unchanged
+      - type: paragraph
+        text: "Кожна відстежувана сутність має стан: `Added` (буде `INSERT`), `Modified` (`UPDATE`), `Deleted` (`DELETE`), `Unchanged` (нічого не робити) і `Detached` (контекст про неї не знає). `SaveChanges` дивиться саме на ці стани. Після успішного збереження `Added` і `Modified` стають `Unchanged`, а видалені сутності зникають із трекера. Це корисно знати, коли потрібно зрозуміти, чому зміну не збережено: часто сутність просто `Detached`."
+        text_en: "Each tracked entity has a state: `Added` (an `INSERT` will run), `Modified` (`UPDATE`), `Deleted` (`DELETE`), `Unchanged` (do nothing) and `Detached` (the context does not know about it). `SaveChanges` looks exactly at these states. After a successful save, `Added` and `Modified` become `Unchanged`, and deleted entities disappear from the tracker. This is useful when you need to understand why a change was not saved: often the entity is simply `Detached`."
+      - type: paragraph
+        text: "У ASP.NET Core `AddDbContext` реєструє контекст як scoped: один екземпляр на HTTP-запит. Це правильний вибір, бо контекст не потокобезпечний і накопичує відстежувані сутності. Singleton-контекст на весь застосунок означав би спільний стан між усіма запитами й користувачами та гонки між потоками."
+        text_en: "In ASP.NET Core `AddDbContext` registers the context as scoped: one instance per HTTP request. This is the right choice, because the context is not thread-safe and accumulates tracked entities. A singleton context for the whole application would mean shared state across all requests and users, plus races between threads."
+      - type: paragraph
+        text: "Модель EF Core будує за конвенціями. Первинним ключем стає властивість `Id` або `<ТипСутності>Id`. Усе, що не збігається з конвенціями, налаштовують атрибутами чи Fluent API в `OnModelCreating`."
+        text_en: "EF Core builds the model by conventions. The primary key becomes the property `Id` or `<EntityType>Id`. Whatever does not match the conventions is configured with attributes or the Fluent API in `OnModelCreating`."
+    interview:
+      - Що робить `SaveChanges()` і чи одна це транзакція?
+      - З яким життєвим циклом `AddDbContext` реєструє контекст і чому не singleton?
+      - У якому стані сутність після `db.Add(x)`, поки не викликано `SaveChanges()`?
+      - Як EF Core обирає первинний ключ без атрибутів і Fluent API?
+    interview_en:
+      - What does `SaveChanges()` do, and is it a single transaction?
+      - With which lifetime does `AddDbContext` register the context, and why not singleton?
+      - What state is an entity in after `db.Add(x)` until `SaveChanges()` is called?
+      - How does EF Core choose the primary key without attributes and the Fluent API?
+  - id: querying-and-include
+    level: junior
+    title: Запити, відкладене виконання й Include
+    title_en: Queries, deferred execution and Include
+    blocks:
+      - type: paragraph
+        text: "Запит `db.Orders.Where(...).OrderBy(...)` — це `IQueryable`: дерево виразів, яке ще нічого не виконало. `Where`, `OrderBy`, `Select` лише доповнюють його. SQL піде до бази, коли ви почнете перебирати результат: `ToListAsync()`, `FirstOrDefaultAsync()`, `foreach`, `CountAsync()`. Тому один і той самий запит можна збирати частинами за умовами, а в базу він потрапить один раз наприкінці."
+        text_en: "A query `db.Orders.Where(...).OrderBy(...)` is an `IQueryable`: an expression tree that has executed nothing yet. `Where`, `OrderBy` and `Select` only extend it. SQL goes to the database when you start iterating the result: `ToListAsync()`, `FirstOrDefaultAsync()`, `foreach`, `CountAsync()`. So the same query can be assembled in parts by conditions and reaches the database once at the end."
+      - type: paragraph
+        text: "Пов'язані сутності самі по собі не підтягуються: навігація лишається `null` або порожньою. Найпростіший спосіб їх отримати — `Include`, тобто eager loading: EF Core додає зв'язану таблицю до того самого SQL-запиту. `Include` — не фільтр: блоги без постів теж потраплять у результат, просто з порожньою колекцією."
+        text_en: "Related entities are not fetched by themselves: a navigation stays `null` or empty. The simplest way to get them is `Include`, which is eager loading: EF Core adds the related table to the same SQL query. `Include` is not a filter: blogs without posts are in the result too, just with an empty collection."
+      - type: code
+        lang: csharp
+        source: |
+          var blogs = await db.Blogs
+              .Include(b => b.Posts)                  // loaded in the same query
+              .ToListAsync();
+      - type: paragraph
+        text: "З EF Core 5 колекцію в `Include` можна відфільтрувати, наприклад `Include(b => b.Posts.Where(p => p.Rating > 3))`. Але обмежується тільки завантажена колекція, а не набір блогів: щоб відфільтрувати самі блоги, потрібен окремий `Where` на `Blogs`."
+        text_en: "Since EF Core 5 the collection inside `Include` can be filtered, for example `Include(b => b.Posts.Where(p => p.Rating > 3))`. But only the loaded collection is limited, not the set of blogs: to filter the blogs themselves you need a separate `Where` on `Blogs`."
+      - type: callout
+        kind: warning
+        text: "Не плутайте етап складання запиту з виконанням. Якщо метод, що повертає `IQueryable`, ви викличете й нічого не переберете, до бази не піде жодного запиту."
+        text_en: "Do not confuse building a query with executing it. If you call a method that returns an `IQueryable` and never enumerate the result, no query reaches the database."
+    interview:
+      - Коли саме EF Core надсилає SQL-запит до бази?
+      - Що робить `Include` і чи відфільтрує він блоги без постів?
+      - Чи обмежує відфільтрований `Include` набір кореневих сутностей?
+    interview_en:
+      - When exactly does EF Core send an SQL query to the database?
+      - What does `Include` do, and does it filter out blogs without posts?
+      - Does a filtered `Include` limit the set of root entities?
+  - id: migrations
+    level: junior
+    title: Міграції
+    title_en: Migrations
+    blocks:
+      - type: paragraph
+        text: "Міграція — це версія схеми бази у вигляді C#-класу. Команда `dotnet ef migrations add <Назва>` порівнює поточну модель зі знімком попередньої й генерує код зміни та оновлює знімок. Схеми бази вона при цьому не чіпає. Змінює базу `dotnet ef database update`: він виконує ще не застосовані міграції по порядку."
+        text_en: "A migration is a version of the database schema as a C# class. The command `dotnet ef migrations add <Name>` compares the current model with the snapshot of the previous one, generates the change code and updates the snapshot. It does not touch the database schema. It is `dotnet ef database update` that changes the database: it runs the migrations not yet applied, in order."
+      - type: paragraph
+        text: "Які міграції вже застосовано, EF Core пам'ятає в таблиці `__EFMigrationsHistory` у самій базі. Якщо останню міграцію ще не застосовано й ви помилилися в моделі, її прибирають командою `dotnet ef migrations remove`, а не видаленням файлів вручну: так узгодженим лишається й знімок моделі."
+        text_en: "EF Core remembers which migrations have been applied in the `__EFMigrationsHistory` table inside the database itself. If the latest migration has not been applied yet and you made a mistake in the model, remove it with `dotnet ef migrations remove` rather than deleting files by hand: that keeps the model snapshot consistent too."
+      - type: callout
+        kind: note
+        text: "Застосовану міграцію не редагують. Виправлення виглядає як нова міграція поверх старої: так історія однакова на всіх середовищах."
+        text_en: "Do not edit an applied migration. A fix looks like a new migration on top of the old one: this way the history is the same in every environment."
+    interview:
+      - Чим `migrations add` відрізняється від `database update`?
+      - Де EF Core зберігає список застосованих міграцій?
+      - Як прибрати останню міграцію, яку ще не застосовано?
+    interview_en:
+      - How does `migrations add` differ from `database update`?
+      - Where does EF Core store the list of applied migrations?
+      - How do you remove the latest migration that has not been applied yet?
+  - id: change-tracking
+    level: middle
+    title: Відстеження змін
+    title_en: Change tracking
+    blocks:
+      - type: paragraph
+        text: "Коли запит із відстеженням (за замовчуванням) повертає сутність, контекст кладе її в `ChangeTracker` і запам'ятовує знімок початкових значень. У `SaveChanges` EF Core порівнює поточні значення зі знімком і шукає зміни: цей крок називається виявленням змін. Якщо ви змінили одну властивість, у `UPDATE` потрапить лише вона, а не весь рядок."
+        text_en: "When a tracking query (the default) returns an entity, the context puts it into the `ChangeTracker` and remembers a snapshot of the original values. In `SaveChanges` EF Core compares the current values with the snapshot and looks for changes: this step is called change detection. If you changed one property, only that one goes into the `UPDATE`, not the whole row."
+      - type: paragraph
+        text: "Відстеження дає ще й identity resolution: для ключа, який уже є в `ChangeTracker`, запит повертає той самий екземпляр. Два звернення до користувача з `Id = 1` у відстежуваному режимі дадуть один об'єкт. `Find(id)` іде далі: спершу дивиться в `ChangeTracker`, і лише якщо там немає, звертається до бази. `FirstOrDefault(u => u.Id == id)` надсилає запит щоразу."
+        text_en: "Tracking also gives identity resolution: for a key that is already in the `ChangeTracker`, a query returns the same instance. Two reads of the user with `Id = 1` in tracking mode yield one object. `Find(id)` goes further: it looks in the `ChangeTracker` first and goes to the database only if the entity is not there. `FirstOrDefault(u => u.Id == id)` sends a query every time."
+      - type: code
+        lang: csharp
+        source: |
+          var a = await db.Users.FirstAsync(u => u.Id == 1);
+          var b = await db.Users.FirstAsync(u => u.Id == 1);
+          var c = await db.Users.AsNoTracking().FirstAsync(u => u.Id == 1);
+          Console.WriteLine(ReferenceEquals(a, b));   // True
+          Console.WriteLine(ReferenceEquals(a, c));   // False
+      - type: paragraph
+        text: "Відстеження коштує пам'яті й часу, тому для читання, де зміни не планують, додають `AsNoTracking()`. Сутності тоді не потрапляють у `ChangeTracker`, і `SaveChanges` змін у них не побачить, доки їх не приєднати через `Attach` чи `Update`. Для сутностей, що прийшли ззовні й контекст їх не знає (наприклад, із тіла HTTP-запиту), `Update` позначає зміненими всі властивості, бо знімка немає."
+        text_en: "Tracking costs memory and time, so for reads where no changes are planned you add `AsNoTracking()`. The entities then do not enter the `ChangeTracker`, and `SaveChanges` will not see changes in them until they are attached through `Attach` or `Update`. For entities that come from outside and are unknown to the context (for example from an HTTP request body), `Update` marks all properties as modified, because there is no snapshot."
+      - type: callout
+        kind: warning
+        text: "`AsNoTracking` — це не кеш і не асинхронність. Він лише вимикає реєстрацію сутностей у контексті. Ще нюанс: без відстеження кожен запит створює новий об'єкт, навіть для того самого рядка."
+        text_en: "`AsNoTracking` is not a cache and not asynchrony. It only turns off registering entities in the context. One more nuance: without tracking every query creates a new object, even for the same row."
+    interview:
+      - Що робить `AsNoTracking()` і коли його варто вживати?
+      - Чим `Find` відрізняється від `FirstOrDefault` за ключем?
+      - Що зробить `SaveChanges()`, якщо в відстежуваній сутності змінили одну властивість?
+      - Для чого потрібен `Update()` і чому в звичайному відстежуваному коді він не потрібен?
+    interview_en:
+      - What does `AsNoTracking()` do, and when should you use it?
+      - How does `Find` differ from `FirstOrDefault` by key?
+      - What does `SaveChanges()` do if one property of a tracked entity was changed?
+      - What is `Update()` for, and why is it not needed in ordinary tracked code?
+  - id: related-data-n-plus-one
+    level: middle
+    title: Зв'язки, lazy loading і N+1
+    title_en: Relationships, lazy loading and N+1
+    blocks:
+      - type: paragraph
+        text: "Крім eager loading, є lazy loading: з пакетом проксі й `UseLazyLoadingProxies()` навігація підтягується з бази під час першого звернення до неї. Це зручно, але підступно. Цикл по списку замовлень, у якому читають `order.Customer.Name`, робить один запит за замовленнями й ще по одному за клієнтом для кожного замовлення. Це і є N+1: 1 запит плюс N, де N росте разом з даними."
+        text_en: "Besides eager loading there is lazy loading: with the proxies package and `UseLazyLoadingProxies()` a navigation is fetched from the database on first access. This is convenient but treacherous. A loop over a list of orders that reads `order.Customer.Name` makes one query for the orders and one more per order for its customer. That is N+1: 1 query plus N, where N grows with the data."
+      - type: code
+        lang: csharp
+        source: |
+          // N+1 with lazy loading: a query per order for the customer
+          var orders = await db.Orders.ToListAsync();
+          foreach (var o in orders) Console.WriteLine(o.Customer.Name);
+
+          // One query with a JOIN, only the needed columns
+          var names = await db.Orders
+              .Select(o => new { o.Id, CustomerName = o.Customer.Name })
+              .ToListAsync();
+      - type: paragraph
+        text: "Лікування — завантажити потрібне разом із запитом: `Include(o => o.Customer)` або проєкція через `Select`. Проєкція краща, коли потрібні лише кілька полів: вона бере тільки ці колонки й не створює відстежуваних сутностей. Збільшення тайм-ауту, синхронний `ToList` чи загортання циклу в транзакцію кількості запитів не змінюють."
+        text_en: "The cure is to load what you need together with the query: `Include(o => o.Customer)` or a projection through `Select`. A projection is better when only a few fields are needed: it takes just those columns and creates no tracked entities. A longer timeout, a synchronous `ToList` or wrapping the loop in a transaction does not change the number of queries."
+      - type: paragraph
+        text: "Є й зворотний бік. Якщо в одному запиті зробити `Include` двох колекцій, SQL з'єднає їх, і результат буде добутком їхніх рядків, з дублюванням даних батьківської сутності (так звана декартова вибухівка). Для цього є `AsSplitQuery()`: EF Core розбиває завантаження на кілька SQL-запитів. Ціна — кілька звернень до бази, і без серіалізованої чи snapshot-транзакції дані між ними можуть розійтися."
+        text_en: "There is a flip side. If one query uses `Include` on two collections, SQL joins them, and the result is the product of their rows, with the parent entity's data duplicated (the so-called cartesian explosion). For that there is `AsSplitQuery()`: EF Core splits the loading into several SQL queries. The price is several round-trips, and without a serializable or snapshot transaction the data between them may diverge."
+      - type: paragraph
+        text: "Тож стратегія завантаження — це вибір, а не правило. Для одного зв'язку «один до одного» чи «багато до одного» достатньо `Include`. Для кількох колекцій розгляньте `AsSplitQuery()`. Коли дані потрібні лише для показу, віддайте перевагу проєкції. Явно побачити, скільки запитів іде, допомагає журнал SQL з увімкненим логуванням."
+        text_en: "So a loading strategy is a choice, not a rule. For one one-to-one or many-to-one relationship `Include` is enough. For several collections consider `AsSplitQuery()`. When the data is only for display, prefer a projection. To see how many queries really go out, turn on SQL logging."
+    interview:
+      - Що таке проблема N+1 і як її виправити?
+      - Чому lazy loading легко призводить до N+1?
+      - Навіщо `AsSplitQuery()` у запиті з кількома `Include` колекцій і яка його ціна?
+    interview_en:
+      - What is the N+1 problem and how do you fix it?
+      - Why does lazy loading easily lead to N+1?
+      - What is `AsSplitQuery()` for in a query with several collection `Include`s, and what is its price?
+  - id: deletes-and-threads
+    level: middle
+    title: Каскадне видалення і один контекст на потік
+    title_en: Cascade delete and one context per thread
+    blocks:
+      - type: paragraph
+        text: "Видалення головної сутності зачіпає залежні. За конвенціями обов'язковий зв'язок (зовнішній ключ не допускає `NULL`) налаштовано на каскадне видалення, тож у схемі є `ON DELETE CASCADE`, і база сама видалить пов'язані рядки. Тому `db.Remove(blog)` з наступним `SaveChanges()` видалить і пости навіть тоді, коли їх не завантажували в контекст. Для необов'язкового зв'язку так не буде: за замовчуванням EF Core занулює зовнішній ключ лише у тих залежних, які завантажено в контекст, а якщо їх не завантажено, база не каскадує, і `SaveChanges` кидає `DbUpdateException`. Каскад для такого зв'язку вмикають явно, через `OnDelete(DeleteBehavior.Cascade)`."
+        text_en: "Deleting a principal entity affects the dependent ones. By convention a required relationship (the foreign key does not allow `NULL`) is configured for cascade delete, so the schema has `ON DELETE CASCADE` and the database itself deletes the related rows. So `db.Remove(blog)` followed by `SaveChanges()` deletes the posts too, even if they were never loaded into the context. An optional relationship behaves differently: by default EF Core sets the foreign key to `NULL` only on the dependents that are loaded into the context, and if they are not loaded the database does not cascade and `SaveChanges` throws `DbUpdateException`. Cascade for such a relationship is enabled explicitly through `OnDelete(DeleteBehavior.Cascade)`."
+      - type: paragraph
+        text: "Інша типова пастка — паралелізм. `DbContext` розрахований на один потік і одну операцію за раз. Якщо запустити другу асинхронну операцію на тому самому екземплярі, не дочекавшись першої (наприклад, `Task.WhenAll` над двома запитами через один контекст), EF Core кине `InvalidOperationException`. Scoped-час життя тут не рятує, бо лише визначає, коли екземпляр створюють і знищують."
+        text_en: "Another typical trap is parallelism. `DbContext` is designed for one thread and one operation at a time. If you start a second asynchronous operation on the same instance without awaiting the first (for example `Task.WhenAll` over two queries through one context), EF Core throws `InvalidOperationException`. A scoped lifetime does not help here, because it only decides when the instance is created and disposed."
+      - type: paragraph
+        text: "Для справжньої паралельної роботи беруть окремий екземпляр контексту на кожну гілку: у DI для цього є `IDbContextFactory<T>`, що видає новий контекст за потреби. `AsNoTracking` проблему не вирішує: контекст має внутрішній стан, навіть коли не відстежує сутності."
+        text_en: "For genuinely parallel work take a separate context instance per branch: in DI there is `IDbContextFactory<T>`, which hands out a new context on demand. `AsNoTracking` does not solve the problem: the context has internal state even when it tracks no entities."
+    interview:
+      - Що станеться з постами, якщо видалити блог без завантаження постів?
+      - Чи можна одним `DbContext` виконати два запити паралельно через `Task.WhenAll`?
+      - Як організувати паралельну роботу з базою в EF Core?
+    interview_en:
+      - What happens to the posts if you delete a blog without loading the posts?
+      - Can one `DbContext` run two queries in parallel through `Task.WhenAll`?
+      - How do you organize parallel work with the database in EF Core?
+  - id: concurrency-resilience
+    level: senior
+    title: Конкурентність і стійкість до збоїв
+    title_en: Concurrency and resilience
+    blocks:
+      - type: paragraph
+        text: "EF Core за замовчуванням не блокує рядки під час читання, тому два користувачі можуть відкрити один запис і по черзі зберегти. Другий затре зміни першого, якщо нічого не робити. Оптимістична конкурентність виявляє такий конфлікт: на сутності задають токен конкурентності (наприклад, колонку версії рядка через `[Timestamp]` чи `IsRowVersion()`, або будь-яку властивість з `IsConcurrencyToken()`). У `UPDATE` і `DELETE` EF Core додає умову на початкове значення токена."
+        text_en: "By default EF Core does not lock rows when reading, so two users can open the same record and save one after the other. The second would overwrite the first one's changes if nothing is done. Optimistic concurrency detects such a conflict: you give the entity a concurrency token (for example a row version column through `[Timestamp]` or `IsRowVersion()`, or any property with `IsConcurrencyToken()`). In `UPDATE` and `DELETE`, EF Core adds a condition on the original value of the token."
+      - type: code
+        lang: csharp
+        source: |
+          try
+          {
+              await db.SaveChangesAsync();
+          }
+          catch (DbUpdateConcurrencyException ex)
+          {
+              var entry = ex.Entries.Single();
+              var current = await entry.GetDatabaseValuesAsync();
+              // the app decides: overwrite, keep the DB values or merge
+          }
+      - type: paragraph
+        text: "Якщо рядок тим часом змінили, умова не знайде жодного рядка, і EF Core кидає `DbUpdateConcurrencyException`. Як розв'язати конфлікт, вирішує застосунок: показати користувачеві обидві версії, перезаписати або об'єднати. Це не «ретрай», а бізнес-рішення, тому автоматично повторювати такий `SaveChanges` без перечитування даних не слід."
+        text_en: "If the row has been changed in the meantime, the condition finds no row, and EF Core throws `DbUpdateConcurrencyException`. How to resolve the conflict is up to the application: show the user both versions, overwrite or merge. It is not a «retry» but a business decision, so such a `SaveChanges` should not be repeated automatically without re-reading the data."
+      - type: paragraph
+        text: "Тимчасові збої бази (розрив з'єднання, перевантаження) вирішує стратегія повторів: `EnableRetryOnFailure()` у конфігурації провайдера. Вона повторює лише збої, які вважає тимчасовими. Помилка порушення унікальності до них не належить, тож скільки б разів не повторювали, результат той самий."
+        text_en: "Transient database failures (a dropped connection, overload) are handled by a retry strategy: `EnableRetryOnFailure()` in the provider configuration. It repeats only the failures it considers transient. A unique constraint violation is not one of them, so no matter how many retries, the result is the same."
+      - type: paragraph
+        text: "Тонкість з транзакціями. Якщо код сам відкриває транзакцію через `BeginTransaction`, стратегія не може повторити лише частину: повторювати доводиться весь блок. Тому EF Core вимагає обгорнути його у виклик `CreateExecutionStrategy().ExecuteAsync(...)`, а без цього кидає `InvalidOperationException`."
+        text_en: "A subtlety with transactions. If your code opens a transaction itself through `BeginTransaction`, the strategy cannot repeat just a part: the whole block has to be repeated. So EF Core requires wrapping it in a `CreateExecutionStrategy().ExecuteAsync(...)` call, and throws `InvalidOperationException` otherwise."
+      - type: list
+        items:
+          - "Токен конкурентності + `DbUpdateConcurrencyException` — для змагання користувачів за один запис."
+          - "`EnableRetryOnFailure()` — лише для тимчасових збоїв; для власної транзакції потрібен `CreateExecutionStrategy()`."
+          - "Конфлікт версій і порушення унікальності повторами не лікуються."
+        items_en:
+          - "A concurrency token plus `DbUpdateConcurrencyException` is for users competing for one record."
+          - "`EnableRetryOnFailure()` is only for transient failures; your own transaction needs `CreateExecutionStrategy()`."
+          - "Version conflicts and unique violations are not cured by retries."
+    interview:
+      - Як в EF Core реалізувати оптимістичну конкурентність і що станеться при конфлікті?
+      - Чи вирішує проблему повторення `SaveChanges` після `DbUpdateConcurrencyException`?
+      - Що змінюється для явної транзакції, якщо ввімкнено `EnableRetryOnFailure()`?
+    interview_en:
+      - How do you implement optimistic concurrency in EF Core, and what happens on a conflict?
+      - Does repeating `SaveChanges` after a `DbUpdateConcurrencyException` solve the problem?
+      - What changes for an explicit transaction when `EnableRetryOnFailure()` is enabled?
+  - id: performance
+    level: senior
+    title: "Продуктивність: клієнтські обчислення, масові операції, пул і пагінація"
+    title_en: "Performance: client evaluation, bulk operations, pooling and pagination"
+    blocks:
+      - type: heading
+        text: Що не перекладається в SQL
+        text_en: What does not translate to SQL
+      - type: paragraph
+        text: "EF Core не бачить тіла скомпільованого C#-методу, тож не може перекласти його в SQL. Починаючи з EF Core 3.0, обчислення на клієнті дозволене лише в самому останньому `Select`. Якщо власний метод стоїть у `Where` чи іншому місці запиту, EF Core кидає виняток, а не мовчки завантажує всю таблицю й фільтрує в пам'яті, як це робили старі версії."
+        text_en: "EF Core cannot see the body of a compiled C# method, so it cannot translate it to SQL. Since EF Core 3.0, client-side evaluation is allowed only in the very last `Select`. If your own method sits in `Where` or elsewhere in the query, EF Core throws an exception instead of silently loading the whole table and filtering in memory, as old versions did."
+      - type: heading
+        text: Довгоживучий контекст і пул
+        text_en: A long-lived context and pooling
+      - type: paragraph
+        text: "Контекст тримає посилання на всі відстежувані сутності, тож вони не потрапляють під збирання сміття, а `DetectChanges` щоразу проходить дедалі більший набір. Імпорт мільйонів рядків одним контекстом із періодичним `SaveChanges` через це сповільнюється й їсть пам'ять. Лікування: короткоживучі контексти для порцій, або очищення відстеження через `ChangeTracker.Clear()`. Вимкнення `AutoDetectChangesEnabled` робить менше порівнянь, але сутності з трекера не прибирає."
+        text_en: "The context holds references to all tracked entities, so they cannot be garbage-collected, and `DetectChanges` walks an ever larger set each time. Importing millions of rows through one context with periodic `SaveChanges` therefore slows down and eats memory. The cure: short-lived contexts per batch, or clearing tracking with `ChangeTracker.Clear()`. Turning off `AutoDetectChangesEnabled` does fewer comparisons but does not remove entities from the tracker."
+      - type: paragraph
+        text: "`AddDbContextPool` повторно використовує екземпляри замість створення нових і дає виграш на коротких запитах. Платиш за це тим, що контекст ділиться між запитами: конструктор і `OnConfiguring` виконуються лише раз, а мінливий стан (наприклад, `TenantId` для глобального фільтра) мусить виставлятися під час кожної видачі з пулу, скажімо, через фабрику контексту. Забудеш — один клієнт побачить дані іншого."
+        text_en: "`AddDbContextPool` reuses instances instead of creating new ones and wins on short requests. The price is that the context is shared between requests: the constructor and `OnConfiguring` run only once, and mutable state (for example `TenantId` for a global filter) has to be set on every checkout from the pool, say through a context factory. Forget it, and one client will see another's data."
+      - type: heading
+        text: Масові операції й пагінація
+        text_en: Bulk operations and pagination
+      - type: paragraph
+        text: "Починаючи з EF Core 7, `ExecuteUpdate` і `ExecuteDelete` перекладаються в одну команду `UPDATE` чи `DELETE` і виконуються одразу, без `SaveChanges`. Вони не чіпають `ChangeTracker`: відстежувані екземпляри лишаються зі старими значеннями, тож синхронізувати їх треба самостійно. Для масових змін, де вантажити тисячі сутностей у пам'ять немає сенсу, це найкращий вибір."
+        text_en: "Since EF Core 7, `ExecuteUpdate` and `ExecuteDelete` translate into a single `UPDATE` or `DELETE` command and run at once, without `SaveChanges`. They do not touch the `ChangeTracker`: tracked instances keep their old values, so you must sync them yourself. For bulk changes where loading thousands of entities into memory makes no sense this is the best choice."
+      - type: code
+        lang: csharp
+        source: |
+          await db.Orders
+              .Where(o => o.CreatedAt < cutoff)
+              .ExecuteDeleteAsync();       // one DELETE, nothing is loaded
+
+          // keyset pagination instead of Skip(N)
+          var page = await db.Orders
+              .Where(o => o.CreatedAt > last || (o.CreatedAt == last && o.Id > lastId))
+              .OrderBy(o => o.CreatedAt).ThenBy(o => o.Id)
+              .Take(50).ToListAsync();
+      - type: paragraph
+        text: "`Skip(N)` на глибоких сторінках дорожчає, бо база все одно мусить пройти перші N рядків, тож час росте з номером сторінки. Keyset-пагінація замінює зсув умовою `WHERE` за останнім побаченим значенням. Індекс по тих самих колонках виконує її пошуком, а не проходом. Умова, щоб це працювало: стабільний унікальний порядок, тому до `CreatedAt` додають `Id`."
+        text_en: "`Skip(N)` gets more expensive on deep pages because the database still has to walk past the first N rows, so time grows with the page number. Keyset pagination replaces the offset with a `WHERE` condition on the last seen value. An index on the same columns serves it with a seek rather than a scan. The condition for it to work is a stable unique order, which is why `Id` is added to `CreatedAt`."
+      - type: callout
+        kind: warning
+        text: "Перед оптимізацією дивіться, який SQL справді виконується, і міряйте. Поширене лікування наосліп (`AsNoTracking` скрізь, вимкнене виявлення змін) інколи нічого не дає, а гарантованої шкоди завдає: сутності без відстеження не зберігаються."
+        text_en: "Before optimizing, look at the SQL that actually runs, and measure. Common blind fixes (`AsNoTracking` everywhere, change detection off) sometimes give nothing while causing sure harm: untracked entities are not saved."
+    interview:
+      - Що станеться, якщо у `Where` викликати власний C#-метод, і як це змінилось у EF Core 3.0?
+      - Імпорт мільйонів рядків через один контекст сповільнюється. Чому і що робити?
+      - У чому ризик переходу на `AddDbContextPool` для контексту з мінливим станом?
+      - Що робить `ExecuteUpdate`/`ExecuteDelete` і що з відстежуваними сутностями?
+      - Чому `Skip(N)` повільний на глибоких сторінках і чим його замінити?
+    interview_en:
+      - What happens if you call your own C# method in `Where`, and how did that change in EF Core 3.0?
+      - Importing millions of rows through one context slows down. Why, and what do you do?
+      - What is the risk of moving to `AddDbContextPool` for a context with mutable state?
+      - What do `ExecuteUpdate`/`ExecuteDelete` do, and what happens to tracked entities?
+      - Why is `Skip(N)` slow on deep pages, and what replaces it?
+sources:
+  - https://learn.microsoft.com/en-us/ef/core/saving/basic
+  - https://learn.microsoft.com/en-us/ef/core/modeling/keys
+  - https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#dbcontext-in-dependency-injection-for-aspnet-core
+  - https://learn.microsoft.com/en-us/ef/core/querying/related-data/eager
+  - https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing
+  - https://learn.microsoft.com/en-us/ef/core/querying/tracking
+  - https://learn.microsoft.com/en-us/ef/core/querying/single-split-queries
+  - https://learn.microsoft.com/en-us/ef/core/saving/cascade-delete
+  - https://learn.microsoft.com/en-us/ef/core/saving/concurrency
+  - https://learn.microsoft.com/en-us/ef/core/performance/efficient-updating
+  - https://learn.microsoft.com/en-us/ef/core/querying/pagination#keyset-pagination
+  - https://learn.microsoft.com/en-us/ef/core/querying/related-data/lazy
+  - https://learn.microsoft.com/en-us/ef/core/querying/client-eval
+  - https://learn.microsoft.com/en-us/ef/core/performance/advanced-performance-topics#managing-state-in-pooled-contexts
+  - https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#execution-strategies-and-transactions
